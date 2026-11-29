@@ -87,6 +87,8 @@ export type TrashReading = { label: string; value: string }
  *  answer; a count, where there is one, is printed beside it. */
 export function trashReadingsOf(log: Pick<TrashLogReading, 'amount' | 'kinds' | 'piece_count' | 'notes'>): TrashReading[] {
   const readings: TrashReading[] = []
+  // A count can be filed without a band (the form only disables it for
+  // "none"), so it is shown either way: staff must see everything they approve.
   if (log.amount !== null) {
     readings.push({
       label: t.trash.amount,
@@ -94,6 +96,8 @@ export function trashReadingsOf(log: Pick<TrashLogReading, 'amount' | 'kinds' | 
         ? t.trash.amounts[log.amount]
         : `${t.trash.amounts[log.amount]} (${t.trash.counted(log.piece_count)})`,
     })
+  } else if (log.piece_count !== null) {
+    readings.push({ label: t.trash.amount, value: t.trash.counted(log.piece_count) })
   }
   if (log.kinds.length > 0) {
     readings.push({ label: t.trash.kindsLabel, value: log.kinds.map(k => t.trash.kinds[k]).join(', ') })

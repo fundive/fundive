@@ -138,12 +138,26 @@ where r.trash_band is not null
    or cardinality(r.trash_kinds) > 0;
 
 
+-- An almanac record that answered nothing but the trash questions has said
+-- everything it had to say in the trash log above. Left standing it would be an
+-- empty record: counted as a report in the almanac's day summaries, or sitting
+-- in the review queue with nothing to review. A record with any other reading,
+-- or any sighting, stays.
+delete from public.almanac_records r
+ where (r.trash_band is not null or cardinality(r.trash_kinds) > 0)
+   and r.air_temp_c is null and r.water_temp_c is null and r.visibility_m is null
+   and r.current_strength is null and r.wave_height_m is null and r.wave_period_s is null
+   and r.weather is null and r.coral_health is null
+   and r.elevation_m is null and r.route_condition is null and r.summit_visible is null
+   and not exists (select 1 from public.almanac_sightings sg where sg.record_id = r.id);
+
+
 -- ── The almanac without trash ──────────────────────────────────────────────
 --
 -- The three read/write functions return or take the trash columns, and
 -- Postgres will not change a return type or drop a parameter through CREATE
 -- OR REPLACE, so each is dropped and rebuilt without them, otherwise as
--- 20260909120000 left it.
+-- 20260923100000_drop_profile_nickname left it.
 
 drop function if exists public.almanac_records_in_range(date, date);
 drop function if exists public.almanac_pending_records();
@@ -635,3 +649,84 @@ $$;
 
 revoke all on function public.trash_pending_logs() from public, anon;
 grant execute on function public.trash_pending_logs() to authenticated, service_role;
+
+
+-- ── Merging dive sites carries trash logs along ────────────────────────────
+--
+-- merge_dive_sites moves a duplicate's records onto the place it is kept as,
+-- then deletes the duplicate. trash_logs.site_id is ON DELETE RESTRICT, so a
+-- duplicate with any trash log would refuse the delete and roll the merge back.
+-- Rebuilt as 20260827300000 defined it, with trash logs handled the way the
+-- almanac's records are: a diver who logged both places on the same day keeps
+-- the log already on the survivor (the unique key allows one), and the rest
+-- move across.
+create or replace function public.merge_dive_sites(p_keep uuid, p_merge uuid)
+returns void
+language plpgsql
+security definer
+set search_path to 'public'
+as $$
+declare
+  v_kept   public.dive_sites%rowtype;
+  v_merged public.dive_sites%rowtype;
+begin
+  if not public.is_admin() then
+    raise exception 'admin role required' using errcode = '42501';
+  end if;
+  if p_keep = p_merge then
+    raise exception 'a place cannot be merged into itself' using errcode = '23514';
+  end if;
+
+  select * into v_kept from public.dive_sites where id = p_keep;
+  if not found then raise exception 'place to keep not found' using errcode = 'no_data_found'; end if;
+  select * into v_merged from public.dive_sites where id = p_merge;
+  if not found then raise exception 'place to merge not found' using errcode = 'no_data_found'; end if;
+
+  -- Every name the duplicate answered to becomes a name the survivor answers
+  -- to, so the search that should have prevented this finds it next time.
+  insert into public.dive_site_aliases (site_id, name, locale, created_by)
+  select p_keep, n.name, n.locale, auth.uid()
+    from public.dive_site_known_names() n
+   where n.site_id = p_merge
+     and public.dive_site_match_key(n.name) <> ''
+  on conflict do nothing;
+
+  -- Anything the survivor was missing and the duplicate had.
+  update public.dive_sites
+     set name_zh_tw = coalesce(name_zh_tw, v_merged.name_zh_tw),
+         name_ja    = coalesce(name_ja,    v_merged.name_ja),
+         region     = coalesce(region,     v_merged.region),
+         latitude   = coalesce(latitude,   v_merged.latitude),
+         longitude  = coalesce(longitude,  v_merged.longitude),
+         updated_at = now()
+   where id = p_keep;
+
+  delete from public.almanac_records dup
+   where dup.site_id = p_merge
+     and exists (
+       select 1 from public.almanac_records keep
+        where keep.site_id  = p_keep
+          and keep.obs_date = dup.obs_date
+          and keep.diver_id = dup.diver_id
+     );
+
+  delete from public.trash_logs dup
+   where dup.site_id = p_merge
+     and exists (
+       select 1 from public.trash_logs keep
+        where keep.site_id  = p_keep
+          and keep.obs_date = dup.obs_date
+          and keep.diver_id = dup.diver_id
+     );
+
+  update public.almanac_records set site_id = p_keep where site_id = p_merge;
+  update public.trash_logs      set site_id = p_keep where site_id = p_merge;
+  update public.coral_surveys   set site_id = p_keep where site_id = p_merge;
+  update public.events          set site_id = p_keep where site_id = p_merge;
+
+  delete from public.dive_sites where id = p_merge;
+end;
+$$;
+
+revoke all on function public.merge_dive_sites(uuid, uuid) from public, anon;
+grant execute on function public.merge_dive_sites(uuid, uuid) to authenticated, service_role;

@@ -103,6 +103,15 @@ describe('a log as readings', () => {
       .toBe(`${t.trash.amounts.noticeable} (${t.trash.counted(12)})`)
   })
 
+  // The form allows a count with no band; the count must still reach the
+  // review queue, or staff approve a reading they cannot see.
+  it('shows a count filed without an amount band', () => {
+    expect(trashReadingsOf(log({ amount: null, kinds: ['plastic'], piece_count: 40, notes: null }))).toEqual([
+      { label: t.trash.amount, value: t.trash.counted(40) },
+      { label: t.trash.kindsLabel, value: t.trash.kinds.plastic },
+    ])
+  })
+
   it('drops what was not answered', () => {
     expect(trashReadingsOf(log({ amount: null, kinds: ['glass'], notes: null }))).toEqual([
       { label: t.trash.kindsLabel, value: t.trash.kinds.glass },
