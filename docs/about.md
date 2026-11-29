@@ -22,6 +22,10 @@ of the app, and it is gratefully acknowledged.
 Where these docs mention "the reference shop" or the first deployment, that is
 the field test they mean.
 
+Fun Divers Taiwan also currently covers the hosting costs of the shared
+ocean-data databases (see [Ocean data](./ocean-data.md)). That support does not
+make it the owner of the projects or their data.
+
 ## Getting involved
 
 Anyone can fork FunDive, run it for their own shop, or contribute changes back.

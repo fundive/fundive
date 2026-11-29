@@ -288,7 +288,7 @@ One log per diver, site and day: an amount band (`none` to `severe`; NULL is
 count and a one-line note, moderated exactly as the almanac. Written only
 through `submit_trash_log` / `withdraw_trash_log` / `moderate_trash_log`, and
 read through `trash_logs_in_range` / `trash_pending_logs`. Switched by
-`features.trashLog`. See [trash-log.md](./trash-log.md).
+`features.trashTracker`. See [trash-tracker.md](./trash-tracker.md).
 
 ## `coral_surveys` / `coral_survey_colonies` — crowdsourced coral monitoring
 
@@ -464,7 +464,7 @@ Everything after it is a forward migration:
   the free-text backfill, three catalog additions, and multi-name proposals —
   see [wildlife-taxa.md](./wildlife-taxa.md));
   `20261129100000_trash_logs` (trash out of the almanac into its own module,
-  existing readings carried across — see [trash-log.md](./trash-log.md)).
+  existing readings carried across — see [trash-tracker.md](./trash-tracker.md)).
 - **Shop identity.** `20260905120000_shop_authored_contact` (`shop_contact`,
   `contact_channels`); `20260910200000_shop_profile`.
 - **Logistics.** `20260928100000_packed_pieces` (the shared pack list);

@@ -49,10 +49,11 @@ export default defineConfig({
       {
         text: 'Ocean data',
         items: [
-          { text: 'Coral surveys', link: '/coral-surveys' },
-          { text: 'Dive-site maps', link: '/dive-site-maps' },
-          { text: 'Wildlife catalog', link: '/wildlife-taxa' },
-          { text: 'Trash log', link: '/trash-log' },
+          { text: 'The community projects', link: '/ocean-data' },
+          { text: 'Almanac wildlife catalog', link: '/wildlife-taxa' },
+          { text: 'Bathymetry', link: '/dive-site-maps' },
+          { text: 'Coral tracker', link: '/coral-surveys' },
+          { text: 'Trash tracker', link: '/trash-tracker' },
         ],
       },
       {

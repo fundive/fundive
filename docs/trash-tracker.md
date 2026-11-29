@@ -1,10 +1,15 @@
-# Trash log
+# Trash tracker
 
 Marine trash that divers saw, filed against a place and a day at `/trash`, and
 moderated by shop staff before anything is published. Migration
-`20261129100000_trash_logs.sql`. Switched by `features.trashLog` in
+`20261129100000_trash_logs.sql`. Switched by `features.trashTracker` in
 `fundive.config.ts` (on unless set to `false`; see
 [configuration.md](./configuration.md)).
+
+Each filed record is a *log*, which is why the code, the table (`trash_logs`)
+and the functions say "trash log". The feature is planned to move to a central
+database of its own, shared by every deployment; for now its table lives in
+each shop's database.
 
 ## Why it is its own module
 
@@ -84,7 +89,7 @@ log; staff and admin read all of them.
 
 ## Turning it off
 
-`features.trashLog: false` removes the `/trash` route and its home-screen tile.
+`features.trashTracker: false` removes the `/trash` route and its home-screen tile.
 The table stays in the database, because migrations are shared by every
 deployment. Nothing writes to it while the module is off, and turning the
 module back on brings back everything filed before. The admin database backup

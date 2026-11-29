@@ -1,4 +1,7 @@
-# Dive-site maps
+# Bathymetry
+
+Formerly "dive-site maps"; switched by `features.bathymetry`. The code still
+calls it the site map (`SiteMapPage`, `dive_site_*` tables).
 
 Diver-contributed seafloor maps, in 3D. **Admin-only for now** — the tile on
 the diver home page is greyed out for everyone else, and will be opened up once
@@ -7,7 +10,8 @@ the model has been tested against a real site.
 Status: the model, the renderer and the contribution editor exist, are covered
 by tests, and are **persisted** — five tables and an RPC, from
 `20260827500000_dive_site_maps.sql` and `20260828000000_dive_site_entries.sql`.
-The page is `/site-maps`, behind `AdminRoute`; there is no dev-only workbench
+The page is `/bathymetry` (the old `/site-maps` redirects there), behind
+`AdminRoute`; there is no dev-only workbench
 any more.
 
 ## Why this exists
@@ -236,7 +240,7 @@ Both home pages render the tiles — the diver `/dashboard` and the admin
 home, so gating the only entry point behind a page they don't visit made the
 feature admin-only in name and unreachable in practice.
 
-The page is `/site-maps`, behind `AdminRoute`, and the tables are
+The page is `/bathymetry`, behind `AdminRoute`, and the tables are
 admin-only in RLS as well — "not available yet" has to mean the data and not
 just the button, since the tables are one PostgREST call from any session
 (`20260827600000_site_maps_admin_only.sql`). The RPC carries its own

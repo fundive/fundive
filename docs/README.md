@@ -22,10 +22,11 @@ dive into source.
 | [events-and-bookings.md](./events-and-bookings.md)     | Calendar rendering, register-form wizard, what `create-registration` writes, who registered whom, finishing a course on a later one |
 | [payments.md](./payments.md)                           | Money rules: owed/paid/balance math, the two ledgers, spending credit, and what each kind of cancellation does to the money. Print-ready copy: [payments.pdf](./payments.pdf) (generated — see the recipe at the top of the markdown) |
 | [admin.md](./admin.md)                                 | Admin routes, event detail, transport runs, the pack checklist, event memos, the diver directory and profile gaps, the dashboard, staff revenue, backup and shutdown |
-| [dive-site-maps.md](./dive-site-maps.md)               | Diver-contributed 3D seafloor maps: the implicit 1 m lattice, honest-gap surfacing, contribution model. Admin-only for now |
+| [dive-site-maps.md](./dive-site-maps.md)               | Bathymetry (formerly dive-site maps): diver-contributed 3D seafloor maps, the implicit 1 m lattice, honest-gap surfacing, contribution model. Admin-only for now |
 | [wildlife-taxa.md](./wildlife-taxa.md)                 | The wildlife catalog: sightings keyed on scientific name, every language's name hung off that one row, diver proposals, synonym merges |
-| [coral-surveys.md](./coral-surveys.md)                 | Crowdsourced coral monitoring against the CoralWatch Coral Health Chart: survey plus colony rows, RPC-only writes, staff moderation, the bleaching arithmetic |
-| [trash-log.md](./trash-log.md)                         | Marine trash as its own module: amount bands, ICC material split, "none" kept apart from blank, moderation, and switching it off |
+| [coral-surveys.md](./coral-surveys.md)                 | Coral tracker: crowdsourced coral monitoring against the CoralWatch Coral Health Chart: survey plus colony rows, RPC-only writes, staff moderation, the bleaching arithmetic |
+| [ocean-data.md](./ocean-data.md)                       | The community projects (Almanac, Bathymetry, Coral Tracker, Trash Tracker) and the shared Ocean Data catalogs: their flags, repositories, where their data lives today, the planned central databases, hosting |
+| [trash-tracker.md](./trash-tracker.md)                         | Trash tracker: marine trash as its own module, amount bands, ICC material split, "none" kept apart from blank, moderation, and switching it off |
 | [packages.md](./packages.md)                           | Partner-shop registration network: product tiers, add-on/room estimate, recommendation email, kickback ledger |
 | [trusted-partners.md](./trusted-partners.md)           | Vouched partner-shop directory + server-relayed diver→partner messaging (email privacy) |
 | [push-notifications.md](./push-notifications.md)       | Web Push: VAPID, service worker, Cloudflare cron sender, `/admin-broadcast`, `/notify-duty`, CORS |
