@@ -24,7 +24,8 @@ the field test they mean.
 
 Fun Divers Taiwan has also agreed to cover the hosting costs of the shared
 ocean-data databases, once they are set up (see [Ocean data](./ocean-data.md)). That support does not
-make it the owner of the projects or their data.
+make it the owner of the projects or their data, and Fun Divers Taiwan owns no
+copyright in FunDive or any of its projects.
 
 ## Getting involved
 

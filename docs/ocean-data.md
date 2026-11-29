@@ -64,7 +64,7 @@ The central databases will be run by the FunDive project, and
 [Fun Divers Taiwan](https://www.fundiverstw.com), the Taipei dive shop that
 field-tests FunDive (see [About](./about.md)), has agreed to cover their hosting
 costs. None of them exists yet. Paying for hosting does not make the shop the
-owner of the projects or the data: the hosting accounts are to be held by the
+owner of the projects or the data, and it owns no copyright in them: the hosting accounts are to be held by the
 project, with the shop as the paying party, so the shared record does not
 depend on any one business.
 
