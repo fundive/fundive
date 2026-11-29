@@ -97,6 +97,22 @@ export interface SiteFeatures {
   push: boolean
   /** Admin broadcast relay (also gated by BROADCAST_WEBHOOK_URL). */
   broadcast: boolean
+  // The ocean-data modules. Each is independent of the others and has its own
+  // tables, so a shop runs any combination. Optional and on by default: omit
+  // one to keep it, set it to false to take its page, its home-screen tile and
+  // its admin screens out of the app. The tables stay in the database either
+  // way (migrations are shared by every deployment); nothing writes to them
+  // while the module is off. Read them through `moduleEnabled()`
+  // (src/config/features.ts), not directly, so "omitted" and "true" agree.
+  /** Almanac: crowdsourced conditions and wildlife per site and day, plus the
+   *  wildlife catalog it files against. See docs/data-model.md, docs/wildlife-taxa.md. */
+  almanac?: boolean
+  /** Coral surveys on the CoralWatch Coral Health Chart. See docs/coral-surveys.md. */
+  coralSurveys?: boolean
+  /** Dive-site seafloor maps: depth soundings and 3D features. See docs/dive-site-maps.md. */
+  siteMaps?: boolean
+  /** Marine trash log. See docs/trash-log.md. */
+  trashLog?: boolean
 }
 
 /** Pre-fill for the admin boat-manifest export. The chartered vessel varies per

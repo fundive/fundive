@@ -78,7 +78,7 @@ describe('route guards', () => {
   })
 
   it('keeps the diver surfaces where every signed-in diver can reach them', () => {
-    for (const path of ['/almanac', '/coral', '/calendar']) {
+    for (const path of ['/almanac', '/coral', '/trash', '/calendar']) {
       expect(guardsFor(path)).not.toContain('AdminRoute')
       expect(guardsFor(path)).toContain('ProtectedRoute')
     }

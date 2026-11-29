@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { moduleEnabled, type OceanModule } from '../../config/features'
 import { fetchPendingCounts } from '../../lib/admin-pending'
 import { t } from '../../i18n'
 import { UserPlusIcon } from '../../components/icons/UserPlusIcon'
@@ -53,6 +54,8 @@ interface ManageCard {
   title: string
   blurb: string
   icon: ReactNode
+  /** The config flag the screen depends on; a module that is off has no card. */
+  module?: OceanModule
 }
 
 interface ManageGroup {
@@ -87,7 +90,7 @@ const GROUPS: ManageGroup[] = [
     title: m.groups.catalogLogistics,
     cards: [
       { to: '/admin/dive-sites', icon: <MapPinIcon />, ...m.diveSites },
-      { to: '/admin/wildlife', icon: <FishIcon />, ...m.wildlife },
+      { to: '/admin/wildlife', icon: <FishIcon />, ...m.wildlife, module: 'almanac' },
       { to: '/admin/prices', icon: <TagIcon />, ...m.prices },
       { to: '/admin/payment-methods', icon: <CreditCardIcon />, ...m.paymentMethods },
       { to: '/admin/rooms', icon: <BedIcon />, ...m.rooms },
@@ -145,7 +148,7 @@ export function AdminManagePage() {
         <section key={group.title} className="space-y-3">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-white/70">{group.title}</h2>
           <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {group.cards.map(c => (
+            {group.cards.filter(c => !c.module || moduleEnabled(c.module)).map(c => (
               <li key={c.to} className="flex">
                 <Link
                   to={c.to}

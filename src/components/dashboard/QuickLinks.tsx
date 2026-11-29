@@ -5,6 +5,8 @@ import { ScheduledTripsIcon } from '../icons/ScheduledTripsIcon'
 import { MapIcon } from '../icons/MapIcon'
 import { CoralIcon } from '../icons/CoralIcon'
 import { AlmanacIcon } from '../icons/AlmanacIcon'
+import { TrashIcon } from '../icons/TrashIcon'
+import { moduleEnabled, type OceanModule } from '../../config/features'
 import { t } from '../../i18n'
 import { CARD, TEXT_BODY } from '../../styles/tokens'
 
@@ -21,14 +23,17 @@ interface Destination {
   to: string
   label: string
   icon: React.ReactNode
+  /** The config flag the page depends on; a module that is off has no tile. */
+  module?: OceanModule
 }
 
 const destinations: Destination[] = [
   { to: '/trusted-partners', label: t.shell.trustedPartners, icon: <TrustedPartnersIcon /> },
   { to: '/packages',         label: t.shell.packages,        icon: <PackagesIcon /> },
   { to: '/scheduled-trips',  label: t.shell.scheduledTrips,  icon: <ScheduledTripsIcon /> },
-  { to: '/almanac',          label: t.dashboard.almanac,     icon: <AlmanacIcon /> },
-  { to: '/coral',            label: t.coral.title,           icon: <CoralIcon /> },
+  { to: '/almanac',          label: t.dashboard.almanac,     icon: <AlmanacIcon />, module: 'almanac' },
+  { to: '/coral',            label: t.coral.title,           icon: <CoralIcon />,   module: 'coralSurveys' },
+  { to: '/trash',            label: t.trash.title,           icon: <TrashIcon />,   module: 'trashLog' },
 ]
 
 // Dive-site maps are staff-facing for now, so the tile is not shown at all to
@@ -37,13 +42,15 @@ const destinations: Destination[] = [
 // exists now, and dangling it in front of someone who cannot open it would be
 // a worse answer than not mentioning it.
 const adminDestinations: Destination[] = [
-  { to: '/site-maps',        label: t.dashboard.siteMaps,    icon: <MapIcon /> },
+  { to: '/site-maps',        label: t.dashboard.siteMaps,    icon: <MapIcon />,     module: 'siteMaps' },
 ]
 
 export function QuickLinks({ isAdmin = false }: { isAdmin?: boolean } = {}) {
   return (
     <nav aria-label={t.dashboard.quickLinks} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-      {[...destinations, ...(isAdmin ? adminDestinations : [])].map(({ to, label, icon }) => (
+      {[...destinations, ...(isAdmin ? adminDestinations : [])]
+        .filter(({ module }) => !module || moduleEnabled(module))
+        .map(({ to, label, icon }) => (
         <Link key={to} to={to} className={`${TILE} ${TEXT_BODY}`}>
           {icon}
           <span className="text-xs leading-tight">{label}</span>

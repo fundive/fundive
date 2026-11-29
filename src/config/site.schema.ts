@@ -56,6 +56,10 @@ export const siteConfigSchema = z.object({
     radio: z.boolean(),
     push: z.boolean(),
     broadcast: z.boolean(),
+    almanac: z.boolean().optional(),
+    coralSurveys: z.boolean().optional(),
+    siteMaps: z.boolean().optional(),
+    trashLog: z.boolean().optional(),
   }),
   business: z.object({
     gearItems: z.array(z.string().min(1)).min(1),

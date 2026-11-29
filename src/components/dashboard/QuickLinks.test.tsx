@@ -1,13 +1,22 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { QuickLinks } from './QuickLinks'
+import { t } from '../../i18n'
+
+/** The modules this deployment has switched off, as fundive.config.ts would. */
+const off = new Set<string>()
+vi.mock('../../config/features', () => ({
+  moduleEnabled: (module: string) => !off.has(module),
+}))
 
 function renderLinks() {
   return render(<MemoryRouter><QuickLinks /></MemoryRouter>)
 }
 
 describe('QuickLinks', () => {
+  beforeEach(() => off.clear())
+
   it('links to the pages the header used to shortcut plus the almanac', () => {
     renderLinks()
     expect(screen.getByRole('link', { name: /trusted partners/i })).toHaveAttribute('href', '/trusted-partners')
@@ -43,5 +52,21 @@ describe('QuickLinks', () => {
     const nav = screen.getByRole('navigation')
     expect(nav.className).toContain('grid-cols-2')
     expect(nav.className).toContain('sm:grid-cols-3')
+  })
+
+  it('links to the trash log', () => {
+    renderLinks()
+    expect(screen.getByRole('link', { name: t.trash.title })).toHaveAttribute('href', '/trash')
+  })
+
+  // A module the shop does not run has no page to go to, so no tile either.
+  it('leaves out the tiles of modules the deployment has switched off', () => {
+    off.add('almanac').add('coralSurveys').add('trashLog').add('siteMaps')
+    render(<MemoryRouter><QuickLinks isAdmin /></MemoryRouter>)
+    expect(screen.queryByRole('link', { name: /almanac/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: t.coral.title })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: t.trash.title })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /dive site maps/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /packages/i })).toBeInTheDocument()
   })
 })

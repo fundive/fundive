@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { moduleEnabled } from '../config/features'
 
 /**
  * How much work is waiting on an admin, per admin page.
@@ -84,7 +85,8 @@ const COUNTERS: Record<string, () => Promise<number>> = {
   '/admin/applications': countOnHoldAccounts,
   '/admin/refunds':      countOpenRefundRequests,
   '/admin/discounts':    countOpenDiscountRequests,
-  '/admin/wildlife':     countTaxonProposals,
+  // No card to badge when the almanac (and with it the catalog) is off.
+  ...(moduleEnabled('almanac') ? { '/admin/wildlife': countTaxonProposals } : {}),
 }
 
 /** The routes that can carry a badge at all. */
