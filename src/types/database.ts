@@ -518,9 +518,6 @@ export interface Database {
           elevation_m: number | null
           route_condition: AlmanacRouteCondition | null
           summit_visible: boolean | null
-          trash_band: AlmanacTrashBand | null
-          trash_count: number | null
-          trash_kinds: AlmanacTrashKind[] | null
           diver_display: string | null
         }>
       }
@@ -618,9 +615,6 @@ export interface Database {
           elevation_m: number | null
           route_condition: AlmanacRouteCondition | null
           summit_visible: boolean | null
-          trash_band: AlmanacTrashBand | null
-          trash_count: number | null
-          trash_kinds: AlmanacTrashKind[] | null
           diver_display: string | null
           /** The record's animals that are themselves still proposals. A record
            *  cannot be approved while any are, so the queue says so before the
@@ -645,8 +639,6 @@ export interface Database {
           p_elevation_m?: number | null
           p_route_condition?: AlmanacRouteCondition | null
           p_summit_visible?: boolean | null
-          p_trash_band?: AlmanacTrashBand | null
-          p_trash_kinds?: AlmanacTrashKind[] | null
         }
         Returns: string
       }
@@ -657,6 +649,39 @@ export interface Database {
       withdraw_almanac_record: {
         Args: { p_record_id: string }
         Returns: void
+      }
+      // Trash log: file or revise the caller's own pending log for one site and
+      // day. Its own module since 20261129100000 (`features.trashLog`).
+      submit_trash_log: {
+        Args: {
+          p_site_id: string
+          p_obs_date: string
+          p_amount?: TrashAmount | null
+          p_kinds?: TrashKind[] | null
+          p_piece_count?: number | null
+          p_notes?: string | null
+        }
+        Returns: string
+      }
+      // Trash log: a diver takes back a log staff have not ruled on yet.
+      withdraw_trash_log: {
+        Args: { p_log_id: string }
+        Returns: void
+      }
+      // Trash log: staff/admin ruling on one log.
+      moderate_trash_log: {
+        Args: { p_log_id: string; p_status: 'approved' | 'rejected'; p_staff_notes?: string | null }
+        Returns: void
+      }
+      // Trash log: the approved logs for a window of days.
+      trash_logs_in_range: {
+        Args: { p_from: string; p_to: string }
+        Returns: Array<TrashLogReading>
+      }
+      // Trash log: the staff review queue, oldest first.
+      trash_pending_logs: {
+        Args: Record<string, never>
+        Returns: Array<TrashLogReading>
       }
       moderate_almanac_record: {
         Args: {
@@ -2723,6 +2748,45 @@ export interface Database {
         Update: Partial<Database['public']['Tables']['contact_channels']['Insert']>
         Relationships: []
       }
+      // Marine trash logs, one per site, day and diver. Written only through
+      // submit_trash_log / withdraw_trash_log / moderate_trash_log. See
+      // 20261129100000_trash_logs.sql and docs/trash-log.md.
+      trash_logs: {
+        Row: {
+          id: string
+          created_at: string
+          updated_at: string
+          diver_id: string
+          site_id: string
+          obs_date: string
+          amount: TrashAmount | null
+          kinds: TrashKind[]
+          piece_count: number | null
+          notes: string | null
+          status: TrashLogStatus
+          approved_by: string | null
+          approved_at: string | null
+          staff_notes: string | null
+        }
+        Insert: {
+          id?: string
+          created_at?: string
+          updated_at?: string
+          diver_id: string
+          site_id: string
+          obs_date: string
+          amount?: TrashAmount | null
+          kinds?: TrashKind[]
+          piece_count?: number | null
+          notes?: string | null
+          status?: TrashLogStatus
+          approved_by?: string | null
+          approved_at?: string | null
+          staff_notes?: string | null
+        }
+        Update: Partial<Database['public']['Tables']['trash_logs']['Insert']>
+        Relationships: []
+      }
       almanac_records: {
         Row: {
           id: string
@@ -2742,9 +2806,6 @@ export interface Database {
           elevation_m: number | null
           route_condition: AlmanacRouteCondition | null
           summit_visible: boolean | null
-          trash_band: AlmanacTrashBand | null
-          trash_count: number | null
-          trash_kinds: AlmanacTrashKind[]
           status: AlmanacStatus
           approved_by: string | null
           approved_at: string | null
@@ -2768,9 +2829,6 @@ export interface Database {
           elevation_m?: number | null
           route_condition?: AlmanacRouteCondition | null
           summit_visible?: boolean | null
-          trash_band?: AlmanacTrashBand | null
-          trash_count?: number | null
-          trash_kinds?: AlmanacTrashKind[]
           status?: AlmanacStatus
           approved_by?: string | null
           approved_at?: string | null
@@ -3189,24 +3247,44 @@ export const ALMANAC_CORAL_HEALTHS = ['excellent', 'good', 'fair', 'poor', 'blea
 export type AlmanacCoralHealth = typeof ALMANAC_CORAL_HEALTHS[number]
 export const ALMANAC_ROUTE_CONDITIONS = ['dry', 'wet', 'muddy', 'icy', 'snow', 'rockfall'] as const
 export type AlmanacRouteCondition = typeof ALMANAC_ROUTE_CONDITIONS[number]
+// ─── Trash log ────────────────────────────────────────────────────────────────
+
 // Marine-debris materials, following the split the ICC cleanup datasheets use
 // so the shop's numbers can be read beside everyone else's. Fishing gear is
 // its own entry despite being mostly plastic: nets, line and traps come from a
 // different source than consumer litter, and a dive shop is the one best
-// placed to notice them. Pinned to almanac_records_trash_kinds_check.
-export const ALMANAC_TRASH_KINDS = [
+// placed to notice them. Pinned to the `trash_logs.kinds` check.
+export const TRASH_KINDS = [
   'plastic', 'fishing_gear', 'styrofoam', 'glass',
   'metal', 'rubber', 'fabric', 'paper', 'other',
 ] as const
-export type AlmanacTrashKind = typeof ALMANAC_TRASH_KINDS[number]
+export type TrashKind = typeof TRASH_KINDS[number]
 // How much trash, as a band rather than a tally. Nobody counts pieces on a
 // normal dive, so an integer field bought precision the diver never had; the
 // bands are ranges a dive can honestly be placed either side of. `none` is
 // deliberately not folded into `minimal` — "looked, saw nothing" is the
 // reading a clean site exists to file. Ordered least to worst, and pinned to
-// almanac_records_trash_band_check.
-export const ALMANAC_TRASH_BANDS = ['none', 'minimal', 'noticeable', 'heavy', 'severe'] as const
-export type AlmanacTrashBand = typeof ALMANAC_TRASH_BANDS[number]
+// the `trash_logs.amount` check.
+export const TRASH_AMOUNTS = ['none', 'minimal', 'noticeable', 'heavy', 'severe'] as const
+export type TrashAmount = typeof TRASH_AMOUNTS[number]
+export const TRASH_LOG_STATUSES = ['pending', 'approved', 'rejected'] as const
+export type TrashLogStatus = typeof TRASH_LOG_STATUSES[number]
+export type TrashLogRow = Database['public']['Tables']['trash_logs']['Row']
+/** A log as both read RPCs return it: the readings, the place and who filed it. */
+export interface TrashLogReading {
+  id: string
+  site_id: string
+  site_name: string
+  site_kind: SiteKind
+  created_at: string
+  obs_date: string
+  amount: TrashAmount | null
+  kinds: TrashKind[]
+  piece_count: number | null
+  notes: string | null
+  diver_display: string | null
+}
+
 // The dive_sites vocabulary: the event kinds the shop travels to a site for.
 // Pinned to the DB's `dive_sites_kind_check`, and asserted against
 // SITE_CONDITION_KINDS in dive-sites.test.ts — the two answer the same

@@ -2,8 +2,8 @@
  * Almanac — crowdsourced environmental observations attached to past events.
  *
  * A diver files what they saw on the day (temperatures, visibility, current,
- * weather, wildlife, coral, trash, and terrain readings for the kinds that
- * climb);
+ * weather, wildlife, coral, and terrain readings for the kinds that climb).
+ * Trash has a module of its own, on /trash (TrashLogPage);
  * staff rule on each submission; approved records are what the crowd reads.
  *
  * The three sections mirror those three roles: the review queue (staff only),
@@ -21,12 +21,10 @@ import {
   ALMANAC_WEATHERS,
   ALMANAC_CORAL_HEALTHS,
   ALMANAC_ROUTE_CONDITIONS,
-  ALMANAC_TRASH_BANDS,
   type AlmanacCurrentStrength,
   type AlmanacWeather,
   type AlmanacCoralHealth,
   type AlmanacRouteCondition,
-  type AlmanacTrashBand,
   type AlmanacStatus,
   type AlmanacOwnRecord,
   type AlmanacEventRecord,
@@ -65,7 +63,6 @@ import { WildlifePicker, type TaxonProposal } from '../components/almanac/Wildli
 import { ReadingGrid } from '../components/almanac/ReadingGrid'
 import { formatNum, readingsOf, type Reading } from '../lib/almanac-readings'
 import { SiteDayReport } from '../components/almanac/SiteDayReport'
-import { TrashKindPicker } from '../components/almanac/TrashKindPicker'
 import { AddPlaceForm } from '../components/sites/AddPlaceForm'
 import { CalendarIcon } from '../components/icons/CalendarIcon'
 import { ChevronDownIcon } from '../components/icons/ChevronDownIcon'
@@ -75,8 +72,6 @@ import { ChevronUpIcon } from '../components/icons/ChevronUpIcon'
 const LOOKBACK_DAYS = 90
 
 const PILL = 'px-3 py-1.5 rounded-lg text-sm font-semibold'
-
-const TRASH_HINT_ID = 'almanac-trash-amount-hint'
 
 
 /** A `date` column rendered as the day it stores, not a UTC-shifted one. */
@@ -559,39 +554,6 @@ function AlmanacForm({
         onPropose={onPropose}
         unmatched={unmatched}
       />
-
-      <h3 className={`mt-4 border-t border-white/10 pt-3 text-xs ${TEXT_HEADING}`}>
-        {t.almanac.trashHeading}
-      </h3>
-      <div className="mt-3">
-        <label className="block">
-          <span className={INPUT_LABEL}>{t.almanac.trashAmount}</span>
-          <select
-            className={INPUT}
-            aria-describedby={TRASH_HINT_ID}
-            value={form.trash_band}
-            onChange={e => updateField('trash_band', e.target.value as AlmanacTrashBand | '')}
-          >
-            <option value="">{t.almanac.trashAmountPh}</option>
-            {ALMANAC_TRASH_BANDS.map(band => (
-              <option key={band} value={band}>{t.almanac.trashBands[band]}</option>
-            ))}
-          </select>
-        </label>
-        {/* Outside the label, described into it: inside, the hint became part
-            of the field's accessible name and a screen reader announced the
-            whole paragraph as the label. Blank and "none" are different
-            answers and the form has to say so, or a clean site reads as an
-            unsurveyed one in every tally. */}
-        <p id={TRASH_HINT_ID} className={`mt-1 text-xs ${TEXT_SUBTLE}`}>{t.almanac.trashAmountHint}</p>
-      </div>
-      <div className="mt-3">
-        <TrashKindPicker
-          selected={form.trash_kinds}
-          onChange={next => updateField('trash_kinds', next)}
-          disabled={form.trash_band === 'none'}
-        />
-      </div>
 
       {hasTerrainConditions(form.kind) && (
         <>

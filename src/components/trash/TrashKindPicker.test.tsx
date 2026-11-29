@@ -3,17 +3,17 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TrashKindPicker } from './TrashKindPicker'
 import { t } from '../../i18n'
-import { ALMANAC_TRASH_KINDS } from '../../types/database'
+import { TRASH_KINDS } from '../../types/database'
 
 describe('TrashKindPicker', () => {
   it('offers every material and marks the chosen ones', () => {
     render(<TrashKindPicker selected={['plastic', 'glass']} onChange={() => {}} />)
 
-    for (const kind of ALMANAC_TRASH_KINDS) {
-      expect(screen.getByLabelText(t.almanac.trashKinds[kind])).toBeInTheDocument()
+    for (const kind of TRASH_KINDS) {
+      expect(screen.getByLabelText(t.trash.kinds[kind])).toBeInTheDocument()
     }
-    expect(screen.getByLabelText(t.almanac.trashKinds.plastic)).toBeChecked()
-    expect(screen.getByLabelText(t.almanac.trashKinds.styrofoam)).not.toBeChecked()
+    expect(screen.getByLabelText(t.trash.kinds.plastic)).toBeChecked()
+    expect(screen.getByLabelText(t.trash.kinds.styrofoam)).not.toBeChecked()
   })
 
   it('adds a material without dropping the ones already chosen', async () => {
@@ -21,7 +21,7 @@ describe('TrashKindPicker', () => {
     const user = userEvent.setup()
     render(<TrashKindPicker selected={['plastic']} onChange={onChange} />)
 
-    await user.click(screen.getByLabelText(t.almanac.trashKinds.fishing_gear))
+    await user.click(screen.getByLabelText(t.trash.kinds.fishing_gear))
     expect(onChange).toHaveBeenCalledWith(['plastic', 'fishing_gear'])
   })
 
@@ -30,16 +30,16 @@ describe('TrashKindPicker', () => {
     const user = userEvent.setup()
     render(<TrashKindPicker selected={['plastic', 'metal']} onChange={onChange} />)
 
-    await user.click(screen.getByLabelText(t.almanac.trashKinds.plastic))
+    await user.click(screen.getByLabelText(t.trash.kinds.plastic))
     expect(onChange).toHaveBeenCalledWith(['metal'])
   })
 
-  // Disabled rather than hidden: a count of zero answers this question, and a
+  // Disabled rather than hidden: an amount of "none" answers this question, and a
   // field that vanished would read as the form losing it.
-  it('stays on screen but unusable once the count says there was none', () => {
+  it('stays on screen but unusable once the amount says there was none', () => {
     render(<TrashKindPicker selected={[]} onChange={() => {}} disabled />)
 
-    expect(screen.getByLabelText(t.almanac.trashKinds.plastic)).toBeDisabled()
-    expect(screen.getByText(t.almanac.trashNoneNote)).toBeInTheDocument()
+    expect(screen.getByLabelText(t.trash.kinds.plastic)).toBeDisabled()
+    expect(screen.getByText(t.trash.noneNote)).toBeInTheDocument()
   })
 })

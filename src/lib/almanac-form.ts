@@ -17,7 +17,7 @@ import { todayIso } from './dates'
 import { numOrNull } from './num'
 import type {
   AlmanacCoralHealth, AlmanacCurrentStrength, AlmanacOwnRecord,
-  AlmanacRouteCondition, AlmanacTrashBand, AlmanacTrashKind, AlmanacWeather,
+  AlmanacRouteCondition, AlmanacWeather,
 } from '../types/database'
 
 export interface AlmanacFormState {
@@ -36,8 +36,6 @@ export interface AlmanacFormState {
   elevation_m: string
   route_condition: AlmanacRouteCondition | ''
   summit_visible: boolean
-  trash_band: AlmanacTrashBand | ''
-  trash_kinds: AlmanacTrashKind[]
 }
 
 export const emptyForm: AlmanacFormState = {
@@ -56,8 +54,6 @@ export const emptyForm: AlmanacFormState = {
   elevation_m: '',
   route_condition: '',
   summit_visible: false,
-  trash_band: '',
-  trash_kinds: [],
 }
 
 // The date defaults to today: without an outing to derive it from, "when were
@@ -94,8 +90,6 @@ export function formStateFrom(record: AlmanacOwnRecord, kind: EventKind): Almana
     elevation_m: fieldOf(record.elevation_m),
     route_condition: record.route_condition ?? '',
     summit_visible: record.summit_visible ?? false,
-    trash_band: record.trash_band ?? '',
-    trash_kinds: record.trash_kinds ?? [],
   }
 }
 
@@ -110,8 +104,6 @@ export interface AlmanacSubmitArgs {
   p_wave_period_s: number | null
   p_weather: AlmanacWeather | null
   p_taxon_ids: string[]
-  p_trash_band: AlmanacTrashBand | null
-  p_trash_kinds: AlmanacTrashKind[]
   p_coral_health: AlmanacCoralHealth | null
   p_elevation_m: number | null
   p_route_condition: AlmanacRouteCondition | null
@@ -139,8 +131,6 @@ export function submitArgs(form: AlmanacFormState): AlmanacSubmitArgs {
     p_wave_period_s: numOrNull(form.wave_period_s),
     p_weather: form.weather || null,
     p_taxon_ids: form.taxon_ids,
-    p_trash_band: form.trash_band || null,
-    p_trash_kinds: form.trash_kinds,
     p_coral_health: form.coral_health || null,
     p_elevation_m: terrain ? numOrNull(form.elevation_m) : null,
     p_route_condition: terrain ? form.route_condition || null : null,

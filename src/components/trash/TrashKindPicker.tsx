@@ -10,24 +10,24 @@
  * rather than as the answer being settled.
  */
 import { t } from '../../i18n'
-import { ALMANAC_TRASH_KINDS, type AlmanacTrashKind } from '../../types/database'
+import { TRASH_KINDS, type TrashKind } from '../../types/database'
 import { INPUT_LABEL, TEXT_BODY, TEXT_SUBTLE } from '../../styles/tokens'
 
 interface Props {
-  selected: AlmanacTrashKind[]
-  onChange: (next: AlmanacTrashKind[]) => void
+  selected: TrashKind[]
+  onChange: (next: TrashKind[]) => void
   disabled?: boolean
 }
 
 export function TrashKindPicker({ selected, onChange, disabled = false }: Props) {
-  const toggle = (kind: AlmanacTrashKind) =>
+  const toggle = (kind: TrashKind) =>
     onChange(selected.includes(kind) ? selected.filter(k => k !== kind) : [...selected, kind])
 
   return (
     <fieldset disabled={disabled} className={disabled ? 'opacity-50' : undefined}>
-      <legend className={INPUT_LABEL}>{t.almanac.trashKindsLabel}</legend>
+      <legend className={INPUT_LABEL}>{t.trash.kindsLabel}</legend>
       <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-3">
-        {ALMANAC_TRASH_KINDS.map(kind => (
+        {TRASH_KINDS.map(kind => (
           <label key={kind} className={`flex items-center gap-2 text-sm ${TEXT_BODY}`}>
             <input
               type="checkbox"
@@ -35,11 +35,11 @@ export function TrashKindPicker({ selected, onChange, disabled = false }: Props)
               checked={selected.includes(kind)}
               onChange={() => toggle(kind)}
             />
-            {t.almanac.trashKinds[kind]}
+            {t.trash.kinds[kind]}
           </label>
         ))}
       </div>
-      {disabled && <p className={`mt-1 text-xs ${TEXT_SUBTLE}`}>{t.almanac.trashNoneNote}</p>}
+      {disabled && <p className={`mt-1 text-xs ${TEXT_SUBTLE}`}>{t.trash.noneNote}</p>}
     </fieldset>
   )
 }
