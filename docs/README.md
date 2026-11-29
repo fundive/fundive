@@ -25,6 +25,7 @@ dive into source.
 | [dive-site-maps.md](./dive-site-maps.md)               | Diver-contributed 3D seafloor maps: the implicit 1 m lattice, honest-gap surfacing, contribution model. Admin-only for now |
 | [wildlife-taxa.md](./wildlife-taxa.md)                 | The wildlife catalog: sightings keyed on scientific name, every language's name hung off that one row, diver proposals, synonym merges |
 | [coral-surveys.md](./coral-surveys.md)                 | Crowdsourced coral monitoring against the CoralWatch Coral Health Chart: survey plus colony rows, RPC-only writes, staff moderation, the bleaching arithmetic |
+| [trash-log.md](./trash-log.md)                         | Marine trash as its own module: amount bands, ICC material split, "none" kept apart from blank, moderation, and switching it off |
 | [packages.md](./packages.md)                           | Partner-shop registration network: product tiers, add-on/room estimate, recommendation email, kickback ledger |
 | [trusted-partners.md](./trusted-partners.md)           | Vouched partner-shop directory + server-relayed diver→partner messaging (email privacy) |
 | [push-notifications.md](./push-notifications.md)       | Web Push: VAPID, service worker, Cloudflare cron sender, `/admin-broadcast`, `/notify-duty`, CORS |

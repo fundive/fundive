@@ -37,6 +37,11 @@ and your customers' data, with no per-seat fee.
   memos, user management, and a catalog editor (prices, rooms, add-ons, travel).
 - **Web push notifications** — booking reminders and admin broadcasts via a
   daily scheduled job, delivered through a service worker.
+- **Ocean data, crowdsourced by divers** — four independent modules a shop
+  switches on or off in config: an almanac of conditions and wildlife per site
+  and day, coral surveys on the CoralWatch Coral Health Chart, dive-site
+  seafloor maps, and a marine trash log. Every record is moderated by shop
+  staff before it is published.
 - **Installable PWA** — mobile-first, works offline-ish, installs to the home
   screen.
 

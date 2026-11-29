@@ -47,6 +47,15 @@ export default defineConfig({
         ],
       },
       {
+        text: 'Ocean data',
+        items: [
+          { text: 'Coral surveys', link: '/coral-surveys' },
+          { text: 'Dive-site maps', link: '/dive-site-maps' },
+          { text: 'Wildlife catalog', link: '/wildlife-taxa' },
+          { text: 'Trash log', link: '/trash-log' },
+        ],
+      },
+      {
         text: 'Contributing',
         items: [{ text: 'Testing', link: '/testing' }],
       },
