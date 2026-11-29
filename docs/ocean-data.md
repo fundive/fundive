@@ -16,7 +16,7 @@ switch in `fundive.config.ts` (on unless set to `false`; see
 | Project | Flag | Page | What divers record | Repository |
 | --- | --- | --- | --- | --- |
 | **Almanac** | `features.almanac` | `/almanac` | Conditions and wildlife per site and day | [fundive/almanac](https://github.com/fundive/almanac) |
-| **Bathymetry** | `features.bathymetry` | `/bathymetry` | Seafloor depths and 3D features per dive site ([dive-site-maps.md](./dive-site-maps.md)) | [fundive/bathymetry](https://github.com/fundive/bathymetry) |
+| **Bathymetry** | `features.bathymetry` | `/bathymetry` | Seafloor depths and 3D features per dive site ([dive-site-maps.md](./dive-site-maps.md)). Administrator-only for now | [fundive/bathymetry](https://github.com/fundive/bathymetry) |
 | **Coral Tracker** | `features.coralTracker` | `/coral` | Coral health on the CoralWatch chart ([coral-surveys.md](./coral-surveys.md)) | [fundive/coral-tracker](https://github.com/fundive/coral-tracker) |
 | **Trash Tracker** | `features.trashTracker` | `/trash` | Marine trash per site and day ([trash-tracker.md](./trash-tracker.md)) | [fundive/trash-tracker](https://github.com/fundive/trash-tracker) |
 
@@ -31,10 +31,14 @@ of FunDive itself and runs on each shop's own hardware.
 
 ## Where the data lives today, and where it is going
 
-**Today,** every project works inside FunDive: its tables, its moderated
-submit-and-review functions and its page are part of this repository, and its
-records live in each shop's own database, next to the shop data. Records filed
-at one shop are not visible at another.
+**Today,** every project works inside FunDive: its tables, its submission
+functions and its page are part of this repository, and its records live in
+each shop's own database, next to the shop data. Records filed at one shop are
+not visible at another. The Almanac, Coral Tracker and Trash Tracker hold every
+record for staff review before it is published. Bathymetry is restricted to
+administrators until it has been tested against a real site: contributions are
+saved at once, attributed, and an administrator can mark them verified; it gains
+a review step when it opens to divers.
 
 **Planned:** each project moves to its own repository and **one central
 database**, shared by every deployment. A shop that turns a project on submits
@@ -49,12 +53,13 @@ license for each project's published records.
 
 ## Hosting
 
-The central databases are run by the FunDive project. Their hosting costs are
-currently covered by [Fun Divers Taiwan](https://www.fundiverstw.com), the
-Taipei dive shop that field-tests FunDive (see [About](./about.md)). Paying for
-hosting does not make the shop the owner of the projects or the data; the
-accounts belong to the project, so the shared record does not depend on any
-one business.
+The central databases will be run by the FunDive project, and
+[Fun Divers Taiwan](https://www.fundiverstw.com), the Taipei dive shop that
+field-tests FunDive (see [About](./about.md)), has agreed to cover their hosting
+costs. None of them exists yet. Paying for hosting does not make the shop the
+owner of the projects or the data: the hosting accounts are to be held by the
+project, with the shop as the paying party, so the shared record does not
+depend on any one business.
 
 Each shop's own database stays its own, paid for by the shop, as described in
 [architecture.md](./architecture.md#data-and-catalog-ownership).

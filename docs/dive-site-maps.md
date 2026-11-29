@@ -4,7 +4,7 @@ Formerly "dive-site maps"; switched by `features.bathymetry`. The code still
 calls it the site map (`SiteMapPage`, `dive_site_*` tables).
 
 Diver-contributed seafloor maps, in 3D. **Admin-only for now** — the tile on
-the diver home page is greyed out for everyone else, and will be opened up once
+the home page is shown to admins only, and the feature will be opened up once
 the model has been tested against a real site.
 
 Status: the model, the renderer and the contribution editor exist, are covered
@@ -230,10 +230,10 @@ rendered.
 
 ## Access
 
-Admin-only, gated in `DashboardPage`: the `QuickLinks` tile links through for
-`profile.role === 'admin'` and renders greyed out (not hidden) for everyone
-else. A tile that appears from nowhere later is harder to notice than one that
-lights up.
+Admin-only, gated in `QuickLinks`: the tile is shown when `isAdmin` and not at
+all to anyone else. It used to render greyed out with "coming soon", which was
+honest while the page did not exist; now that it does, dangling it in front of
+somebody who cannot open it would be the worse answer.
 
 Both home pages render the tiles — the diver `/dashboard` and the admin
 `/admin/home`, where the admin header logo points. An admin working inside the admin chrome never passes through the diver
@@ -261,9 +261,11 @@ found the endpoint could otherwise file into a map they cannot read.
 
 ## For deployers
 
-The feature is admin-only and carries no configuration flag yet — it is not part
-of the `fundive.config.ts` contract. When it opens up, whether a shop runs it at
-all belongs under `features`, alongside `push` and `broadcast`.
+Whether a shop runs Bathymetry at all is `features.bathymetry` in
+`fundive.config.ts` (on unless set to `false`; see
+[configuration.md](./configuration.md)). Turned off, the route, the home-page
+tile and the redirect from the old `/site-maps` path are gone; the tables stay.
+Within a deployment that runs it, it is admin-only for now, as above.
 
 Both theme variants are covered, but not in the same way. The 3D scene paints
 its own colors and they are the seabed's, not the shop's: the depth ramp, amber

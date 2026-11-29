@@ -41,8 +41,8 @@ and your customers' data, with no per-seat fee.
   shop switches on or off in config: the **almanac** of conditions and
   wildlife per site and day, the **coral tracker** (surveys on the CoralWatch
   Coral Health Chart), **bathymetry** (diver-contributed seafloor maps of dive
-  sites), and the **trash tracker**. Every record is moderated by shop staff
-  before it is published. Each is a community project with its own repository,
+  sites, admin-only for now), and the **trash tracker**. Almanac, coral and
+  trash records are reviewed by shop staff before they are published. Each is a community project with its own repository,
   planned to pool every shop's records in one shared database; see
   [docs/ocean-data.md](docs/ocean-data.md).
 - **Installable PWA** — mobile-first, works offline-ish, installs to the home
