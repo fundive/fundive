@@ -8,8 +8,8 @@ the home page is shown to admins only, and the feature will be opened up once
 the model has been tested against a real site.
 
 Status: the model, the renderer and the contribution editor exist, are covered
-by tests, and are **persisted** — five tables and an RPC, from
-`20260827500000_dive_site_maps.sql` and `20260828000000_dive_site_entries.sql`.
+by tests, and are **persisted** — five tables and two RPCs (submit a
+contribution; an admin verifies one), from `20260827500000_dive_site_maps.sql` and `20260828000000_dive_site_entries.sql`.
 The page is `/bathymetry` (the old `/site-maps` redirects there), behind
 `AdminRoute`; there is no dev-only workbench
 any more.

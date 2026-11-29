@@ -24,7 +24,7 @@ A fifth, supporting project holds what the four share:
 
 | Project | What it holds | Repository |
 | --- | --- | --- |
-| **Ocean Data** | The dive-site catalog and the species catalog ([wildlife-taxa.md](./wildlife-taxa.md)). Every record in the four projects is keyed on a dive site, and Almanac sightings and Coral Tracker colonies on a species, so one copy of each catalog keeps a site or a species meaning the same thing everywhere. Not a homepage feature | [fundive/ocean-data](https://github.com/fundive/ocean-data) |
+| **Ocean Data** | The dive-site catalog and the species catalog ([wildlife-taxa.md](./wildlife-taxa.md)). Every record in the four projects is keyed on a dive site, and Almanac sightings on a species, so one copy of each catalog keeps a site or a species meaning the same thing everywhere. (Coral Tracker colonies are recorded by growth form, as the CoralWatch method does, not by species.) Not a homepage feature | [fundive/ocean-data](https://github.com/fundive/ocean-data) |
 
 The self-hosted voice-entry feature (roadmap) is not one of these. It is part
 of FunDive itself and runs on each shop's own hardware.
@@ -47,9 +47,16 @@ a shop that leaves it off is not connected to it at all. The five repositories
 exist and describe their role; no code or data has moved yet. Records filed in
 shop databases now will be carried across when each project moves.
 
-Still to be decided before the move: how a diver is identified across shops,
-whether shops or a central team review contributions, and the open-data
-license for each project's published records.
+Still to be decided before the move:
+
+- **The dive-site catalog is shop data too.** A shop's events point at its
+  dive sites (`events.site_id`), as do its own records in all four projects.
+  Moving the catalog to Ocean Data means each shop keeps its local sites and
+  links each to its central entry, or reads the central catalog directly and
+  gives up the local foreign keys.
+- How a diver is identified across shops.
+- Whether shops or a central team review contributions.
+- The open-data license for each project's published records.
 
 ## Hosting
 
