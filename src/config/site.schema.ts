@@ -57,9 +57,9 @@ export const siteConfigSchema = z.object({
     push: z.boolean(),
     broadcast: z.boolean(),
     almanac: z.boolean().optional(),
-    coralSurveys: z.boolean().optional(),
-    siteMaps: z.boolean().optional(),
-    trashLog: z.boolean().optional(),
+    coralTracker: z.boolean().optional(),
+    bathymetry: z.boolean().optional(),
+    trashTracker: z.boolean().optional(),
   }),
   business: z.object({
     gearItems: z.array(z.string().min(1)).min(1),

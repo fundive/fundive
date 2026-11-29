@@ -338,7 +338,7 @@ describe('AlmanacPage', () => {
     expect(rpc).not.toHaveBeenCalledWith('propose_taxon', expect.anything())
   })
 
-  // Trash is a module of its own now (/trash, features.trashLog), so the
+  // Trash is a module of its own now (/trash, features.trashTracker), so the
   // almanac form asks nothing about it and the RPC is sent nothing about it.
   it('leaves trash to the trash log', async () => {
     const user = userEvent.setup()

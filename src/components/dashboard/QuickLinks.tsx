@@ -32,8 +32,8 @@ const destinations: Destination[] = [
   { to: '/packages',         label: t.shell.packages,        icon: <PackagesIcon /> },
   { to: '/scheduled-trips',  label: t.shell.scheduledTrips,  icon: <ScheduledTripsIcon /> },
   { to: '/almanac',          label: t.dashboard.almanac,     icon: <AlmanacIcon />, module: 'almanac' },
-  { to: '/coral',            label: t.coral.title,           icon: <CoralIcon />,   module: 'coralSurveys' },
-  { to: '/trash',            label: t.trash.title,           icon: <TrashIcon />,   module: 'trashLog' },
+  { to: '/coral',            label: t.coral.title,           icon: <CoralIcon />,   module: 'coralTracker' },
+  { to: '/trash',            label: t.trash.title,           icon: <TrashIcon />,   module: 'trashTracker' },
 ]
 
 // Dive-site maps are staff-facing for now, so the tile is not shown at all to
@@ -42,7 +42,7 @@ const destinations: Destination[] = [
 // exists now, and dangling it in front of someone who cannot open it would be
 // a worse answer than not mentioning it.
 const adminDestinations: Destination[] = [
-  { to: '/site-maps',        label: t.dashboard.siteMaps,    icon: <MapIcon />,     module: 'siteMaps' },
+  { to: '/bathymetry',       label: t.dashboard.siteMaps,    icon: <MapIcon />,     module: 'bathymetry' },
 ]
 
 export function QuickLinks({ isAdmin = false }: { isAdmin?: boolean } = {}) {

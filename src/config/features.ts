@@ -2,7 +2,7 @@ import { siteConfig, type SiteFeatures } from './site'
 
 /** The ocean-data modules a shop can include or leave out, each with its own
  *  tables, page and review queue. */
-export const OCEAN_MODULES = ['almanac', 'coralSurveys', 'siteMaps', 'trashLog'] as const
+export const OCEAN_MODULES = ['almanac', 'coralTracker', 'bathymetry', 'trashTracker'] as const
 export type OceanModule = typeof OCEAN_MODULES[number] & keyof SiteFeatures
 
 /**

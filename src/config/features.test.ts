@@ -12,11 +12,11 @@ describe('moduleEnabled', () => {
   })
 
   it('turns off exactly the module set to false', () => {
-    const features: SiteFeatures = { ...base, trashLog: false }
-    expect(moduleEnabled('trashLog', features)).toBe(false)
+    const features: SiteFeatures = { ...base, trashTracker: false }
+    expect(moduleEnabled('trashTracker', features)).toBe(false)
     expect(moduleEnabled('almanac', features)).toBe(true)
-    expect(moduleEnabled('coralSurveys', features)).toBe(true)
-    expect(moduleEnabled('siteMaps', features)).toBe(true)
+    expect(moduleEnabled('coralTracker', features)).toBe(true)
+    expect(moduleEnabled('bathymetry', features)).toBe(true)
   })
 
   it('keeps a module set to true on', () => {

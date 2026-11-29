@@ -1,7 +1,8 @@
 /**
- * Trash log — marine trash divers saw, filed against a place and a day.
+ * Trash tracker — marine trash divers saw, filed against a place and a day.
+ * (Named "trash log" in the code: one filed record is a log.)
  *
- * A module of its own (`features.trashLog`), with its own table and review
+ * A module of its own (`features.trashTracker`), with its own table and review
  * queue, so a shop can run it with or without the almanac. The page has the
  * almanac's shape because it has the almanac's three roles: staff rule on
  * pending logs (the queue, staff only), a diver files or corrects one (Log),

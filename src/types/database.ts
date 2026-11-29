@@ -651,7 +651,7 @@ export interface Database {
         Returns: void
       }
       // Trash log: file or revise the caller's own pending log for one site and
-      // day. Its own module since 20261129100000 (`features.trashLog`).
+      // day. Its own module since 20261129100000 (`features.trashTracker`).
       submit_trash_log: {
         Args: {
           p_site_id: string
@@ -2750,7 +2750,7 @@ export interface Database {
       }
       // Marine trash logs, one per site, day and diver. Written only through
       // submit_trash_log / withdraw_trash_log / moderate_trash_log. See
-      // 20261129100000_trash_logs.sql and docs/trash-log.md.
+      // 20261129100000_trash_logs.sql and docs/trash-tracker.md.
       trash_logs: {
         Row: {
           id: string

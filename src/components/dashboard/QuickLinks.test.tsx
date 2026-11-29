@@ -36,15 +36,15 @@ describe('QuickLinks', () => {
   // Staff-facing for now, so a diver is not shown it at all rather than shown
   // it and refused. It used to render greyed out with "coming soon", which was
   // honest while the page did not exist.
-  it('keeps the dive site maps out of a diver’s tiles entirely', () => {
+  it('keeps bathymetry out of a diver’s tiles entirely', () => {
     renderLinks()
-    expect(screen.queryByText(/dive site maps/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/bathymetry/i)).not.toBeInTheDocument()
     expect(screen.queryByText(/soon/i)).not.toBeInTheDocument()
   })
 
-  it('gives an admin the dive site maps tile', () => {
+  it('gives an admin the bathymetry tile', () => {
     render(<MemoryRouter><QuickLinks isAdmin /></MemoryRouter>)
-    expect(screen.getByRole('link', { name: /dive site maps/i })).toHaveAttribute('href', '/site-maps')
+    expect(screen.getByRole('link', { name: /bathymetry/i })).toHaveAttribute('href', '/bathymetry')
   })
 
   it('stacks two-up on a phone and three-up from the sm breakpoint', () => {
@@ -61,12 +61,12 @@ describe('QuickLinks', () => {
 
   // A module the shop does not run has no page to go to, so no tile either.
   it('leaves out the tiles of modules the deployment has switched off', () => {
-    off.add('almanac').add('coralSurveys').add('trashLog').add('siteMaps')
+    off.add('almanac').add('coralTracker').add('trashTracker').add('bathymetry')
     render(<MemoryRouter><QuickLinks isAdmin /></MemoryRouter>)
     expect(screen.queryByRole('link', { name: /almanac/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: t.coral.title })).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: t.trash.title })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: /dive site maps/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /bathymetry/i })).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: /packages/i })).toBeInTheDocument()
   })
 })

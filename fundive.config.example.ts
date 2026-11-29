@@ -69,13 +69,13 @@ export const siteConfig = defineConfig({
     radio: false,
     push: true,
     broadcast: false,
-    // The ocean-data modules, each independent of the others. On unless set to
-    // false: the almanac (conditions and wildlife), coral surveys, dive-site
-    // seafloor maps, and the marine trash log.
+    // The crowdsourced ocean-data features, each a homepage tile of its own.
+    // On unless set to false: the almanac (conditions and wildlife), the coral
+    // tracker, bathymetry (dive-site seafloor maps), and the trash tracker.
     almanac: true,
-    coralSurveys: true,
-    siteMaps: true,
-    trashLog: true,
+    coralTracker: true,
+    bathymetry: true,
+    trashTracker: true,
   },
 
   business: {

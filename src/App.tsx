@@ -157,8 +157,8 @@ export default function App() {
                   fundive.config.ts. A module that is off has no route at all,
                   so its URL falls through to the home redirect. */}
               {moduleEnabled('almanac') && <Route path="/almanac" element={<AlmanacPage />} />}
-              {moduleEnabled('coralSurveys') && <Route path="/coral" element={<CoralPage />} />}
-              {moduleEnabled('trashLog') && <Route path="/trash" element={<TrashLogPage />} />}
+              {moduleEnabled('coralTracker') && <Route path="/coral" element={<CoralPage />} />}
+              {moduleEnabled('trashTracker') && <Route path="/trash" element={<TrashLogPage />} />}
               <Route path="/records" element={<RecordsPage />}>
                 <Route index element={<Navigate to="bookings" replace />} />
                 <Route path="bookings" element={<BookingsPage />} />
@@ -203,7 +203,10 @@ export default function App() {
                   doing it are the people who can also undo it. Outside
                   AdminShell: it is a diver-shaped page that happens to be
                   restricted, not part of the admin console. */}
-              {moduleEnabled('siteMaps') && <Route path="/site-maps" element={<SiteMapPage />} />}
+              {moduleEnabled('bathymetry') && <Route path="/bathymetry" element={<SiteMapPage />} />}
+              {/* The page was /site-maps until it was renamed Bathymetry;
+                  a bookmark to the old path still lands on it. */}
+              {moduleEnabled('bathymetry') && <Route path="/site-maps" element={<Navigate to="/bathymetry" replace />} />}
               <Route element={<AdminShell />}>
                 <Route path="/admin/new" element={<AdminManagePage />} />
                 <Route path="/admin/new/event" element={<AdminNewEventPage />} />
