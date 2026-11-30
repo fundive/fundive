@@ -201,6 +201,14 @@ deployer's data.
 This is also the data-residency story: each operator's customer data lives only
 in infrastructure they control and pay for.
 
+**Ocean data is the exception, by design.** What divers observe at dive sites —
+the Almanac, Bathymetry, the Coral Tracker and the Trash Tracker — is pooled
+rather than kept per shop. Each of those is a community project with its own
+repository and, as planned, one central database every deployment can read from
+and contribute to; the dive-site and species catalogs they share live in a
+fifth project, Ocean Data. Today their tables still live in each shop's
+database. See [ocean-data.md](./ocean-data.md).
+
 ## Versioning & the upgrade contract
 
 The platform follows [semantic versioning](https://semver.org), surfaced as git

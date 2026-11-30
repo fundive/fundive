@@ -85,12 +85,12 @@ describe('DashboardPage', () => {
     for (const role of ['diver', 'staff']) {
       useAuthMock.mockReturnValue({ user: { user_metadata: {} }, profile: { role } })
       const { unmount } = render(<MemoryRouter><DashboardPage quickLinks /></MemoryRouter>)
-      expect(screen.queryByText(/dive site maps/i)).not.toBeInTheDocument()
+      expect(screen.queryByText(/bathymetry/i)).not.toBeInTheDocument()
       unmount()
     }
     useAuthMock.mockReturnValue({ user: { user_metadata: {} }, profile: { role: 'admin' } })
     render(<MemoryRouter><DashboardPage quickLinks /></MemoryRouter>)
-    expect(screen.getByRole('link', { name: /dive site maps/i })).toHaveAttribute('href', '/site-maps')
+    expect(screen.getByRole('link', { name: /bathymetry/i })).toHaveAttribute('href', '/bathymetry')
   })
 
   it('omits them unless asked, so an embedder without room for them can opt out', () => {

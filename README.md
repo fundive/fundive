@@ -37,6 +37,14 @@ and your customers' data, with no per-seat fee.
   memos, user management, and a catalog editor (prices, rooms, add-ons, travel).
 - **Web push notifications** — booking reminders and admin broadcasts via a
   daily scheduled job, delivered through a service worker.
+- **Ocean data, crowdsourced by divers** — four independent homepage features a
+  shop switches on or off in config: the **almanac** of conditions and
+  wildlife per site and day, the **coral tracker** (surveys on the CoralWatch
+  Coral Health Chart), **bathymetry** (diver-contributed seafloor maps of dive
+  sites, admin-only for now), and the **trash tracker**. Almanac, coral and
+  trash records are reviewed by shop staff before they are published. Each is a community project with its own repository,
+  planned to pool every shop's records in one shared database; see
+  [docs/ocean-data.md](docs/ocean-data.md).
 - **Installable PWA** — mobile-first, works offline-ish, installs to the home
   screen.
 
@@ -180,12 +188,13 @@ signed off under the [Developer Certificate of Origin](https://developercertific
 FunDive is an **open-source, non-profit project** that exists for the benefit
 of the dive community. It was co-created in 2026 by **Eric Odle** and **Billy
 Evalt**, and is maintained by Eric Odle. There is no commercial tier: this
-repository is the whole thing.
+repository is the whole thing. It is entirely self-funded by its maintainers.
 
 [Fun Divers Taiwan](https://www.fundiverstw.com), a dive shop in Taipei, helped
 field-test FunDive, running it in real day-to-day operations and reporting what
-worked and what did not, as a way to give back to the dive community. That help
-is gratefully acknowledged. More in [docs/about.md](docs/about.md).
+worked and what did not, as a way to give back to the dive community. It makes
+no money from FunDive and owns no part of it. That help is gratefully
+acknowledged. More in [docs/about.md](docs/about.md).
 
 ## License
 

@@ -95,6 +95,11 @@ form with one click rather than typing them. Sign in as **admin@admin.admin** to
 see the whole app — creating events, managing divers, the catalog editors and
 the admin dashboards all live behind that role.
 
+The dive-site catalog starts filled in, too: `supabase/seeds/dive-sites-taiwan.sql`
+loads the nineteen Taiwan dive sites the Fun Divers Taiwan website lists, with
+their Chinese and Japanese names and coordinates, so the almanac, the trackers,
+bathymetry and the event form have real places to pick from.
+
 Signing up through the app instead gets you a `diver`. To promote an account,
 open Studio → `profiles` → set `role` to `admin`, or run in Studio's SQL editor:
 

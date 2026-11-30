@@ -207,7 +207,9 @@ from the `dive_sites` catalog above, and the almanac reads them back by
 calendar date — a day is the unit, and every site observed that day shares a
 bucket. Only approved records reach the crowd, on `/almanac` — the page also lists a
 diver every entry they have filed, on its own **Your entries** tab, and shows
-staff the review queue.
+staff the review queue. Switched by `features.almanac`; turning it off also
+removes the wildlife catalog's admin screen. Trash is not on this row: it
+moved to `trash_logs` in `20261129100000` (below).
 
 | Column | Type | Notes |
 | --- | --- | --- |
@@ -278,6 +280,15 @@ language's word for it in `taxon_names`. `submit_almanac_record` takes
 `wildlife_unmatched text[]` (the pre-catalog free text staff have yet to map).
 A record naming a taxon a diver proposed and nobody has ruled on cannot be
 approved. See [wildlife-taxa.md](./wildlife-taxa.md).
+
+## `trash_logs` — marine trash, its own module
+
+One log per diver, site and day: an amount band (`none` to `severe`; NULL is
+"did not judge"), the materials on the ICC cleanup split, an optional exact
+count and a one-line note, moderated exactly as the almanac. Written only
+through `submit_trash_log` / `withdraw_trash_log` / `moderate_trash_log`, and
+read through `trash_logs_in_range` / `trash_pending_logs`. Switched by
+`features.trashTracker`. See [trash-tracker.md](./trash-tracker.md).
 
 ## `coral_surveys` / `coral_survey_colonies` — crowdsourced coral monitoring
 
@@ -451,7 +462,9 @@ Everything after it is a forward migration:
   `20260828000000_dive_site_entries` (see [dive-site-maps.md](./dive-site-maps.md));
   `20260909100000`–`20260909140000` (the wildlife taxon catalog, its seed,
   the free-text backfill, three catalog additions, and multi-name proposals —
-  see [wildlife-taxa.md](./wildlife-taxa.md)).
+  see [wildlife-taxa.md](./wildlife-taxa.md));
+  `20261129100000_trash_logs` (trash out of the almanac into its own module,
+  existing readings carried across — see [trash-tracker.md](./trash-tracker.md)).
 - **Shop identity.** `20260905120000_shop_authored_contact` (`shop_contact`,
   `contact_channels`); `20260910200000_shop_profile`.
 - **Logistics.** `20260928100000_packed_pieces` (the shared pack list);

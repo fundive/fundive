@@ -1,4 +1,7 @@
-# Coral surveys
+# Coral tracker
+
+Switched by `features.coralTracker`. Each record it holds is a coral survey,
+which is what the code and the tables call it.
 
 Crowdsourced coral-condition monitoring at `/coral`, moderated by shop staff
 before anything is published. Migration `20260822000000_coral_surveys.sql`.

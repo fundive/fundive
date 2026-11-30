@@ -23,9 +23,6 @@ const record = (over: Partial<AlmanacOwnRecord> = {}): AlmanacOwnRecord => ({
   elevation_m: null,
   route_condition: null,
   summit_visible: null,
-  trash_band: 'noticeable',
-  trash_count: null,
-  trash_kinds: ['plastic'],
   status: 'pending',
   approved_by: null,
   approved_at: null,
@@ -41,8 +38,6 @@ describe('a blank form', () => {
   it('leaves every reading unanswered rather than guessing a default', () => {
     expect(emptyForm.air_temp_c).toBe('')
     expect(emptyForm.current_strength).toBe('')
-    expect(emptyForm.trash_band).toBe('')
-    expect(emptyForm.trash_kinds).toEqual([])
   })
 })
 
@@ -61,8 +56,6 @@ describe('opening a filed record for correction', () => {
       weather: 'clear',
       taxon_ids: ['taxon-turtle', 'taxon-manta'],
       coral_health: 'good',
-      trash_band: 'noticeable',
-      trash_kinds: ['plastic'],
     })
   })
 
@@ -103,8 +96,6 @@ describe('opening a filed record for correction', () => {
       p_weather: filed.weather,
       p_taxon_ids: filed.wildlife_taxa,
       p_coral_health: filed.coral_health,
-      p_trash_band: filed.trash_band,
-      p_trash_kinds: filed.trash_kinds,
     })
   })
 
@@ -122,8 +113,14 @@ describe('the arguments a form is filed with', () => {
     const args = submitArgs({ ...emptyForm, site_id: 'site-1', obs_date: '2026-08-01' })
     expect(args.p_air_temp_c).toBeNull()
     expect(args.p_current_strength).toBeNull()
-    expect(args.p_trash_band).toBeNull()
     expect(args.p_taxon_ids).toEqual([])
+  })
+
+  // Trash is the trash log's now (20261129100000); the almanac RPC no longer
+  // takes it, and an argument it does not declare would fail the call.
+  it('sends nothing about trash', () => {
+    const args = submitArgs({ ...emptyForm, site_id: 'site-1', obs_date: '2026-08-01' })
+    expect(Object.keys(args).some(key => key.includes('trash'))).toBe(false)
   })
 
   // A summit-visible flag on a boat dive is not a false reading; it is a

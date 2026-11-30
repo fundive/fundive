@@ -5,7 +5,6 @@ import { AlmanacPage } from './AlmanacPage'
 import { mockQueryBuilder } from '../../tests/test-utils'
 import { t } from '../i18n'
 import { EVENT_KIND_LABELS } from '../lib/event-kind-labels'
-import { ALMANAC_TRASH_BANDS } from '../types/database'
 
 const authState = { role: 'diver' as 'diver' | 'staff' }
 
@@ -82,9 +81,6 @@ const ownRecord = {
   elevation_m: null,
   route_condition: null,
   summit_visible: null,
-  trash_band: 'noticeable',
-  trash_count: null,
-  trash_kinds: ['plastic'],
   status: 'pending' as 'pending' | 'approved' | 'rejected',
   approved_by: null,
   approved_at: null,
@@ -342,70 +338,20 @@ describe('AlmanacPage', () => {
     expect(rpc).not.toHaveBeenCalledWith('propose_taxon', expect.anything())
   })
 
-  it('files the trash band and the materials alongside it', async () => {
+  // Trash is a module of its own now (/trash, features.trashTracker), so the
+  // almanac form asks nothing about it and the RPC is sent nothing about it.
+  it('leaves trash to the trash log', async () => {
     const user = userEvent.setup()
     renderPage()
     await screen.findByRole('button', { name: t.almanac.submitRecord })
 
-    await user.selectOptions(screen.getByLabelText(t.almanac.siteDive), 'site-1')
-    await user.selectOptions(screen.getByLabelText(t.almanac.trashAmount), 'noticeable')
-    await user.click(screen.getByLabelText(t.almanac.trashKinds.plastic))
-    await user.click(screen.getByLabelText(t.almanac.trashKinds.fishing_gear))
-    await user.click(screen.getByRole('button', { name: t.almanac.submitRecord }))
-
-    await waitFor(() => expect(rpc).toHaveBeenCalledWith('submit_almanac_record',
-      expect.objectContaining({
-        p_trash_band: 'noticeable',
-        p_trash_kinds: ['plastic', 'fishing_gear'],
-      })))
-  })
-
-  // A blank band is "did not look". Left as-is it must reach the RPC as null.
-  it('sends null for an amount the diver never touched', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    await screen.findByRole('button', { name: t.almanac.submitRecord })
-
+    expect(screen.queryByLabelText(t.trash.amount)).not.toBeInTheDocument()
     await user.selectOptions(screen.getByLabelText(t.almanac.siteDive), 'site-1')
     await user.click(screen.getByRole('button', { name: t.almanac.submitRecord }))
 
-    await waitFor(() => expect(rpc).toHaveBeenCalledWith('submit_almanac_record',
-      expect.objectContaining({ p_trash_band: null })))
-  })
-
-  // "None" is "looked, saw none" — the reading a clean site produces, and the
-  // one that must survive the trip to the RPC as an answer rather than a blank.
-  it('sends "none" as the reading it is, not as no answer', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    await screen.findByRole('button', { name: t.almanac.submitRecord })
-
-    await user.selectOptions(screen.getByLabelText(t.almanac.siteDive), 'site-1')
-    await user.selectOptions(screen.getByLabelText(t.almanac.trashAmount), 'none')
-    await user.click(screen.getByRole('button', { name: t.almanac.submitRecord }))
-
-    await waitFor(() => expect(rpc).toHaveBeenCalledWith('submit_almanac_record',
-      expect.objectContaining({ p_trash_band: 'none' })))
-  })
-
-  it('offers every band the almanac knows about', async () => {
-    renderPage()
-    await screen.findByRole('button', { name: t.almanac.submitRecord })
-
-    const field = screen.getByLabelText(t.almanac.trashAmount)
-    for (const band of ALMANAC_TRASH_BANDS) {
-      expect(within(field).getByRole('option', { name: t.almanac.trashBands[band] })).toBeInTheDocument()
-    }
-  })
-
-  it('stops asking what kind once the diver says there was none', async () => {
-    const user = userEvent.setup()
-    renderPage()
-    await screen.findByRole('button', { name: t.almanac.submitRecord })
-
-    expect(screen.getByLabelText(t.almanac.trashKinds.plastic)).not.toBeDisabled()
-    await user.selectOptions(screen.getByLabelText(t.almanac.trashAmount), 'none')
-    expect(screen.getByLabelText(t.almanac.trashKinds.plastic)).toBeDisabled()
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith('submit_almanac_record', expect.anything()))
+    const args = rpc.mock.calls.find(([name]) => name === 'submit_almanac_record')![1] as Record<string, unknown>
+    expect(Object.keys(args).some(key => key.includes('trash'))).toBe(false)
   })
 
   it('offers only the active places of the toggled kind, and asks an adventure for its terrain', async () => {
@@ -548,7 +494,7 @@ describe('AlmanacPage — your own entries', () => {
 
     expect(screen.getByText(sm.waterTemp)).toBeInTheDocument()
     expect(screen.getByText('26.5°C')).toBeInTheDocument()
-    expect(screen.getByText(sm.trashBands.noticeable)).toBeInTheDocument()
+    expect(screen.getByText(sm.weathers.clear)).toBeInTheDocument()
   })
 
   it('says so plainly when nothing has been filed', async () => {
@@ -570,8 +516,6 @@ describe('AlmanacPage — your own entries', () => {
     expect(screen.getByText(sm.editHeading)).toBeInTheDocument()
     expect((screen.getByLabelText(sm.waterTemp) as HTMLInputElement).value).toBe('26.5')
     expect(screen.getByText('green sea turtle')).toBeInTheDocument()
-    expect((screen.getByLabelText(sm.trashAmount) as HTMLSelectElement).value).toBe('noticeable')
-    expect(screen.getByLabelText(sm.trashKinds.plastic)).toBeChecked()
   })
 
   // Place and date are what identify the record. A changed date would file a
@@ -609,8 +553,6 @@ describe('AlmanacPage — your own entries', () => {
         p_weather: 'clear',
         p_taxon_ids: ['taxon-turtle'],
         p_coral_health: 'good',
-        p_trash_band: 'noticeable',
-        p_trash_kinds: ['plastic'],
       })))
     expect(await screen.findByText(sm.editSaved)).toBeInTheDocument()
   })

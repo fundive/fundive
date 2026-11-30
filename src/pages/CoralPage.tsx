@@ -1,5 +1,5 @@
 /**
- * Coral surveys — structured coral-condition monitoring against the CoralWatch
+ * Coral tracker (`features.coralTracker`) — coral surveys: structured coral-condition monitoring against the CoralWatch
  * Coral Health Chart.
  *
  * Distinct from the almanac's single `coral_health` field, which asks one diver

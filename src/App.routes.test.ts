@@ -74,11 +74,11 @@ describe('route guards', () => {
   // The one the shop asked for twice: staff-facing for now, because the editor
   // is one tap from writing a depth onto a map everyone else reads.
   it('keeps the dive-site maps behind AdminRoute', () => {
-    expect(guardsFor('/site-maps')).toContain('AdminRoute')
+    expect(guardsFor('/bathymetry')).toContain('AdminRoute')
   })
 
   it('keeps the diver surfaces where every signed-in diver can reach them', () => {
-    for (const path of ['/almanac', '/coral', '/calendar']) {
+    for (const path of ['/almanac', '/coral', '/trash', '/calendar']) {
       expect(guardsFor(path)).not.toContain('AdminRoute')
       expect(guardsFor(path)).toContain('ProtectedRoute')
     }
@@ -91,7 +91,7 @@ describe('route guards', () => {
   })
 
   it('leaves nothing on a path the parser cannot find, which would pass vacuously', () => {
-    expect(guardsFor('/site-maps').length).toBeGreaterThan(0)
+    expect(guardsFor('/bathymetry').length).toBeGreaterThan(0)
     expect(guardsFor('/no-such-route')).toEqual([])
   })
 })

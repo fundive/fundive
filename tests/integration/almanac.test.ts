@@ -141,92 +141,14 @@ describe('almanac_records writes', () => {
   })
 })
 
-describe('almanac trash readings', () => {
-  it('files a band with the materials beside it', async () => {
-    await clearRecords()
+// Trash moved to its own module in 20261129100000; tests/integration/trash-log.test.ts.
+describe('almanac without trash', () => {
+  it('no longer takes a trash argument', async () => {
     const client = await userClient(diver.email, diver.password)
-
-    const { data, error } = await client.rpc('submit_almanac_record', {
-      p_site_id: siteId,
-      p_obs_date: YESTERDAY,
-      p_trash_band: 'noticeable',
-      p_trash_kinds: ['plastic', 'fishing_gear'],
-    })
-    expect(error).toBeNull()
-
-    const row = await recordRow(data as string)
-    expect(row.data!.trash_band).toBe('noticeable')
-    expect(row.data!.trash_kinds).toEqual(['plastic', 'fishing_gear'])
-  })
-
-  // The distinction the whole feature rests on: a blank field is "did not
-  // look", "none" is "looked, and it was clean". Stored as the same thing, a
-  // clean site would be indistinguishable from an unsurveyed one.
-  it('keeps "did not look" and "looked, saw none" apart', async () => {
-    await clearRecords()
-    const client = await userClient(diver.email, diver.password)
-
-    const blank = await client.rpc('submit_almanac_record', {
-      p_site_id: siteId, p_obs_date: YESTERDAY,
-    })
-    expect((await recordRow(blank.data as string)).data!.trash_band).toBeNull()
-
-    const none = await client.rpc('submit_almanac_record', {
+    const { error } = await client.rpc('submit_almanac_record', {
       p_site_id: siteId, p_obs_date: YESTERDAY, p_trash_band: 'none',
-    })
-    expect(none.error).toBeNull()
-    expect((await recordRow(none.data as string)).data!.trash_band).toBe('none')
-  })
-
-  it('drops materials the diver left behind after correcting the amount to none', async () => {
-    await clearRecords()
-    const client = await userClient(diver.email, diver.password)
-
-    const { data, error } = await client.rpc('submit_almanac_record', {
-      p_site_id: siteId,
-      p_obs_date: YESTERDAY,
-      p_trash_band: 'none',
-      p_trash_kinds: ['plastic'],
-    })
-    expect(error).toBeNull()
-    expect((await recordRow(data as string)).data!.trash_kinds).toEqual([])
-  })
-
-  it('refuses a band and a material outside the vocabulary', async () => {
-    await clearRecords()
-    const client = await userClient(diver.email, diver.password)
-
-    const invented = await client.rpc('submit_almanac_record', {
-      p_site_id: siteId, p_obs_date: YESTERDAY, p_trash_band: 'catastrophic',
-    })
-    expect(invented.error).not.toBeNull()
-
-    const unobtainium = await client.rpc('submit_almanac_record', {
-      p_site_id: siteId, p_obs_date: YESTERDAY, p_trash_kinds: ['unobtainium'],
-    })
-    expect(unobtainium.error).not.toBeNull()
-  })
-
-  it('publishes both through the read RPC once approved', async () => {
-    await clearRecords()
-    const client = await userClient(diver.email, diver.password)
-    const { data: id } = await client.rpc('submit_almanac_record', {
-      p_site_id: siteId,
-      p_obs_date: YESTERDAY,
-      p_trash_band: 'minimal',
-      p_trash_kinds: ['styrofoam'],
-    })
-    const staffClient = await userClient(staff.email, staff.password)
-    await staffClient.rpc('moderate_almanac_record', {
-      p_record_id: id as string, p_status: 'approved',
-    })
-
-    const { data: rows } = await client.rpc('almanac_records_in_range', {
-      p_from: YESTERDAY, p_to: TODAY,
-    })
-    const mine = (rows ?? []).find(r => r.id === id)!
-    expect(mine.trash_band).toBe('minimal')
-    expect(mine.trash_kinds).toEqual(['styrofoam'])
+    } as never)
+    expect(error).not.toBeNull()
   })
 })
 

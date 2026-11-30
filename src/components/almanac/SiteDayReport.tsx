@@ -16,7 +16,6 @@ import {
   ALMANAC_CURRENT_STRENGTHS,
   ALMANAC_CORAL_HEALTHS,
   ALMANAC_ROUTE_CONDITIONS,
-  ALMANAC_TRASH_BANDS,
   type AlmanacEventRecord,
   type Taxon,
 } from '../../types/database'
@@ -70,8 +69,6 @@ export function SiteDayReport({
   const weathers = tallyByCount(records.map(r => r.weather))
   const wildlife = tallyByCount(records.flatMap(r => r.wildlife_taxa ?? []))
   const unmatched = tallyByCount(records.flatMap(r => r.wildlife_unmatched ?? []))
-  const trashAmounts = tallyOrdered(records.map(r => r.trash_band), ALMANAC_TRASH_BANDS)
-  const trash = tallyByCount(records.flatMap(r => r.trash_kinds ?? []))
   const summits = tallyByCount(records.map(r =>
     r.summit_visible === null ? null : r.summit_visible ? 'yes' : 'no'))
 
@@ -137,14 +134,6 @@ export function SiteDayReport({
         <TallyBars
           label={t.wildlife.unmatchedBadge} entries={unmatched}
           labelOf={v => v}
-        />
-        <TallyBars
-          label={t.almanac.trashAmount} entries={trashAmounts} ordered
-          labelOf={v => t.almanac.trashBands[v]}
-        />
-        <TallyBars
-          label={t.almanac.trashKindsLabel} entries={trash}
-          labelOf={v => t.almanac.trashKinds[v]}
         />
       </section>
 

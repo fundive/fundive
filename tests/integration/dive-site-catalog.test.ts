@@ -204,6 +204,33 @@ describe('cleaning up a duplicate', () => {
     expect(left![0].id).toBe(kept as string)
   })
 
+  // trash_logs.site_id is ON DELETE RESTRICT, so a duplicate carrying a trash
+  // log used to refuse its own deletion and roll the whole merge back.
+  it('carries trash logs across, keeping the survivor\'s on a same-day clash', async () => {
+    const keep = await site(`Trash Reef ${crypto.randomUUID().slice(0, 8)}`)
+    const dupe = await site(`Trassh Reef ${crypto.randomUUID().slice(0, 8)}`)
+    const clash = new Date(Date.now() - 3 * 86_400_000).toLocaleDateString('en-CA')
+    const other = new Date(Date.now() - 4 * 86_400_000).toLocaleDateString('en-CA')
+
+    const db = await userClient(diver.email, diver.password)
+    const { data: keptLog } = await db.rpc('submit_trash_log', {
+      p_site_id: keep, p_obs_date: clash, p_amount: 'minimal',
+    })
+    await db.rpc('submit_trash_log', { p_site_id: dupe, p_obs_date: clash, p_amount: 'heavy' })
+    const { data: movedLog } = await db.rpc('submit_trash_log', {
+      p_site_id: dupe, p_obs_date: other, p_kinds: ['plastic'],
+    })
+
+    const adminDb = await userClient(adminUser.email, adminUser.password)
+    expect((await adminDb.rpc('merge_dive_sites', { p_keep: keep, p_merge: dupe })).error).toBeNull()
+
+    const { data: logs } = await admin.from('trash_logs')
+      .select('id, obs_date').eq('site_id', keep).order('obs_date')
+    expect((logs ?? []).map(l => l.id).sort()).toEqual([keptLog as string, movedLog as string].sort())
+    expect((await admin.from('dive_sites').select('id').eq('id', dupe)).data).toHaveLength(0)
+    await admin.from('trash_logs').delete().eq('site_id', keep)
+  })
+
   it('refuses to merge a place into itself', async () => {
     const a = await site(`Self Reef ${crypto.randomUUID().slice(0, 8)}`)
     const adminDb = await userClient(adminUser.email, adminUser.password)

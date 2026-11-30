@@ -76,6 +76,7 @@ import { AdminShopProfilePage } from './pages/admin/AdminShopProfilePage'
 import { AdminCertEquivalencePage } from './pages/admin/AdminCertEquivalencePage'
 import { AdminDiveSitesPage } from './pages/admin/AdminDiveSitesPage'
 import { AdminWildlifePage } from './pages/admin/AdminWildlifePage'
+import { moduleEnabled } from './config/features'
 
 // Almanac page
 // Lazy like its neighbours, and more so: this page pulls in the WebGL scene,
@@ -91,6 +92,11 @@ const AlmanacPage = lazy(() =>
 // Coral survey page
 const CoralPage = lazy(() =>
   import('./pages/CoralPage').then(m => ({ default: m.CoralPage }))
+)
+
+// Marine trash log
+const TrashLogPage = lazy(() =>
+  import('./pages/TrashLogPage').then(m => ({ default: m.TrashLogPage }))
 )
 
 // Public registration flow — /register (pick an event) and /register/:id
@@ -147,8 +153,12 @@ export default function App() {
             <Route element={<AppShell />}>
               <Route path="/dashboard" element={<DashboardPage quickLinks />} />
               <Route path="/calendar" element={<CalendarPage />} />
-              <Route path="/almanac" element={<AlmanacPage />} />
-              <Route path="/coral" element={<CoralPage />} />
+              {/* The ocean-data modules, each switched by its own flag in
+                  fundive.config.ts. A module that is off has no route at all,
+                  so its URL falls through to the home redirect. */}
+              {moduleEnabled('almanac') && <Route path="/almanac" element={<AlmanacPage />} />}
+              {moduleEnabled('coralTracker') && <Route path="/coral" element={<CoralPage />} />}
+              {moduleEnabled('trashTracker') && <Route path="/trash" element={<TrashLogPage />} />}
               <Route path="/records" element={<RecordsPage />}>
                 <Route index element={<Navigate to="bookings" replace />} />
                 <Route path="bookings" element={<BookingsPage />} />
@@ -193,7 +203,10 @@ export default function App() {
                   doing it are the people who can also undo it. Outside
                   AdminShell: it is a diver-shaped page that happens to be
                   restricted, not part of the admin console. */}
-              <Route path="/site-maps" element={<SiteMapPage />} />
+              {moduleEnabled('bathymetry') && <Route path="/bathymetry" element={<SiteMapPage />} />}
+              {/* The page was /site-maps until it was renamed Bathymetry;
+                  a bookmark to the old path still lands on it. */}
+              {moduleEnabled('bathymetry') && <Route path="/site-maps" element={<Navigate to="/bathymetry" replace />} />}
               <Route element={<AdminShell />}>
                 <Route path="/admin/new" element={<AdminManagePage />} />
                 <Route path="/admin/new/event" element={<AdminNewEventPage />} />
@@ -223,7 +236,8 @@ export default function App() {
                 <Route path="/admin/shop-profile" element={<AdminShopProfilePage />} />
                 <Route path="/admin/cert-equivalence" element={<AdminCertEquivalencePage />} />
                 <Route path="/admin/dive-sites" element={<AdminDiveSitesPage />} />
-                <Route path="/admin/wildlife" element={<AdminWildlifePage />} />
+                {/* The wildlife catalog is what almanac sightings file against. */}
+                {moduleEnabled('almanac') && <Route path="/admin/wildlife" element={<AdminWildlifePage />} />}
                 <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
                 <Route path="/admin/refunds" element={<AdminRefundsPage />} />
                 <Route path="/admin/discounts" element={<AdminDiscountsPage />} />
