@@ -100,7 +100,7 @@ describe('event_nondiver_options via set_event_relations', () => {
   })
 
   it('lets a diver read what an event offers but not change it', async () => {
-    const o = await makeOption('Readable option')
+    const [o, other] = [await makeOption('Readable option'), await makeOption('Not offered')]
     const adminSb = await userClient(adminUser.email, adminUser.password)
     await adminSb.rpc('set_event_relations', { p_event_id: diveId, p_nondiver_option_ids: [o] })
 
@@ -109,10 +109,21 @@ describe('event_nondiver_options via set_event_relations', () => {
     expect(read.error).toBeNull()
     expect((read.data ?? []).map(r => r.option_id)).toContain(o)
 
-    const viaRpc = await sb.rpc('set_event_relations', { p_event_id: diveId, p_nondiver_option_ids: [] })
-    expect(viaRpc.error).not.toBeNull()
-    const direct = await sb.from('event_nondiver_options').insert({ event_id: diveId, option_id: o })
+    // Adding an option trips the admin-only insert policy.
+    const add = await sb.rpc('set_event_relations', { p_event_id: diveId, p_nondiver_option_ids: [other] })
+    expect(add.error).not.toBeNull()
+    const direct = await sb.from('event_nondiver_options').insert({ event_id: diveId, option_id: other })
     expect(direct.error).not.toBeNull()
+
+    // Clearing the options raises no error: the RPC runs as the caller, RLS
+    // hides every row from its deletes, and there is nothing to insert. What
+    // matters is that nothing is removed, by the RPC or by a direct delete.
+    await sb.rpc('set_event_relations', { p_event_id: diveId, p_nondiver_option_ids: [] })
+    await sb.from('event_nondiver_options').delete().eq('event_id', diveId)
+
+    const after = await admin.from('event_nondiver_options').select('option_id').eq('event_id', diveId)
+    expect(after.error).toBeNull()
+    expect((after.data ?? []).map(r => r.option_id)).toEqual([o])
   })
 
   it('withdraws a deleted option from every event', async () => {
