@@ -193,6 +193,11 @@ export default function App() {
                 {/* Staff see only the revenue tab here — the document exports
                     are admin work and the page hides them by role. */}
                 <Route path="/admin/accounting" element={<AdminAccountingPage />} />
+                {/* The diver directory, where every Profile button beside a
+                    diver's name leads. Staff read it; every change on it
+                    (editing, roles, money, family links) is admin-only in the
+                    page itself and in the database. */}
+                <Route path="/admin/users" element={<AdminUsersPage />} />
               </Route>
             </Route>
             {/* Write/manage routes — admin only */}
@@ -216,7 +221,6 @@ export default function App() {
                 <Route path="/admin/destinations" element={<AdminDestinationsPage />} />
                 <Route path="/admin/prices" element={<AdminPricesPage />} />
                 <Route path="/admin/events/:id/edit" element={<AdminEditEventPage />} />
-                <Route path="/admin/users" element={<AdminUsersPage />} />
                 <Route path="/admin/create-diver" element={<AdminCreateDiverPage />} />
                 <Route path="/admin/applications" element={<AdminApplicationsPage />} />
                 <Route path="/admin/duty" element={<AdminDutyPage />} />

@@ -4,9 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { AdminScheduledTripRegistrationsTab } from './AdminScheduledTripRegistrationsTab'
 import type { AdminScheduledTripRegistration } from '../../lib/scheduled-trip-registrations'
 
-// The Profile button beside a diver's name asks who is signed in. Staff,
-// who get no button, since this renders without a router to link in.
-vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ profile: { id: 'me', role: 'staff' } }) }))
+// The Profile button beside a diver's name asks who is signed in. Nobody is,
+// so there is no button: this renders without a router to link in.
+vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ profile: null }) }))
 
 const { fetchRegistrationsWithDivers, setRegistrationStatus } = vi.hoisted(() => ({
   fetchRegistrationsWithDivers: vi.fn(),

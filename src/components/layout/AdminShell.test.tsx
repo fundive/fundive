@@ -101,14 +101,15 @@ describe('AdminShell pending badge', () => {
     expect(screen.queryByText(/pending/i)).not.toBeInTheDocument()
   })
 
-  it('shows the Logistics tab to staff (and admins)', async () => {
+  it('shows the Logistics and Divers tabs to staff (and admins)', async () => {
     useAuthMock.mockReturnValue({
       profile: { id: 's1', role: 'staff' },
       signOut: vi.fn(),
     })
     routedRender()
     expect(screen.getByRole('link', { name: 'Logistics' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Divers' })).toBeInTheDocument()
     // Admin-only tabs stay hidden for staff.
-    expect(screen.queryByRole('link', { name: 'Divers' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Duty' })).not.toBeInTheDocument()
   })
 })

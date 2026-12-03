@@ -364,7 +364,7 @@ describe('AdminLogisticsPage — gear checklist', () => {
     expect(screen.queryByRole('radio', { name: /by item/i })).not.toBeInTheDocument()
   })
 
-  it("gives each guest card a Profile button for admins only, and leaves the name plain", async () => {
+  it('gives each guest card a Profile button for admins and staff, and leaves the name plain', async () => {
     const { unmount } = renderPage()
     await loaded()
     expect(screen.getByRole('link', { name: "Open Ada's profile" })).toHaveAttribute('href', '/admin/users?diver=u1')
@@ -374,7 +374,7 @@ describe('AdminLogisticsPage — gear checklist', () => {
     useAuthMock.mockReturnValue({ profile: { id: 's-1', role: 'staff' } })
     renderPage()
     await loaded()
-    expect(screen.queryByRole('link', { name: /profile/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: "Open Ada's profile" })).toHaveAttribute('href', '/admin/users?diver=u1')
   })
 
   it('sends the event title to the event page and the Edit button to the editor', async () => {
@@ -617,7 +617,7 @@ describe('AdminLogisticsPage — people', () => {
     expect(within(group).getByText(/guide/)).toBeInTheDocument()
   })
 
-  it('puts a Profile button beside seated and waitlisted names for admins', async () => {
+  it('puts a Profile button beside seated and waitlisted names', async () => {
     const user = userEvent.setup()
     mockDay({
       bookingRows: [...bookings, { id: 'b3', user_id: 'u3', event_id: 'e1', status: 'waitlisted', details: {} }],
@@ -630,7 +630,7 @@ describe('AdminLogisticsPage — people', () => {
     expect(within(waitlist).getByRole('link', { name: /open Eve's profile/i })).toHaveAttribute('href', '/admin/users?diver=u3')
   })
 
-  it('gives no Profile button to staff, or for a booking with no profile', async () => {
+  it('leaves names plain text for staff, with a Profile button only where there is a profile', async () => {
     const user = userEvent.setup()
     useAuthMock.mockReturnValue({ profile: { id: 's-1', role: 'staff' } })
     mockDay({ profileRows: [profiles[0]] })
@@ -638,7 +638,8 @@ describe('AdminLogisticsPage — people', () => {
     const people = await openSection(user, /^people/i)
     expect(within(people).getByText('Ada').closest('a')).toBeNull()
     expect(within(people).getByText('(no profile)').closest('a')).toBeNull()
-    expect(within(people).queryByRole('link', { name: /profile/i })).not.toBeInTheDocument()
+    expect(within(people).getAllByRole('link', { name: /profile/i })).toHaveLength(1)
+    expect(within(people).getByRole('link', { name: "Open Ada's profile" })).toBeInTheDocument()
   })
 })
 

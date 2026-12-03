@@ -26,8 +26,14 @@ describe('ProfileButton', () => {
     expect(link).toHaveTextContent('Profile')
   })
 
-  it('shows nothing to staff, who cannot open Users', () => {
+  it('shows it to staff too, who can read Users', () => {
     useAuthMock.mockReturnValue({ profile: { id: 's-1', role: 'staff' } })
+    renderButton('u1')
+    expect(screen.getByRole('link', { name: "Open Ada's profile" })).toHaveAttribute('href', '/admin/users?diver=u1')
+  })
+
+  it('shows nothing to a diver', () => {
+    useAuthMock.mockReturnValue({ profile: { id: 'd-1', role: 'diver' } })
     renderButton('u1')
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })

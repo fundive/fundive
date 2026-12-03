@@ -82,8 +82,7 @@ const PIECE_PLAIN = pick(
 
 /**
  * A person's name on the People roster, as plain text to copy, with the
- * admin's Profile button beside it (ProfileButton: none for staff, or for a
- * row with no profile).
+ * Profile button beside it (ProfileButton: none for a row with no profile).
  */
 function PersonChip({ name, profileId, className, children }: {
   name: string

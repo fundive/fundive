@@ -27,13 +27,15 @@ const PROFILE_BUTTON = `inline-flex items-center shrink-0 align-middle text-[11p
   'border-white/25 text-brand-50 hover:bg-white/10',
 )}`
 
-/** The admin's way from a diver's name to the diver's profile: their card in
- *  Users (/admin/users?diver=<id>, which opens and scrolls to it). Names on
- *  admin screens stay plain, selectable text so they can be copied, so the
- *  link is this button beside the name rather than the name itself.
+/** The way from a diver's name on an admin screen to the diver's profile:
+ *  their card in Users (/admin/users?diver=<id>, which opens and scrolls to
+ *  it). Names on admin screens stay plain, selectable text so they can be
+ *  copied, so the link is this button beside the name rather than the name
+ *  itself.
  *
- *  Renders nothing for staff, since /admin/users is admin-only (App.tsx) and
- *  the link would only bounce them, and nothing for a row with no profile. */
+ *  For admins and staff, who can both open Users (staff read it, admins also
+ *  change it). Renders nothing for anyone else, and nothing for a row with no
+ *  profile. */
 export function ProfileButton({ profileId, name, className = '' }: {
   profileId: string | null | undefined
   /** The diver's name, for the button's accessible label. */
@@ -41,7 +43,7 @@ export function ProfileButton({ profileId, name, className = '' }: {
   className?: string
 }) {
   const { profile } = useAuth()
-  if (!profileId || profile?.role !== 'admin') return null
+  if (!profileId || (profile?.role !== 'admin' && profile?.role !== 'staff')) return null
   return (
     <Link
       to={`/admin/users?diver=${encodeURIComponent(profileId)}`}
