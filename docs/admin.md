@@ -85,6 +85,16 @@ All routes are also wrapped by `ProtectedRoute` — see
   where staff catch those. Verify the card or logbook at the counter. The
   rule is the one registration uses; see
   [events-and-bookings.md § Registration resilience & eligibility](./events-and-bookings.md#registration-resilience-eligibility).
+- **Card photos** — a thumbnail of each diver's certification card at the
+  start of their row, visible without opening it; tap one for full size.
+  The badge above trusts the level the diver *typed*, as the app read it;
+  the photo is a second check by eye, in case that reading went wrong. A
+  nitrox event adds the nitrox card (unless the diver takes the nitrox
+  course with the booking), and a deep card on file shows too. A diver who
+  names a level with no photo on file gets an amber **No card photo**
+  instead, and **No nitrox card** likewise. A diver who names no level, or
+  isn't diving, shows nothing. The rule is `cardsToCheck` in
+  `src/lib/card-photos.ts`, shared with the logistics board's People tab.
 - **Per-registrant actions:**
   - Change `bookings.status` to any of
     `pending` / `confirmed` / `waitlisted` / `cancelled`.
@@ -183,7 +193,10 @@ event's on orange chips. The count is a question about the *person*, not
 the booking: somebody who takes the morning EFR class and dives in the
 afternoon is one diver, because any scuba booking wins. Each no-scuba
 event also carries a "No scuba" badge on its banner and counts non-divers
-rather than divers there.
+rather than divers there. Each seated diver's chip starts with their card
+photos, or a **No card photo** flag, by the same rule as the event page
+(see [Event detail](#event-detail)), so the crew can check cards against
+faces on the boat.
 
 The split is per person as well as per event: somebody who registered on a
 scuba event under a non-diver option (a snorkeler, a boat passenger — see
@@ -362,7 +375,9 @@ Today's board is kept on staff and admin devices, so it still reads on a
 boat. It is read-only there, it says on screen when what
 you are looking at came off the device rather than the network, and a
 diver's medical notes, ID number, date of birth and emergency contacts are
-never written to a device at all. See [offline.md](./offline.md).
+never written to a device at all. Nor are card photos: the People tab shows
+none off the device, rather than flag every diver as missing one. See
+[offline.md](./offline.md).
 
 ## Event memos (`admin_notes`)
 
@@ -610,6 +625,7 @@ with their own test bookings.
 | --- | --- | --- | --- |
 | Read own profile / bookings / payments | yes | yes | yes |
 | Read any profile / bookings / payments | no | yes | yes |
+| Read divers' card photos (cert, nitrox, deep) | own, and their children's | yes | yes |
 | Create / update own bookings | yes | yes | yes |
 | Insert / update payments | no | no | yes |
 | Ask for a discount (own booking, or a child's) | yes | yes | yes |

@@ -2030,6 +2030,15 @@ export const zhTW: Messages = {
         accounts: '若 Cloudflare、Supabase 與 GitHub 帳號是專為此用途開設的，可一併關閉。請最後再做 — 上述步驟都需要登入這些帳號。',
       },
     },
+    // 活動頁面與後勤看板上顯示的潛水員證照卡縮圖。
+    cardPhotos: {
+      kind: { cert: '證照卡', nitrox: '高氧證照卡', deep: '深潛證照卡' },
+      short: { cert: '證照', nitrox: '高氧', deep: '深潛' },
+      missing: { cert: '無證照卡照片', nitrox: '無高氧證照卡', deep: '無深潛證照卡' },
+      unavailable: '無法顯示照片',
+      alt: (card: string, name: string) => `${name}的${card}`,
+      open: (card: string, name: string) => `${name}的${card}：開啟原尺寸`,
+    },
     pricing: {
       title: '高氧與裝備價格',
       intro: '從下一筆報名起套用，無需重新部署。欄位留空則使用灰色顯示的預設值。',

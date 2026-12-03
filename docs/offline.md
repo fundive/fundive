@@ -79,6 +79,12 @@ The fields are **enumerated**, not filtered out of a spread. A column added to
 the line it belongs on; a silent default is how PII ends up on devices nobody
 meant to put it on.
 
+Without the card paths the People tab's card photos (see
+[admin.md § Event detail](./admin.md#event-detail)) can't be shown off the
+device, so a stored board shows none: it can't tell a diver with no card from
+one whose card it simply doesn't hold, and flagging everyone would teach the
+crew to ignore the flag.
+
 One visible consequence: the gear-fit lookup uses `date_of_birth` to route
 under-13s to the kids' sizing charts, so offline it falls back to the diver's
 recorded gender. It is a fit suggestion, not a safety gate. The board says as

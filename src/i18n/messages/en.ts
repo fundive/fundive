@@ -2055,6 +2055,16 @@ export const en = {
     },
     // Manage → Shop Profile. The shop's own identity: its mark, the agency it
     // teaches under, what it charges in, what language it speaks.
+    // Thumbnails of a diver's cards on the event page and the logistics board.
+    cardPhotos: {
+      kind: { cert: 'Certification card', nitrox: 'Nitrox card', deep: 'Deep card' },
+      short: { cert: 'Cert', nitrox: 'Nitrox', deep: 'Deep' },
+      // Short: it sits in a row beside the diver's name.
+      missing: { cert: 'No card photo', nitrox: 'No nitrox card', deep: 'No deep card' },
+      unavailable: 'Photo unavailable',
+      alt: (card: string, name: string) => `${card} of ${name}`,
+      open: (card: string, name: string) => `${card} of ${name}: open full size`,
+    },
     pricing: {
       title: 'Nitrox & gear prices',
       intro: 'Prices that apply to the next booking, with no redeploy. Leave a field blank to use the default, shown in grey.',
