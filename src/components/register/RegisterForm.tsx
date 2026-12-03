@@ -7,7 +7,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { computeEffectiveFullPaymentDeadline } from '../../lib/payment-deadlines'
 import { paymentInstructionsFor } from '../../lib/payment-instructions'
 import { useShopContact } from '../../hooks/useShopContact'
-import { RENTAL_GEAR_ITEMS, GEAR_ALACARTE_PRICES, HAS_RENTAL_GEAR_ALTERNATIVES, HAS_OWNED_ONLY_GEAR, FULL_GEAR_SET, packsAGearSet, defaultRentalItems, needsRental, toggleGearSelection } from '../../lib/gear'
+import { RENTAL_GEAR_ITEMS, HAS_RENTAL_GEAR_ALTERNATIVES, HAS_OWNED_ONLY_GEAR, FULL_GEAR_SET, packsAGearSet, defaultRentalItems, needsRental, toggleGearSelection } from '../../lib/gear'
 import { needsShoeSize } from '../../lib/logistics'
 import { siteConfig } from '../../config/site'
 import { discountValueLabel, fetchDiscountsForEvent } from '../../lib/discounts'
@@ -15,7 +15,9 @@ import { ParticipantChoice } from './ParticipantChoice'
 import { DIVER, fetchNondiverOptionsForBooking, fetchNondiverOptionsForEvent, participantPricing } from '../../lib/nondiver-options'
 import { t } from '../../i18n'
 import { BTN_GHOST, BTN_XS_GHOST, BTN_XS_ON_AMBER, INPUT_REGISTER, TEXT_DANGER, TEXT_SUCCESS, pick } from '../../styles/tokens'
-import { buildCharges, NITROX_COURSE_FEE } from '../../lib/booking-charges'
+import { buildCharges } from '../../lib/booking-charges'
+import { useShopPricing } from '../../hooks/useShopPricing'
+import { addonDeposit } from '../../lib/course-deposit'
 import { surchargeRateFor, paymentMethodLabel } from '../../lib/payment-method-format'
 import { fetchActivePaymentMethods } from '../../lib/payment-methods'
 import { fetchCreditsForUser, openCreditBalance, applyCreditToBooking } from '../../lib/credits'
@@ -158,6 +160,7 @@ interface GearPick {
 
 /** The à-la-carte tick list, rendered once per diver the lead is booking. */
 function GearChecklist({ selected, onToggle }: { selected: string[]; onToggle: (item: string) => void }) {
+  const { pricing: shopPricing } = useShopPricing()
   return (
     <div className="pl-6 space-y-2">
       <p className="text-xs text-brand-950 font-medium">{t.register.checkItems}</p>
@@ -171,7 +174,7 @@ function GearChecklist({ selected, onToggle }: { selected: string[]; onToggle: (
         {RENTAL_GEAR_ITEMS.map(item => (
           <label key={item} className="flex items-center gap-1 text-xs text-brand-950 font-medium">
             <input type="checkbox" checked={selected.includes(item)} onChange={() => onToggle(item)} className="accent-brand-900" />
-            {item} ({GEAR_ALACARTE_PRICES[item]})
+            {item} ({shopPricing.gearPrices[item]})
           </label>
         ))}
       </div>
@@ -473,6 +476,8 @@ interface RegisterFormBodyInnerProps extends RegisterFormBodyProps {
 function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCancel, onBackBeforeStepOne, existingBooking, actingOnBehalfOf, pickerHeader, additionalTargets = [], leadPayerId = null, inlineConfirmation = false, onRegisterAnother }: RegisterFormBodyInnerProps) {
   const isGuest = !userId && !actingOnBehalfOf
   const isEdit = !!existingBooking
+  // The shop's gear and nitrox course prices, as create-registration bills them.
+  const { pricing: shopPricing } = useShopPricing()
   // Read at render (not module load) so tests can stub it per-case. A guest
   // signup is gated by Cloudflare Turnstile, and the create-registration edge
   // function rejects any guest request without a verified token. If the bundle
@@ -905,7 +910,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
       if (showAddons && event.addon_ids.length > 0) {
         const { data } = await supabase
           .from('addons' as never)
-          .select('id, admin_title, display_title, price, currency')
+          .select('id, admin_title, display_title, price, currency, kind, deposit_amount')
           .in('id', event.addon_ids)
         if (!cancelled) setAddons((data ?? []) as EOAddon[])
       }
@@ -1019,8 +1024,8 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
 
   const gearCost = useMemo(() => {
     if (!showGearRentChoice || gearChoice !== 'rent') return 0
-    return gearItems.reduce((s, item) => s + (GEAR_ALACARTE_PRICES[item] ?? 0) * diveDays, 0)
-  }, [showGearRentChoice, gearChoice, gearItems, diveDays])
+    return gearItems.reduce((s, item) => s + (shopPricing.gearPrices[item] ?? 0) * diveDays, 0)
+  }, [showGearRentChoice, gearChoice, gearItems, diveDays, shopPricing])
 
   const roomCost = useMemo(() => rooms.find(r => r.id === roomId)?.added_price ?? 0, [rooms, roomId])
   const addonsCost = useMemo(() => {
@@ -1055,7 +1060,12 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   // Everything on this booking that costs the same whoever it is for: the room,
   // the add-ons, the ride and the nitrox course. The fee (diver or non-diver
   // option) and the gear turn on the individual person, so they stay out.
-  const sharedCost = roomCost + addonsCost + transportCost + ((showNitroxAddon && addNitroxCourse) ? NITROX_COURSE_FEE : 0)
+  const sharedCost = roomCost + addonsCost + transportCost + ((showNitroxAddon && addNitroxCourse) ? shopPricing.nitroxCourseFee : 0)
+  // What this booking's courses add to the deposit (src/lib/course-deposit.ts),
+  // shared by everyone on it as the courses' prices are. create-registration
+  // computes the same from the catalog.
+  const courseDeposit = addons.reduce((s, a) => s + (addonIds.has(a.id) ? addonDeposit(a) : 0), 0)
+    + ((showNitroxAddon && addNitroxCourse) ? shopPricing.nitroxCourseDeposit : 0)
 
   // Every money figure one booking resolves to, given what that diver rents.
   //
@@ -1070,7 +1080,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   function moneyFor(gearAmount: number, pricing: ReturnType<typeof pricingFor>) {
     const subTotal = pricing.base + sharedCost + gearAmount
     const personHasDeposit = pricing.depositAmount > 0
-    const depositFace = personHasDeposit ? Math.min(pricing.depositAmount, subTotal) : 0
+    const depositFace = personHasDeposit ? Math.min(pricing.depositAmount + courseDeposit, subTotal) : 0
     const fullSurcharge    = Math.round(subTotal * paymentSurcharge)
     const depositSurcharge = Math.round(depositFace * paymentSurcharge)
     const payingDeposit = personHasDeposit && payDepositOnly
@@ -1097,7 +1107,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   const additionalMoney = additionalTargets.map(tg => {
     const pick = gearPickFor(tg)
     const cost = (showGearRentChoice && pick.choice === 'rent')
-      ? pick.items.reduce((s, item) => s + (GEAR_ALACARTE_PRICES[item] ?? 0) * diveDays, 0)
+      ? pick.items.reduce((s, item) => s + (shopPricing.gearPrices[item] ?? 0) * diveDays, 0)
       : 0
     const choice = participantFor(tg.id)
     return { target: tg, pick, choice, ...moneyFor(cost, pricingFor(choice)) }
@@ -1168,7 +1178,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
     return buildCharges({
       base: money.base,
       nondiverLabel: nondiverRef(choice)?.label ?? null,
-      gear: rentedItems.map(item => ({ item, amount: (GEAR_ALACARTE_PRICES[item] ?? 0) * diveDays })),
+      gear: rentedItems.map(item => ({ item, amount: (shopPricing.gearPrices[item] ?? 0) * diveDays })),
       gearDays: diveDays,
       room: room ? { label: room.display_title ?? room.admin_title ?? 'Room', amount: roomCost } : null,
       addons: showAddons
@@ -1178,7 +1188,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
           })
         : [],
       transport: transportCost,
-      nitroxCourse: (showNitroxAddon && addNitroxCourse) ? NITROX_COURSE_FEE : 0,
+      nitroxCourse: (showNitroxAddon && addNitroxCourse) ? shopPricing.nitroxCourseFee : 0,
       surcharge: paymentSurcharge > 0 && selectedMethod
         ? {
             label: t.chargeLines.surcharge(selectedMethod.label, Number(selectedMethod.surcharge_percent), money.payingDeposit),
@@ -2309,7 +2319,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
             <label className="flex gap-2 text-sm text-brand-950 font-medium items-start">
               <input type="checkbox" checked={addNitroxCourse} onChange={e => setAddNitroxCourse(e.target.checked)} className="accent-brand-900 mt-1" />
               <span className="flex-1">
-                <span className="block">{t.register.nitroxAddon.label(NITROX_COURSE_FEE.toLocaleString())}</span>
+                <span className="block">{t.register.nitroxAddon.label(shopPricing.nitroxCourseFee.toLocaleString())}</span>
                 <span className="block text-xs text-brand-950 font-medium">{t.register.nitroxAddon.detail}</span>
               </span>
             </label>
@@ -2492,6 +2502,11 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
                   <span className="block text-xs text-brand-950 font-medium">
                     {event.currency} {(showGroupTotals ? groupDepositNow : depositNowAfterCredit).toLocaleString()} {t.register.payment.remainderDueBeforeTrip}
                   </span>
+                  {courseDeposit > 0 && (
+                    <span className="block text-xs text-brand-950 font-medium">
+                      {t.register.payment.courseDeposit(`${event.currency} ${courseDeposit.toLocaleString()}`, showGroupTotals)}
+                    </span>
+                  )}
                 </span>
               </label>
             </div>

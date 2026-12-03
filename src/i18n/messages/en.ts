@@ -738,6 +738,10 @@ export const en = {
       settlesOne: ' — settles your booking in one go.',
       payDepositOnly: 'Pay deposit only',
       remainderDueBeforeTrip: 'now, remainder due before the trip.',
+      // A course on the booking raises the deposit by its eLearning, which the
+      // shop buys before the diver arrives.
+      courseDeposit: (amount: string, perPerson: boolean) =>
+        `Includes ${amount}${perPerson ? ' per person' : ''} for course eLearning, which we buy in advance.`,
       payDepositAsap1: 'Pay deposit',
       asap: 'ASAP',
       payDepositAsap2: 'to hold your spot. Pay the remaining balance by',
@@ -1505,6 +1509,7 @@ export const en = {
       cancellationPolicies: { title: 'Cancellation policies', blurb: 'Write the cancellation terms divers acknowledge at registration; pick one per event.' },
       contact: { title: 'Contact', blurb: "How divers reach you: the shop's email, phone, address and map, and which chat buttons the Contact tab shows." },
       shopProfile: { title: 'Shop profile', blurb: 'Your logo, the training agency you teach under, and the currency and language the app runs in.' },
+      pricing: { title: 'Nitrox & gear prices', blurb: 'The nitrox course fee and deposit, and daily gear rental prices.' },
       certEquivalence: { title: 'Certification equivalence', blurb: 'How every agency’s certification levels line up against each other — the chart the app reads a diver’s certification through.' },
       paymentMethods: { title: 'Payment methods', blurb: 'Choose how divers can pay, publish the bank account or link for each, and set any surcharge. Shown on the register form and the emailed PDF.' },
     },
@@ -1684,6 +1689,11 @@ export const en = {
         adminTitlePh: 'e.g. smb',
         price: (cur: string) => `Price (${cur})`,
         zeroPh: '0',
+        kind: 'Kind',
+        kinds: { gear: 'Gear', course: 'Course', other: 'Other' } as Record<string, string>,
+        kindHint: 'A course raises the booking deposit, since its eLearning is bought before the diver arrives.',
+        deposit: (cur: string) => `Deposit, courses only (${cur})`,
+        depositHint: 'What a course adds to the booking deposit, e.g. its eLearning. Leave blank to add the full price.',
       },
       prices: {
         title: 'Price tiers', noun: 'price tier',
@@ -2040,6 +2050,22 @@ export const en = {
     },
     // Manage → Shop Profile. The shop's own identity: its mark, the agency it
     // teaches under, what it charges in, what language it speaks.
+    pricing: {
+      title: 'Nitrox & gear prices',
+      intro: 'Prices that apply to the next booking, with no redeploy. Leave a field blank to use the default, shown in grey.',
+      loading: 'Loading prices…',
+      nitroxHeading: 'Nitrox course',
+      nitroxFee: (cur: string) => `Course fee (${cur})`,
+      nitroxDeposit: (cur: string) => `Added to the deposit (${cur})`,
+      nitroxDepositHint: (amount: string) => `What taking the course adds to a booking's deposit, e.g. the eLearning you buy before the diver arrives. Blank: ${amount}.`,
+      blankUses: (amount: string) => `Blank: ${amount}.`,
+      gearHeading: (cur: string) => `Gear rental, per item per day (${cur})`,
+      gearIntro: 'Which items you rent is set when the app is deployed; their prices are yours to change here.',
+      notAPrice: 'Prices must be numbers of 0 or more.',
+      save: 'Save prices',
+      saving: 'Saving…',
+      saved: 'Prices saved. They apply to the next booking.',
+    },
     shopProfile: {
       title: 'Shop profile',
       intro: 'Your logo, the training agency you teach under, and the currency and language the app runs in.',

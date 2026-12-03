@@ -90,6 +90,9 @@ export const siteConfig = {
     },
     paymentDeadlineFallbackDays: 7,
     nitroxCourseFee: 6000,
+    // What the nitrox course adds to a booking's deposit (its eLearning).
+    // 0: the course leaves the deposit as it is.
+    nitroxCourseDeposit: 0,
     // Length of a single-day event in the "Add to Google Calendar" link.
     eventDurationHours: 8,
     // Case-insensitive regex fragments that mark a dive as a "trip" by title

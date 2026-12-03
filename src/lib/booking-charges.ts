@@ -1,13 +1,8 @@
-import { GEAR_ALACARTE_PRICES } from './gear'
-import { siteConfig } from '../config/site'
+import { CONFIG_PRICING } from './pricing-defaults'
+import type { ShopPricing } from './pricing'
 import { surchargeRateFor, type PaymentMethodDetails } from './payment-method-format'
 import type { AppEvent, BookingDetails, PaymentMethod } from '../types/database'
 import { t } from '../i18n'
-
-// Flat fee for adding a Nitrox course to a dive registration, from shop config.
-// Shared by both register forms and the display-time recompute so the figure
-// lives in exactly one place.
-export const NITROX_COURSE_FEE = siteConfig.business.nitroxCourseFee
 
 export type ChargeKind =
   | 'base'
@@ -108,6 +103,9 @@ export interface ResolveChargesInput {
   /** payment_methods.key -> the row, for the surcharge line's rate and label.
    *  Absent (or a key the shop has since deleted) means no surcharge line. */
   paymentMethods?: Map<string, PaymentMethod>
+  /** Gear and nitrox course prices. Only for old bookings; defaults to the
+   *  config's, and the adjustment line ties the result to the recorded total. */
+  pricing?: ShopPricing
 }
 
 /**
@@ -125,13 +123,14 @@ export function resolveCharges(input: ResolveChargesInput): ChargeLine[] {
 
   const base = event.price ?? 0
   const days = Math.max(1, event.dive_days ?? 1)
+  const pricing = input.pricing ?? CONFIG_PRICING
   const gear = (details.gear?.rent ? details.gear.items ?? [] : [])
-    .map(item => ({ item, amount: (GEAR_ALACARTE_PRICES[item] ?? 0) * days }))
+    .map(item => ({ item, amount: (pricing.gearPrices[item] ?? 0) * days }))
   const roomId = details.room?.option_id ?? null
   const room = roomId ? input.roomPrices?.get(roomId) ?? { label: roomId, amount: 0 } : null
   const addons = (details.add_ons ?? []).map(id => input.addonPrices?.get(id) ?? { label: id, amount: 0 })
   const transport = (event.transport_price ?? 0) > 0 && details.transportation ? event.transport_price ?? 0 : 0
-  const nitroxCourse = details.nitrox_course_addon ? NITROX_COURSE_FEE : 0
+  const nitroxCourse = details.nitrox_course_addon ? pricing.nitroxCourseFee : 0
 
   const subTotal = base
     + gear.reduce((s, g) => s + g.amount, 0)

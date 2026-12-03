@@ -9,6 +9,11 @@ const fields: CatalogField<EOAddon>[] = [
   { key: 'admin_title',   label: c.adminTitle,   type: 'text', placeholder: c.addons.adminTitlePh },
   { key: 'price',        label: c.addons.price(siteConfig.locale.currency), type: 'number', placeholder: c.addons.zeroPh },
   { key: 'currency',     label: c.currency, type: 'text', placeholder: siteConfig.locale.currency },
+  // 'other' first: a new add-on is nothing special until the admin says so.
+  { key: 'kind', label: c.addons.kind, type: 'select', hint: c.addons.kindHint,
+    options: (['other', 'gear', 'course'] as const).map(k => ({ value: k, label: c.addons.kinds[k] })) },
+  { key: 'deposit_amount', label: c.addons.deposit(siteConfig.locale.currency), type: 'number',
+    hint: c.addons.depositHint },
 ]
 
 export function AdminAddonsPage() {
@@ -20,7 +25,10 @@ export function AdminAddonsPage() {
       orderBy="display_title"
       fields={fields}
       rowLabel={r => r.display_title || r.admin_title || r.id}
-      rowDetail={r => r.price != null ? `${r.price.toLocaleString()} ${r.currency || siteConfig.locale.currency}` : null}
+      rowDetail={r => [
+        c.addons.kinds[r.kind] ?? null,
+        r.price != null ? `${r.price.toLocaleString()} ${r.currency || siteConfig.locale.currency}` : null,
+      ].filter(Boolean).join(' · ') || null}
     />
   )
 }

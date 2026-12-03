@@ -91,6 +91,7 @@ Documented in their own docs rather than above:
 | `taxa`, `taxon_names`, `almanac_sightings` | [wildlife-taxa.md](./wildlife-taxa.md) |
 | `dive_site_maps`, `dive_site_features`, `dive_site_soundings`, `dive_site_contributions`, `dive_site_entries` | [dive-site-maps.md](./dive-site-maps.md) |
 | `shop_profile` | [i18n.md](./i18n.md#currency-and-language-reach-the-app-through-the-build) |
+| `shop_pricing` | [events-and-bookings.md § Price composition](./events-and-bookings.md#price-composition) — the shop's own nitrox course fee and deposit and gear rental prices; one row, world-readable, admin-writable, each field an override of `fundive.config.ts` |
 
 Not written up at length anywhere: `terms` / `terms_consent_tokens` (the
 shop-authored Terms of Use singleton and its one-time acceptance links),
@@ -165,6 +166,12 @@ Rooms/add-ons/destinations link to events through the junctions `event_rooms`,
 `event_addons`, `event_destinations` (each `(event_id, <ref>_id)`), reconciled
 by the `set_event_relations` RPC. All dates are interpreted as **shop-local**
 (`locale.timezone`).
+
+An `addons` row carries a **`kind`** (`gear` / `course` / `other`, default
+`other`) and an optional **`deposit_amount`**. Only a `course` add-on moves
+money beyond its price: it raises the booking's deposit by `deposit_amount`,
+or by its full price when that is null (see
+[events-and-bookings.md § Deposit](./events-and-bookings.md#deposit)).
 
 Normalization into the uniform `AppEvent` shape lives in `src/lib/events.ts` —
 `fetchEventsInRange`, `fetchEventsForBookings`, `fetchUpcomingEventDays`. Use
@@ -496,6 +503,10 @@ Everything after it is a forward migration:
   recount, the seat left behind goes to the old event's waitlist, the ride
   seat is re-judged, and packing ticks clear. See
   [events-and-bookings.md](./events-and-bookings.md#moving-a-booking-to-another-event).
+- **Course deposits and shop prices.** `20261203110000_addon_kinds` adds
+  `addons.kind` and `addons.deposit_amount`; `20261203120000_shop_pricing`
+  adds the `shop_pricing` singleton. See
+  [events-and-bookings.md § Deposit](./events-and-bookings.md#deposit).
 
 ## `BookingDetails` JSONB shape
 

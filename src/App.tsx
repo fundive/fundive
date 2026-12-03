@@ -12,6 +12,7 @@ import { ToastProvider } from './components/Toast'
 import { AuthProvider } from './hooks/AuthProvider'
 import { ShopContactProvider } from './hooks/ShopContactProvider'
 import { ShopProfileProvider } from './hooks/ShopProfileProvider'
+import { ShopPricingProvider } from './hooks/ShopPricingProvider'
 import { UpdateBannerHost } from './components/install/UpdateBannerHost'
 import { AppShell } from './components/layout/AppShell'
 import { AdminShell } from './components/layout/AdminShell'
@@ -73,6 +74,7 @@ import { AdminCancellationPoliciesPage } from './pages/admin/AdminCancellationPo
 import { AdminPaymentMethodsPage } from './pages/admin/AdminPaymentMethodsPage'
 import { AdminContactPage } from './pages/admin/AdminContactPage'
 import { AdminShopProfilePage } from './pages/admin/AdminShopProfilePage'
+import { AdminPricingPage } from './pages/admin/AdminPricingPage'
 import { AdminCertEquivalencePage } from './pages/admin/AdminCertEquivalencePage'
 import { AdminDiveSitesPage } from './pages/admin/AdminDiveSitesPage'
 import { AdminWildlifePage } from './pages/admin/AdminWildlifePage'
@@ -117,6 +119,7 @@ export default function App() {
           session at all. */}
       <ShopContactProvider>
       <ShopProfileProvider>
+      <ShopPricingProvider>
       <ToastProvider>
       <UpdateBannerHost />
       <Routes>
@@ -238,6 +241,7 @@ export default function App() {
                 <Route path="/admin/payment-methods" element={<AdminPaymentMethodsPage />} />
                 <Route path="/admin/contact" element={<AdminContactPage />} />
                 <Route path="/admin/shop-profile" element={<AdminShopProfilePage />} />
+                <Route path="/admin/pricing" element={<AdminPricingPage />} />
                 <Route path="/admin/cert-equivalence" element={<AdminCertEquivalencePage />} />
                 <Route path="/admin/dive-sites" element={<AdminDiveSitesPage />} />
                 {/* The wildlife catalog is what almanac sightings file against. */}
@@ -256,6 +260,7 @@ export default function App() {
         <Route path="*" element={<HomeRedirect />} />
       </Routes>
       </ToastProvider>
+      </ShopPricingProvider>
       </ShopProfileProvider>
       </ShopContactProvider>
       </AuthProvider>

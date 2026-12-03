@@ -193,3 +193,45 @@ describe('CatalogManager — boolean fields', () => {
     expect((screen.getByLabelText('Active') as HTMLInputElement).checked).toBe(true)
   })
 })
+
+describe('CatalogManager — select fields', () => {
+  interface KindRow { id: string; name: string | null; kind: string }
+  const KIND_FIELDS: CatalogField<KindRow>[] = [
+    { key: 'name', label: 'Name', type: 'text', required: true },
+    { key: 'kind', label: 'Kind', type: 'select', hint: 'A course raises the deposit.', options: [
+      { value: 'other', label: 'Other' },
+      { value: 'course', label: 'Course' },
+    ] },
+  ]
+
+  function renderKinds(seed: KindRow[]) {
+    const inserts: unknown[] = []
+    from.mockImplementation(() => {
+      const builder = mockQueryBuilder({ data: seed }) as Record<string, unknown>
+      builder.insert = (payload: unknown) => { inserts.push(payload); return Promise.resolve({ error: null }) }
+      return builder
+    })
+    render(
+      <CatalogManager<KindRow>
+        title="Kinds" table="things" noun="kind row"
+        fields={KIND_FIELDS} rowLabel={r => r.name ?? r.id}
+      />
+    )
+    return { inserts }
+  }
+
+  it('starts a new row on the first option and saves the one picked', async () => {
+    const { inserts } = renderKinds([])
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: /new kind row/i }))
+    expect(screen.getByLabelText(/^kind/i)).toHaveValue('other')
+    expect(screen.getByText('A course raises the deposit.')).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/name/i), 'Deep')
+    await user.selectOptions(screen.getByLabelText(/^kind/i), 'course')
+    await user.click(screen.getByRole('button', { name: /create kind row/i }))
+
+    await waitFor(() => expect(inserts).toHaveLength(1))
+    expect((inserts[0] as Record<string, unknown>).kind).toBe('course')
+  })
+})

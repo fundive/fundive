@@ -267,17 +267,44 @@ total = base_price      (the event's diver price, or the person's
                          0 for a method that carries none)
 ```
 
-Gear prices come from `business.gearPrices` in `fundive.config.ts`; the nitrox
-fee is `business.nitroxCourseFee`, read through `NITROX_COURSE_FEE` in
-`src/lib/booking-charges.ts` (shared by both register forms and the display-time
-recompute). Both are shop-config fields, not literals — see
-[configuration.md](./configuration.md). The surcharge comes off the chosen `payment_methods`
+Gear prices and the nitrox course fee (and its deposit, below) are the
+shop's to change at **Manage → Nitrox & gear prices** (`/admin/pricing`,
+the `shop_pricing` row). A price the shop hasn't set falls back to
+`business.gearPrices` / `nitroxCourseFee` / `nitroxCourseDeposit` in
+`fundive.config.ts`; see [configuration.md](./configuration.md).
+`resolveShopPricing` (`src/lib/pricing.ts`) merges the two. It is read by
+`create-registration` and, through `useShopPricing()`, by both register
+forms, so a change applies to the next booking with no redeploy. Which
+items are rented at all stays in config. The surcharge comes off the chosen `payment_methods`
 row instead, since it varies per method — see
 [payments.md § Payment methods](./payments.md#payment-methods). Gear is
 à-la-carte only — there is no full-set package. **Transport** is a per-event
 integer on the linked `prices.transport` row, surfaced on `AppEvent` as
 `transport_price` (a `surcharge` of 0 means transport is bundled into the base
 price rather than added).
+
+### Deposit
+
+```
+deposit = min(event deposit + course_deposit, subtotal) + its surcharge
+          (none when the person's price carries no deposit: they pay in full)
+
+course_deposit = ∑ selected course add-ons' addons.deposit_amount
+                   (an add-on's full price when that is blank)
+               + the nitrox course's deposit if it is ticked (the shop's,
+                   else business.nitroxCourseDeposit, else the whole fee)
+```
+
+A course taken alongside a booking — a Deep specialty on a boat dive, the
+nitrox course — comes with its own PADI eLearning, which the shop buys
+before the diver arrives. The event's deposit was set for the event alone,
+so the course raises it. An add-on counts as a course when an admin sets
+its **kind** to *Course* at `/admin/addons`; gear and other add-ons add
+nothing. The rule is `addonDeposit` in `src/lib/course-deposit.ts` and
+`ShopPricing.nitroxCourseDeposit` in `src/lib/pricing.ts`, read by `create-registration`
+(`computeBookingMoney`, from the catalog, never the request) and by both
+register forms, whose payment step says how much of the deposit is for
+course eLearning.
 
 **A discount is not in that formula.** The form quotes the undiscounted
 price and says so: ticking a discount records a request an admin still has
@@ -317,7 +344,8 @@ The form does **not** write to `bookings` directly. It invokes the
      [data-model.md § BookingDetails](./data-model.md#bookingdetails-jsonb-shape).
      `total` / `deposit` / `charges` are snapshots, and the function
      **recomputes `total` and `deposit` server-side** from the event's
-     linked `prices` row (`computeBookingMoney`) rather than trusting the
+     linked `prices` row and the catalog (`computeBookingMoney`; see
+     [§ Deposit](#deposit)) rather than trusting the
      client's figures — they are what `apply_credit_to_booking` and
      `record_group_payment` read, so a crafted request must not be able to
      set its own.

@@ -10,7 +10,8 @@ import {
   type RegistrationDraft,
 } from '../../lib/registration-draft'
 import { siteConfig } from '../../config/site'
-import { GEAR_ITEMS, FULL_GEAR_SET, GEAR_ALACARTE_PRICES } from '../../lib/gear'
+import { GEAR_ITEMS, FULL_GEAR_SET } from '../../lib/gear'
+import { CONFIG_PRICING } from '../../lib/pricing-defaults'
 import { CAPTCHA_REUSE_MAX_AGE_MS } from '../../lib/turnstile'
 import { t } from '../../i18n'
 
@@ -126,7 +127,7 @@ const sampleRooms: EORoom[] = [
   { id: 'room-a', admin_title: 'kenting_double', display_title: 'Kenting Double', added_price: 1700, currency: 'NTD' },
 ]
 const sampleAddons: EOAddon[] = [
-  { id: 'addon-a', admin_title: 'SMB 1 Day', display_title: null, price: 100, currency: 'NTD' },
+  { id: 'addon-a', admin_title: 'SMB 1 Day', display_title: null, price: 100, currency: 'NTD', kind: 'gear', deposit_amount: null },
 ]
 
 // The waiver catalog rows the app fetches from the `waivers` table (was
@@ -1793,6 +1794,41 @@ describe('RegisterForm', () => {
     expect(details.pay_deposit_only).toBe(true)
   })
 
+  // A course add-on's eLearning is bought before the diver arrives, so it
+  // raises the deposit; a gear add-on doesn't.
+  it('raises the deposit by a course add-on, and says why', async () => {
+    from.mockImplementation((table: string) => {
+      if (table === 'payment_methods') return mockQueryBuilder({ data: PAYMENT_METHOD_ROWS })
+      if (table === 'rooms') return mockQueryBuilder({ data: sampleRooms })
+      if (table === 'addons') return mockQueryBuilder({ data: [
+        ...sampleAddons,
+        { id: 'addon-deep', admin_title: 'Deep', display_title: 'Deep specialty', price: 8000, currency: 'NTD', kind: 'course', deposit_amount: 2500 },
+      ] })
+      return mockQueryBuilder()
+    })
+    const user = userEvent.setup()
+    render(
+      <RegisterForm event={{ ...sampleEvent, addon_ids: ['addon-a', 'addon-deep'] }} profile={sampleProfile} userId="u1"
+        onClose={() => {}} onBooked={() => {}} />
+    )
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await user.click(screen.getByLabelText(/no, i don't need a ride/i))
+    await user.click(screen.getByLabelText(/i have all the required gear/i))
+    await user.click(await screen.findByLabelText(/SMB 1 Day/i))
+    await user.click(screen.getByLabelText(/Deep specialty/i))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+
+    await user.click(screen.getByLabelText(/pay deposit only/i))
+    expect(screen.getByText(/includes .*2,500 for course eLearning/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /confirm booking/i }))
+    await waitFor(() => expect(invoke).toHaveBeenCalledOnce())
+    const details = (invoke.mock.calls[0][1] as { body: { details: { deposit: number; total: number } } }).body.details
+    expect(details.deposit).toBe(1000 + 2500)        // the event's deposit + the Deep eLearning
+    expect(details.total).toBe(2800 + 100 + 8000)
+  })
+
   it('hides the deposit-only choice entirely when the event has no deposit_amount', async () => {
     setupFrom()
     const user = userEvent.setup()
@@ -2249,7 +2285,7 @@ describe('RegisterForm', () => {
 
       // The child gets their own gear question, headed by their name.
       expect(screen.getByText(/gear for bee junior/i)).toBeInTheDocument()
-      const fullSet = FULL_GEAR_SET.reduce((s, i) => s + (GEAR_ALACARTE_PRICES[i] ?? 0), 0)
+      const fullSet = FULL_GEAR_SET.reduce((s, i) => s + (CONFIG_PRICING.gearPrices[i] ?? 0), 0)
 
       await user.click(screen.getByRole('button', { name: /next/i }))
 

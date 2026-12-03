@@ -22,6 +22,8 @@ import { eligibilityError } from "../_shared/registration-eligibility.ts"
 import { CERT_LADDER_COLUMNS, type DiverQualifications, type EventPrereqs } from "../../../src/lib/prerequisites.ts"
 import type { CertLadderRow } from "../../../src/lib/cert-level.ts"
 import { computeBookingMoney } from "../_shared/booking-charges.ts"
+import { addonDeposit } from "../../../src/lib/course-deposit.ts"
+import { resolveShopPricing, type ShopPricingRow } from "../../../src/lib/pricing.ts"
 import { corsHeaders, safeError } from "../_shared/responses.ts"
 import { clientIp, sha256Hex } from "../_shared/request-identity.ts"
 import { siteConfig } from "../_shared/config.ts"
@@ -461,13 +463,24 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
       roomAddedPrice = (r?.added_price as number | null) ?? 0
     }
 
+    // A course add-on also raises the deposit (its eLearning is bought up
+    // front), by the amount the catalog sets, never one the request names.
     const addOnIds = Array.isArray(d.add_ons) ? (d.add_ons as string[]) : []
     let addonsTotal = 0
+    let courseDeposit = 0
     if (addOnIds.length) {
-      const { data: rows } = await admin.from("addons").select("price").in("id", addOnIds)
-      addonsTotal = (rows ?? []).reduce(
-        (s: number, a: { price: number | null }) => s + (a.price ?? 0), 0)
+      const { data: rows } = await admin.from("addons").select("price, kind, deposit_amount").in("id", addOnIds)
+      for (const a of (rows ?? []) as Array<{ price: number | null; kind: string | null; deposit_amount: number | null }>) {
+        addonsTotal += a.price ?? 0
+        courseDeposit += addonDeposit(a)
+      }
     }
+    // Gear and nitrox course prices: the shop's own from Manage → Nitrox & gear prices,
+    // the config's where it set none.
+    const { data: pricingRow } = await admin
+      .from("shop_pricing").select("nitrox_course_fee, nitrox_course_deposit, gear_prices").maybeSingle()
+    const pricing = resolveShopPricing(pricingRow as ShopPricingRow | null, siteConfig.business)
+    if (d.nitrox_course_addon) courseDeposit += pricing.nitroxCourseDeposit
 
     // The surcharge is the shop's, never the client's: read it off the
     // payment_methods row the diver named. An unknown key carries none.
@@ -493,13 +506,14 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
       depositAmount,
       transportPrice,
       gearItems: gear?.rent ? (gear.items ?? []) : [],
-      gearPrices: siteConfig.business.gearPrices,
+      gearPrices: pricing.gearPrices,
       surchargeRate: Number(chosenMethod?.surcharge_percent ?? 0) / 100,
       roomAddedPrice,
       addonsTotal,
       needsTransport: d.transportation === true,
       nitroxCourse: !!d.nitrox_course_addon,
-      nitroxCourseFee: siteConfig.business.nitroxCourseFee,
+      nitroxCourseFee: pricing.nitroxCourseFee,
+      courseDeposit,
       payDepositOnly: !!d.pay_deposit_only,
     })
     // The discounts the diver asked for are intent, not money: they are lifted

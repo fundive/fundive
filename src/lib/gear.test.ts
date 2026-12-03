@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
+import { siteConfig } from '../config/site'
 import {
   suggestsGearIncluded, packsAGearSet, gearPackList, gearSlot, gearAlternatives,
   defaultRentalItems, needsRental, toggleGearSelection, FULL_GEAR_SET, GEAR_ITEMS,
-  GEAR_ALACARTE_PRICES, HAS_GEAR_ALTERNATIVES, RENTAL_GEAR_ITEMS,
+  HAS_GEAR_ALTERNATIVES, RENTAL_GEAR_ITEMS,
   HAS_RENTAL_GEAR_ALTERNATIVES, HAS_OWNED_ONLY_GEAR,
   gearOwnGroups, gearBaseLabel, gearStyleLabel, ownedInSlot,
 } from './gear'
@@ -118,13 +119,13 @@ describe('the shipped catalog', () => {
   it('offers both boot styles, each with its own price', () => {
     expect(GEAR_ITEMS).toContain(RUBBER)
     expect(GEAR_ITEMS).toContain(FELT)
-    expect(GEAR_ALACARTE_PRICES[RUBBER]).toBeTypeOf('number')
-    expect(GEAR_ALACARTE_PRICES[FELT]).toBeTypeOf('number')
+    expect(siteConfig.business.gearPrices[RUBBER]).toBeTypeOf('number')
+    expect(siteConfig.business.gearPrices[FELT]).toBeTypeOf('number')
   })
 
   it('prices every item it lists', () => {
     for (const item of GEAR_ITEMS) {
-      expect(GEAR_ALACARTE_PRICES[item], `${item} has no price`).toBeTypeOf('number')
+      expect(siteConfig.business.gearPrices[item], `${item} has no price`).toBeTypeOf('number')
     }
   })
 

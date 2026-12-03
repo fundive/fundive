@@ -30,7 +30,7 @@ Write/manage routes — gated by `AdminRoute` (admin only):
 | `/admin/new/event`                      | `AdminNewEventPage`     | Create an event of any `kind` (dive / course / adventure), optionally as a recurring series |
 | `/admin/events/:id/edit`          | `AdminEditEventPage`    | Edit event details |
 | `/admin/rooms`                          | `AdminRoomsPage`        | Manage `rooms` rows |
-| `/admin/addons`                         | `AdminAddonsPage`       | Manage `addons` rows |
+| `/admin/addons`                         | `AdminAddonsPage`       | Manage `addons` rows: title, price, **kind** (gear / course / other) and, for a course, the **deposit** it adds to a booking (see [events-and-bookings.md § Deposit](./events-and-bookings.md#deposit)) |
 | `/admin/travel`                         | `AdminTravelPage`       | Manage **Trip Templates** (`trip_templates` rows) |
 | `/admin/prices`                         | `AdminPricesPage`       | Manage `prices` rows |
 | `/admin/users`                          | `AdminUsersPage`        | Searchable diver directory with full profile cards — see [Users](#users) |
@@ -51,6 +51,7 @@ Write/manage routes — gated by `AdminRoute` (admin only):
 | `/admin/discounts`                      | `AdminDiscountsPage`    | Two halves of one subject: the requests waiting on a decision, and the shop's discount catalog. Approving is the only thing that takes money off a booking — see [payments.md § Discounts](./payments.md#discounts) |
 | `/admin/payment-methods`                | `AdminPaymentMethodsPage` | How divers can pay: the method list, each one's bank account / payment link / surcharge — see [payments.md § Payment methods](./payments.md#payment-methods) |
 | `/admin/contact`                        | `AdminContactPage` | How divers reach the shop: the company email / phone / address / map link, and the ordered list of Contact-tab buttons (LINE, WhatsApp, Telegram, a phone number, …). Replaces what used to be `siteConfig.contact` |
+| `/admin/pricing`                        | `AdminPricingPage`     | **Nitrox & gear prices**: the nitrox course's fee and the deposit it adds, and each rental item's daily price. Saved to the `shop_pricing` row and applied to the next booking; a blank field uses the `fundive.config.ts` default, shown as its placeholder. See [events-and-bookings.md § Price composition](./events-and-bookings.md#price-composition) |
 | `/admin/shop-profile`                   | `AdminShopProfilePage` | The shop's own identity: upload and size its logo, pick the training agency the app names certifications in, and record the currency and app language. Logo and agency apply at once; currency and language are compiled in, so the page says so and names the `fundive.config.ts` lines to change |
 | `/admin/cert-equivalence`               | `AdminCertEquivalencePage` | Every agency's certification ladder lined up against one agency's words — the chart the app reads a diver's certification through |
 | `/admin/terms`                          | `AdminTermsPage`        | The shop's Terms of Use: one Markdown document, versioned. Ticking **material change** bumps the version, and every diver re-accepts on their next visit |
@@ -292,7 +293,8 @@ physical thing the shop brings for them is a toggle on that card:
   wetsuit sizes are free text.
 - **Handle with care** — dive computers, lights and cameras, in amber.
   Lights and cameras are add-ons, classified by catalog title
-  (`careLabelForAddon`) since add-ons have no category column.
+  (`careLabelForAddon`): an add-on's `kind` says gear or not, never
+  which gear.
 - **Add-ons** — every other add-on the guest bought (SMBs, nitrox
   tanks, …), by catalog title.
 

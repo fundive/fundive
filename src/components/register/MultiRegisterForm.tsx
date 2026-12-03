@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { personName } from '../../lib/names'
-import { RENTAL_GEAR_ITEMS, GEAR_ALACARTE_PRICES, HAS_RENTAL_GEAR_ALTERNATIVES, HAS_OWNED_ONLY_GEAR, FULL_GEAR_SET, packsAGearSet, defaultRentalItems, toggleGearSelection } from '../../lib/gear'
+import { RENTAL_GEAR_ITEMS, HAS_RENTAL_GEAR_ALTERNATIVES, HAS_OWNED_ONLY_GEAR, FULL_GEAR_SET, packsAGearSet, defaultRentalItems, toggleGearSelection } from '../../lib/gear'
 import { needsShoeSize } from '../../lib/logistics'
 import { siteConfig } from '../../config/site'
 import { t } from '../../i18n'
-import { buildCharges, NITROX_COURSE_FEE } from '../../lib/booking-charges'
+import { buildCharges } from '../../lib/booking-charges'
+import { useShopPricing } from '../../hooks/useShopPricing'
 import { DIVER, fetchNondiverOptionsForEvent, participantPricing } from '../../lib/nondiver-options'
 import { ParticipantChoice } from './ParticipantChoice'
 import { surchargeRateFor, paymentMethodLabel } from '../../lib/payment-method-format'
@@ -62,6 +63,8 @@ type Step = 1 | 2 | 3 | 4
 
 export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooked }: Props) {
   const [step, setStep] = useState<Step>(1)
+  // The shop's gear and nitrox course prices, as create-registration bills them.
+  const { pricing: shopPricing } = useShopPricing()
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
   // Per-event indexed list of submission outcomes — populated after the
@@ -267,7 +270,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
       const days       = Math.max(1, ev.dive_days ?? 1)
       const gearIncluded = ev.gear_included
       const gearCost   = (!gearIncluded && c.rentGear)
-        ? c.gearItems.reduce((s, item) => s + (GEAR_ALACARTE_PRICES[item] ?? 0) * days, 0)
+        ? c.gearItems.reduce((s, item) => s + (shopPricing.gearPrices[item] ?? 0) * days, 0)
         : 0
       const transportSurcharge = ev.transport_price ?? 0
       const transportCost = transportSurcharge > 0 && c.needsTransport === true ? transportSurcharge : 0
@@ -276,7 +279,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
         ? (childById.get(targetForDiverId) ?? profile)
         : profile
       const showNitroxAddon = ev.nitrox_required && !(targetProfile?.nitrox_certified ?? false)
-      const nitroxFee = showNitroxAddon && c.addNitroxCourse ? NITROX_COURSE_FEE : 0
+      const nitroxFee = showNitroxAddon && c.addNitroxCourse ? shopPricing.nitroxCourseFee : 0
       const subTotal = base + gearCost + transportCost + nitroxFee
       const surchargeCost = Math.round(subTotal * surcharge)
       const total = subTotal + surchargeCost
@@ -284,7 +287,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
         base,
         nondiverLabel: nondiver?.label ?? null,
         gear: (!gearIncluded && c.rentGear)
-          ? c.gearItems.map(item => ({ item, amount: (GEAR_ALACARTE_PRICES[item] ?? 0) * days }))
+          ? c.gearItems.map(item => ({ item, amount: (shopPricing.gearPrices[item] ?? 0) * days }))
           : [],
         gearDays: days,
         transport: transportCost,
@@ -293,9 +296,14 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
           ? { label: t.chargeLines.surcharge(selectedMethod.label, Number(selectedMethod.surcharge_percent), false), amount: surchargeCost }
           : null,
       })
-      return { base, gearCost, transportCost, nitroxFee, surchargeCost, total, charges, nondiver, depositAmount: pricing.depositAmount }
+      // The nitrox course raises the deposit by its eLearning, as
+      // create-registration computes it (src/lib/course-deposit.ts).
+      const depositAmount = pricing.depositAmount > 0
+        ? Math.min(pricing.depositAmount + (nitroxFee > 0 ? shopPricing.nitroxCourseDeposit : 0), subTotal)
+        : 0
+      return { base, gearCost, transportCost, nitroxFee, surchargeCost, total, charges, nondiver, depositAmount }
     })
-  }, [cart, choicesById, selectedMethod, profile, forDiverByEvent, childById, nondiverByEvent])
+  }, [cart, choicesById, selectedMethod, profile, forDiverByEvent, childById, nondiverByEvent, shopPricing])
 
   const grandTotal = eventBreakdowns.reduce((s, b) => s + b.total, 0)
 
@@ -820,7 +828,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
                                     })}
                                     className="accent-brand-900"
                                   />
-                                  {item} ({GEAR_ALACARTE_PRICES[item]})
+                                  {item} ({shopPricing.gearPrices[item]})
                                 </label>
                               ))}
                             </div>
@@ -865,7 +873,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
                     {showNitroxAddon && (
                       <label className="flex items-start gap-2 text-sm text-brand-950 font-medium">
                         <input type="checkbox" checked={c.addNitroxCourse} onChange={e => updateChoice(ev.id, { addNitroxCourse: e.target.checked })} className="accent-brand-900 mt-1" />
-                        <span className="flex-1">{t.register.nitroxAddon.label(NITROX_COURSE_FEE.toLocaleString())}</span>
+                        <span className="flex-1">{t.register.nitroxAddon.label(shopPricing.nitroxCourseFee.toLocaleString())}</span>
                       </label>
                     )}
                   </div>

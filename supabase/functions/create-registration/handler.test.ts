@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { handleRegistration, type Deps, type TurnstileResult } from './handler'
+import { siteConfig } from '../_shared/config'
+import { resolveShopPricing } from '../../../src/lib/pricing'
 
 // Security-focused unit suite for the create-registration handler.
 //
@@ -77,6 +79,10 @@ interface MockOpts {
   nondiverLinked?: boolean
   /** The nondiver_options row the posted id resolves to. */
   nondiverOption?: { id: string; label: string; price: number; deposit_amount: number | null; active: boolean } | null
+  /** The addons rows the posted add_ons resolve to. */
+  addons?: Array<{ price: number | null; kind: string; deposit_amount: number | null }>
+  /** The shop_pricing row: the shop's own nitrox and gear prices. */
+  shopPricing?: { nitrox_course_fee: number | null; nitrox_course_deposit: number | null; gear_prices: Record<string, number> }
 }
 
 // A slice of the shop's certification ladder: two PADI rungs, and SSI's AOW
@@ -141,6 +147,10 @@ function makeDeps(opts: MockOpts = {}): { deps: Deps; captured: CapturedWrites }
             surcharge_percent: opts.paymentMethodSurcharge ?? 0,
             collects_invoice_email: true, shows_shop_contact: false,
           }
+        case 'addons':
+          return opts.addons ?? null
+        case 'shop_pricing':
+          return opts.shopPricing ?? null
         case 'prices':
           return {
             starting_at: opts.priceStartingAt ?? 0,
@@ -1106,6 +1116,50 @@ describe('handleRegistration — email behavior', () => {
     // subTotal 10000 + 5% full-card surcharge (500) = 10500; deposit 3000 + 5% (150) = 3150.
     expect(details.total).toBe(10500)
     expect(details.deposit).toBe(3150)
+  })
+
+  // A course add-on comes with eLearning the shop buys up front, so it raises
+  // the deposit by the catalog's figure, never one the request names.
+  it('raises the deposit by what course add-ons and the nitrox course add', async () => {
+    const { deps, captured } = makeDeps({
+      eventPriceId: 'p1', priceStartingAt: 10000, priceDeposit: 3000,
+      addons: [
+        { price: 8000, kind: 'course', deposit_amount: 2500 },   // Deep specialty: its eLearning
+        { price: 4000, kind: 'course', deposit_amount: null },   // a course with no set deposit: all of it
+        { price: 300,  kind: 'gear',   deposit_amount: 300 },    // a camera rental adds nothing
+      ],
+    })
+    await handleRegistration(postJson({
+      ...goodBody,
+      email:    'g@example.com',
+      password: 'hunter2hunter2',
+      turnstile_token: 'tk',
+      details:  { total: 1, deposit: 1, add_ons: ['deep', 'course2', 'cam'], nitrox_course_addon: true },
+    }), deps)
+    const details = captured.bookingInsert[0].details as { total: number; deposit: number }
+    const nitrox = resolveShopPricing(null, siteConfig.business).nitroxCourseDeposit
+    expect(details.total).toBe(10000 + 8000 + 4000 + 300 + siteConfig.business.nitroxCourseFee)
+    expect(details.deposit).toBe(3000 + 2500 + 4000 + nitrox)
+  })
+
+  // Prices the shop set at Manage → Nitrox & gear prices win over the config's.
+  it("bills the shop's own gear and nitrox course prices over the config's", async () => {
+    const { deps, captured } = makeDeps({
+      eventPriceId: 'p1', priceStartingAt: 10000, priceDeposit: 3000, eventDiveDays: 2,
+      shopPricing: { nitrox_course_fee: 5000, nitrox_course_deposit: 1200, gear_prices: { BCD: 40 } },
+    })
+    await handleRegistration(postJson({
+      ...goodBody,
+      email:    'g@example.com',
+      password: 'hunter2hunter2',
+      turnstile_token: 'tk',
+      details:  { total: 1, deposit: 1, gear: { rent: true, items: ['BCD', 'Regulator'] }, nitrox_course_addon: true },
+    }), deps)
+    const details = captured.bookingInsert[0].details as { total: number; deposit: number }
+    // BCD at the shop's 40, the regulator at the config's price, both for 2 days.
+    const regulator = siteConfig.business.gearPrices.Regulator
+    expect(details.total).toBe(10000 + (40 + regulator) * 2 + 5000)
+    expect(details.deposit).toBe(3000 + 1200)
   })
 
   // The surcharge is the shop's published rate for the named method. A request

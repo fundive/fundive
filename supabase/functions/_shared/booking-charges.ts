@@ -26,6 +26,11 @@ export interface BookingMoneyInput {
   needsTransport: boolean
   nitroxCourse: boolean
   nitroxCourseFee: number
+  // What the booking's courses add to the deposit: each course add-on's and
+  // the nitrox course's (src/lib/course-deposit.ts). Added to depositAmount
+  // when the booking takes a deposit at all; a booking paid in full has
+  // already paid for its courses.
+  courseDeposit: number
   // The chosen payment_methods row's surcharge_percent / 100 — the multiplier,
   // not the percent. Resolved server-side from the method the diver picked, so
   // a crafted request can't nominate a cheaper rate than the shop published.
@@ -62,7 +67,9 @@ export function computeBookingMoney(input: BookingMoneyInput): BookingMoney {
 
   const rate = input.surchargeRate > 0 ? input.surchargeRate : 0
   const hasDeposit = input.depositAmount > 0
-  const depositFace = hasDeposit ? Math.min(input.depositAmount, subTotal) : 0
+  const depositFace = hasDeposit
+    ? Math.min(input.depositAmount + Math.max(0, input.courseDeposit), subTotal)
+    : 0
   const payingDepositOnly = hasDeposit && input.payDepositOnly
 
   const fullSurcharge = Math.round(subTotal * rate)
