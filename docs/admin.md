@@ -44,7 +44,7 @@ Write/manage routes — gated by `AdminRoute` (admin only):
 | `/admin/trusted-partners`               | `AdminTrustedPartnersPage` | **Trusted Partners**: CRUD the unified partner registry (incl. private `contact_email`) that backs both the diver directory and Packages (see [trusted-partners.md](./trusted-partners.md)) |
 | `/admin/destinations`                   | `AdminDestinationsPage` | Manage `travel_destinations` rows (dive sites / regions) |
 | `/admin/vehicles`                       | `AdminVehiclesPage`     | The shop's transport fleet: seats per vehicle, active/retired |
-| `/admin/gear-sizing`                    | `AdminGearSizingPage`   | Wetsuit / BCD / fin sizing charts that drive the logistics fit lookup |
+| `/admin/gear-sizing`                    | `AdminGearSizingPage`   | Wetsuit / BCD / fin sizing charts that drive the logistics fit lookup and the BCD size picker |
 | `/admin/waivers`                        | `AdminWaiversPage`      | Shop-authored waivers: text or uploaded PDF, per-event attach, e-signed by divers |
 | `/admin/cancellation-policies`          | `AdminCancellationPoliciesPage` | Shop-authored cancellation policies, attached per event |
 | `/admin/nondiver-options`               | `AdminNondiverOptionsPage` | The shop's non-diver options (snorkeler, boat passenger…), each with its own price and optional deposit. Events offer them from the event form — see [events-and-bookings.md § Non-diver options](./events-and-bookings.md#non-diver-options) |
@@ -268,7 +268,12 @@ physical thing the shop brings for them is a toggle on that card:
 - **Dive bag** — whatever the booking rents, each piece reading the size
   to pull ("BCD · Size M"). A sized piece with nothing on file says
   **No size on file** in amber, and the card's **Add missing size**
-  button opens the size editor in place.
+  button opens the size editor in place. The editor's BCD size is a
+  dropdown of the sizes on the shop's active BCD models in
+  `/admin/gear-sizing`, in rack order (`stockedSizes` in
+  `src/lib/gear-sizing.ts`); a saved size the chart no longer lists stays
+  selectable, and a shop with no BCD chart gets a free-text field. Fin and
+  wetsuit sizes are free text.
 - **Handle with care** — dive computers, lights and cameras, in amber.
   Lights and cameras are add-ons, classified by catalog title
   (`careLabelForAddon`) since add-ons have no category column.

@@ -198,14 +198,10 @@ export function matchGear(
   )
 }
 
-// "3" / "3 – 5" for the UI, ordering the two size labels naturally.
+// "3" / "3 – 5" / "S – M" for the UI, the two size labels in rack order.
 export function fitSizeLabel(fit: GearFit): string {
   if (!fit.between) return fit.size.label
-  const [a, b] = [fit.size.label, fit.between.label].sort((x, y) => {
-    const nx = parseFloat(x), ny = parseFloat(y)
-    if (Number.isFinite(nx) && Number.isFinite(ny)) return nx - ny
-    return x.localeCompare(y)
-  })
+  const [a, b] = [fit.size.label, fit.between.label].sort(compareSizes)
   return `${a} – ${b}`
 }
 
