@@ -4,7 +4,7 @@ import { supabase } from '../../lib/supabase'
 import { packedGearTypes } from '../../lib/logistics'
 import { useToast } from '../../hooks/useToast'
 import { GearFitLookup } from './GearFitLookup'
-import type { GearModelWithSizes } from '../../lib/gear-sizing'
+import { stockedSizes, type GearModelWithSizes } from '../../lib/gear-sizing'
 import type { Profile } from '../../types/database'
 import { TEXT_DANGER, pick } from '../../styles/tokens'
 import { t } from '../../i18n'
@@ -78,7 +78,7 @@ export function GearSizeEditor({ profile, packItems, gearModels, onProfilePatche
     <div className="space-y-2">
       <div className="flex items-end gap-2">
         <SizeField label={gc.fin}     value={finSize}     onChange={setFinSize} />
-        <SizeField label={gf.bcd}     value={bcdSize}     onChange={setBcdSize} />
+        <SizeField label={gf.bcd}     value={bcdSize}     onChange={setBcdSize} options={stockedSizes(gearModels, 'bcd')} />
         <SizeField label={gf.wetsuit} value={wetsuitSize} onChange={setWetsuitSize} />
         <button
           type="button"
@@ -106,16 +106,37 @@ export function GearSizeEditor({ profile, packItems, gearModels, onProfilePatche
   )
 }
 
-function SizeField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+const FIELD_CLASS =
+  'w-full bg-white border border-surface-300 rounded-md px-2 py-1 text-brand-900 text-xs focus:outline-none focus:border-brand-900'
+
+// A size picker. With `options` (the shop's stocked sizes) it is a dropdown; a
+// saved size that isn't in the chart stays listed so it isn't silently lost.
+// Without options it is free text, for shops that haven't entered a chart.
+function SizeField({ label, value, onChange, options }: {
+  label: string
+  value: string
+  onChange: (v: string) => void
+  options?: string[]
+}) {
+  const choices = options && options.length > 0
+    ? (value && !options.includes(value) ? [value, ...options] : options)
+    : null
   return (
     <label className="block min-w-0">
       <span className="block text-[10px] text-brand-900 font-medium mb-0.5 uppercase tracking-wide">{label}</span>
-      <input
-        value={value}
-        onChange={e => onChange(e.target.value)}
-        className="w-full bg-white border border-surface-300 rounded-md px-2 py-1 text-brand-900 text-xs focus:outline-none focus:border-brand-900"
-        placeholder="—"
-      />
+      {choices ? (
+        <select value={value} onChange={e => onChange(e.target.value)} className={FIELD_CLASS}>
+          <option value="">—</option>
+          {choices.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
+      ) : (
+        <input
+          value={value}
+          onChange={e => onChange(e.target.value)}
+          className={FIELD_CLASS}
+          placeholder="—"
+        />
+      )}
     </label>
   )
 }

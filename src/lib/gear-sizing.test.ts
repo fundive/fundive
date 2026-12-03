@@ -80,6 +80,8 @@ describe('matchGear — wetsuits', () => {
     expect(saeko.size.label).toBe('5')          // score 2 (2cm under on height)
     expect(saeko.between?.label).toBe('3')       // score 3 (3kg over on weight)
     expect(fitSizeLabel(saeko)).toBe('3 – 5')
+    // Letter sizes read in rack order too, not alphabetically ("M – S").
+    expect(fitSizeLabel({ ...saeko, size: { ...saeko.size, label: 'M' }, between: { ...saeko.size, label: 'S' } })).toBe('S – M')
     expect(saeko.notes.join()).toMatch(/height 2cm under/)
   })
 
