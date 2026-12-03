@@ -3098,6 +3098,10 @@ export interface AppEvent {
   course_category?: string | null
   start_time: string // ISO timestamp
   end_time: string | null
+  /** Course-only: the course's first day, 'YYYY-MM-DD'. A course with a gap
+   *  between its days shows as several calendar entries, each with its own
+   *  start_time; this is the day the whole course starts. Absent otherwise. */
+  first_day?: string
   /**
    * Raw 24h start time as 'HH:mm', or null when the source row has no time
    * set. Carried separately from start_time because round-tripping through

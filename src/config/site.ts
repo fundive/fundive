@@ -35,9 +35,12 @@ export interface SiteUrls {
   /** External radio stream, no trailing slash. Optional — omit if unused. */
   radio?: string
   /** Optional page for one event on the shop's own website, with `{id}` where
-   *  the event id goes, e.g. `https://www.myshop.com/events/{id}`. When set,
-   *  the share button and the Google Calendar link point there; when omitted
-   *  they point at the app's own `/register/<id>` page. */
+   *  the event id goes, e.g. `https://www.myshop.com/events/{id}`. It may also
+   *  use `{shortId}` (the id's first eight characters) in place of `{id}`,
+   *  `{date}` (the first day, YYYY-MM-DD) and `{kind}` (course, trip, dive or
+   *  adventure), e.g. `https://www.myshop.com/events/{date}-{kind}-{shortId}`.
+   *  When set, the share button and the Google Calendar link point there; when
+   *  omitted they point at the app's own `/register/<id>` page. */
   eventPage?: string
 }
 

@@ -671,12 +671,14 @@ export function AdminEventDetailPage() {
             >
               {ed.gearMap}
             </Link>
-            <ShareEventButton eventId={id} className="text-xs bg-surface-700/80 hover:bg-surface-700 text-white px-3 py-1 rounded-lg" />
             {event && (
-              <AddToGoogleCalendarButton
-                event={event}
-                className="inline-flex items-center justify-center text-xs bg-surface-700/80 hover:bg-surface-700 text-white px-3 py-1 rounded-lg"
-              />
+              <>
+                <ShareEventButton event={event} className="text-xs bg-surface-700/80 hover:bg-surface-700 text-white px-3 py-1 rounded-lg" />
+                <AddToGoogleCalendarButton
+                  event={event}
+                  className="inline-flex items-center justify-center text-xs bg-surface-700/80 hover:bg-surface-700 text-white px-3 py-1 rounded-lg"
+                />
+              </>
             )}
           </div>
           {event && (

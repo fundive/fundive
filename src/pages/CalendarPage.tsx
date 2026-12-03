@@ -283,7 +283,7 @@ export function CalendarPage() {
               className="w-full py-2 rounded-xl text-sm font-semibold bg-surface-700 hover:bg-surface-800 text-white transition-colors inline-flex items-center justify-center"
             />
             <ShareEventButton
-              eventId={selected.id}
+              event={selected}
               label={t.calendar.shareWithFriends}
               className="w-full py-2 rounded-xl text-sm font-semibold bg-surface-700 hover:bg-surface-800 text-white transition-colors"
             />

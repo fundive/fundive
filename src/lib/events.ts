@@ -261,6 +261,7 @@ function courseToEvents(c: EventRow, priceIndex: Map<string, EOPrice>, addonIds:
   const shared = {
     id: c.id,
     type: 'course' as const,
+    first_day: dayKeys.reduce((a, b) => a < b ? a : b),
     title: c.display_title || c.admin_title || 'Course',
     calendar_title: c.calendar_title ?? null,
     course_category: c.admin_title ?? null,

@@ -8,7 +8,7 @@ const { config } = vi.hoisted(() => ({
     locale: { timezone: 'Asia/Taipei', currency: 'NTD', language: 'en' },
     contact: { address: 'No. 8, Heping St' },
     urls: { app: 'https://app.test' },
-    business: { eventDurationHours: 8 as number | undefined },
+    business: { eventDurationHours: 8 as number | undefined, tripKeywords: [] as string[] },
   },
 }))
 vi.mock('../config/site', () => ({ siteConfig: config }))

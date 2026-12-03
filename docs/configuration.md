@@ -34,7 +34,7 @@ Walking the fields:
 | `identity.tagline` | Printed in italics on the registration PDF. Blank omits it. No CJK: the PDF font has none. |
 | `identity.description` / `logoAlt` | PWA description and logo alt text. |
 | `urls.site` / `app` / `radio` | Your marketing site, the app origin (also the share-link origin), and (optional) radio stream. No trailing slashes. |
-| `urls.eventPage` | Optional. A page per event on your own website, with `{id}` where the event id goes (`https://www.myshop.com/events/{id}`). Set it and the share button and calendar link point there instead of the app. |
+| `urls.eventPage` | Optional. A page per event on your own website, with `{id}` where the event id goes (`https://www.myshop.com/events/{id}`). For a more readable link, use `{shortId}` (the id's first eight characters) in place of `{id}`, and add `{date}` (the event's first day, `YYYY-MM-DD`) and `{kind}` (`course`, `trip`, `dive` or `adventure`, where a trip is a boat dive or an outing away): `https://www.myshop.com/events/{date}-{kind}-{shortId}` gives `…/events/2026-12-14-trip-23e16bcd`. Your site then finds the event by the id's first eight characters. Set it and the share button and calendar link point there instead of the app. |
 | `locale.timezone` | IANA zone, e.g. `Asia/Taipei` or `America/Los_Angeles`. |
 | `locale.currency` | The currency label shown with every price, e.g. `USD` or `NTD`. |
 | `locale.language` | The one language the app renders in: `'en'`, `'zh-TW'` or `'ja'`. See [i18n.md](./i18n.md). |
