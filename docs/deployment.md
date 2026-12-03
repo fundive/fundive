@@ -25,7 +25,7 @@ commit it was run from:
 
 ```
 my-shop/
-  package.json                # "fundive": "github:fundive/fundive#<commit or tag>"
+  package.json                # "fundive": "github:fundive/fundive#<commit or tag>", plus overrides
   fundive.config.ts           # identity, URLs, locale, design, gear: configuration.md
   public/                     # your logo, icons and photos, laid over the platform's
   wrangler.toml               # the app worker's name and your custom domain
@@ -240,8 +240,13 @@ stay on Cloudflare and Supabase; the workflows deploy code and never touch them.
 
 `package.json` pins the platform to a commit or a release tag. To upgrade:
 
-1. Move the pin (`"fundive": "github:fundive/fundive#<new commit or tag>"`),
-   then `npm install` and commit `package.json` and `package-lock.json`.
+1. Move the pin (`"fundive": "github:fundive/fundive#<new commit or tag>"`)
+   and make your `overrides` match the ones in the new version's
+   `template/package.json`, then `npm install` and commit `package.json` and
+   `package-lock.json`. npm ignores a dependency's own `overrides`, so these
+   carry the platform's security fixes for packages it depends on (whose
+   upstream has no fixed release yet) into your install; `npm audit` should
+   then report nothing.
 2. `npx fundive build` — a config whose shape changed fails here, naming the
    field to update.
 3. `npx fundive db push --dry-run`, then `npx fundive db push`.

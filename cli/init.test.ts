@@ -40,6 +40,16 @@ describe('fundive init', () => {
     expect(pkg.dependencies.fundive).toBe(`github:fundive/fundive#${head}`)
   })
 
+  // npm applies overrides only from the root package.json, so the platform's
+  // audit fixes for its runtime dependencies reach a deployment only through
+  // the template's copy of them.
+  it('carries the platform overrides that reach a deployment, with the same versions', () => {
+    fundive('init', 'my-shop')
+    const shop = JSON.parse(readFileSync(path.join(work, 'my-shop', 'package.json'), 'utf8'))
+    const own = JSON.parse(readFileSync(path.join(platform, 'package.json'), 'utf8'))
+    expect(shop.overrides).toEqual({ ws: own.overrides.ws, 'workbox-build': own.overrides['workbox-build'] })
+  })
+
   it('refuses a directory that already has files in it', () => {
     mkdirSync(path.join(work, 'taken'))
     writeFileSync(path.join(work, 'taken', 'keep.txt'), 'mine')
