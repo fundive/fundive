@@ -24,6 +24,7 @@ function makeDraft(over: Partial<RegistrationDraft> = {}): RegistrationDraft {
     certAgency: 'PADI',
     certLevel: 'AOW',
     uncertified: false,
+    certCardAck: true,
     loggedDives: 42,
     nitroxCertified: true,
     deepCertified: false,

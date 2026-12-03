@@ -158,7 +158,7 @@ The prerequisite rule itself is one function, `prereqShortfall` in
 `src/lib/prerequisites.ts`, read by both forms, by the server and by the
 roster, so they can't disagree about who meets what.
 The on-behalf-of paths (admin, parent) relax the first three further
-still.
+still; the prerequisite acknowledgment they keep, given by whoever books.
 
 ### Gear sizes
 
@@ -267,11 +267,15 @@ total = base_price      (the event's diver price, or the person's
                          0 for a method that carries none)
 ```
 
-Gear prices come from `business.gearPrices` in `fundive.config.ts`; the nitrox
-fee is `business.nitroxCourseFee`, read through `NITROX_COURSE_FEE` in
-`src/lib/booking-charges.ts` (shared by both register forms and the display-time
-recompute). Both are shop-config fields, not literals — see
-[configuration.md](./configuration.md). The surcharge comes off the chosen `payment_methods`
+Gear prices and the nitrox course fee (and its deposit, below) are the
+shop's to change at **Manage → Nitrox & gear prices** (`/admin/pricing`,
+the `shop_pricing` row). A price the shop hasn't set falls back to
+`business.gearPrices` / `nitroxCourseFee` / `nitroxCourseDeposit` in
+`fundive.config.ts`; see [configuration.md](./configuration.md).
+`resolveShopPricing` (`src/lib/pricing.ts`) merges the two. It is read by
+`create-registration` and, through `useShopPricing()`, by both register
+forms, so a change applies to the next booking with no redeploy. Which
+items are rented at all stays in config. The surcharge comes off the chosen `payment_methods`
 row instead, since it varies per method — see
 [payments.md § Payment methods](./payments.md#payment-methods). Gear is
 à-la-carte only — there is no full-set package. **Transport** is a per-event
@@ -279,16 +283,55 @@ integer on the linked `prices.transport` row, surfaced on `AppEvent` as
 `transport_price` (a `surcharge` of 0 means transport is bundled into the base
 price rather than added).
 
+### Deposit
+
+```
+deposit = min(event deposit + course_deposit, subtotal) + its surcharge
+          (none when the person's price carries no deposit: they pay in full)
+
+course_deposit = ∑ selected course add-ons' addons.deposit_amount
+                   (an add-on's full price when that is blank)
+               + the nitrox course's deposit if it is ticked (the shop's,
+                   else business.nitroxCourseDeposit, else the whole fee)
+```
+
+A course taken alongside a booking — a Deep specialty on a boat dive, the
+nitrox course — comes with its own PADI eLearning, which the shop buys
+before the diver arrives. The event's deposit was set for the event alone,
+so the course raises it. An add-on counts as a course when an admin sets
+its **kind** to *Course* at `/admin/addons`; gear and other add-ons add
+nothing. The rule is `addonDeposit` in `src/lib/course-deposit.ts` and
+`ShopPricing.nitroxCourseDeposit` in `src/lib/pricing.ts`, read by `create-registration`
+(`computeBookingMoney`, from the catalog, never the request) and by both
+register forms, whose payment step says how much of the deposit is for
+course eLearning (after the cap).
+
+The server takes the selection as intent only where the form could have
+offered it: each add-on once, and only those the event offers
+(`event_addons`); the nitrox course only on a `nitrox_required` event, for
+a diver who didn't already hold nitrox. Anything else is dropped rather
+than billed, since a cancellation keeps the deposit. A parent booking
+several divers ticks the course once, and only the ones without nitrox
+take it.
+
+The forms quote the shop's prices from `shop_pricing`, read once per page
+load. Confirm waits for that read, and stays disabled with a retry if it
+fails, so a diver is never shown the config's prices while the server
+bills the shop's.
+
 **A discount is not in that formula.** The form quotes the undiscounted
 price and says so: ticking a discount records a request an admin still has
 to approve, and until they do it changes no figure the diver is shown or
 the booking stores. See [payments.md § Discounts](./payments.md#discounts).
 
-`buildCharges()` in `src/lib/booking-charges.ts` turns these into an
-itemized `ChargeLine[]` that is both shown in the form summary and
-snapshotted onto the booking as `details.charges`, so the breakdown is
-frozen against later price changes (see
-[data-model.md § BookingDetails](./data-model.md#bookingdetails-jsonb-shape)).
+`buildChargeLines()` in `src/lib/charge-lines.ts` turns these into an
+itemized `ChargeLine[]`. The form builds it for its summary
+(`buildCharges()` in `src/lib/booking-charges.ts`); `create-registration`
+builds it again from the catalog rows it priced the booking with, and
+that copy is the one snapshotted onto the booking as `details.charges`.
+The lines therefore always add up to the stored `total`, whatever the
+request said, and the breakdown is frozen against later price changes
+(see [data-model.md § BookingDetails](./data-model.md#bookingdetails-jsonb-shape)).
 
 ### What gets written
 
@@ -317,7 +360,8 @@ The form does **not** write to `bookings` directly. It invokes the
      [data-model.md § BookingDetails](./data-model.md#bookingdetails-jsonb-shape).
      `total` / `deposit` / `charges` are snapshots, and the function
      **recomputes `total` and `deposit` server-side** from the event's
-     linked `prices` row (`computeBookingMoney`) rather than trusting the
+     linked `prices` row and the catalog (`computeBookingMoney`; see
+     [§ Deposit](#deposit)) rather than trusting the
      client's figures — they are what `apply_credit_to_booking` and
      `record_group_payment` read, so a crafted request must not be able to
      set its own.
@@ -428,7 +472,9 @@ server-side so nothing slips through.
   asks.
 
   A diver who names a level without a card on file must likewise accept
-  the bring-your-card terms (`details.cert_card_ack_at`).
+  the bring-your-card terms (`details.cert_card_ack_at`). The saved draft
+  keeps that agreement, but not a picked photo (a file can't be drafted),
+  so a draft resumed on step 4 without either holds Confirm and says why.
   `create-registration` runs the same rule before inserting, through
   `supabase/functions/_shared/registration-eligibility.ts` (pure
   `eligibilityError`). It answers **HTTP 422** and rolls back if a
@@ -437,9 +483,20 @@ server-side so nothing slips through.
   can't skip it by naming an option the event doesn't offer.
 
   Bookings made on someone's behalf (`target_user_id`: admin or parent)
-  bypass the gate, since the diver isn't the one filling in the form.
+  are held to the same rule, judged against the booked diver: the form's
+  answers for the diver it is filled in for, and each further diver a
+  parent picks, or a linked child's cart row, against that diver's own
+  profile. Whoever is booking acknowledges for them, and each line of the
+  warning names whose shortfall it is. Only the booking that falls short
+  carries the stamp. An admin editing an existing booking isn't asked.
   The event roster flags every registrant who falls short, whoever
   booked them; see [admin.md § Event detail](./admin.md#event-detail).
+
+  Prerequisites are judged against what the diver *declares*: a
+  certification level and logged-dive count are self-reported, so the
+  acknowledgment and the roster flag are what stand between a false
+  answer and the boat. The card photo, or the card itself at the counter,
+  is the check.
 - **Resume drafts.** `RegisterForm` autosaves its state to `localStorage` via
   `src/lib/registration-draft.ts` (key prefix `fd_reg_draft_v1`, keyed on
   event + user, 14-day expiry, debounced, skips the first render so it never

@@ -27,7 +27,7 @@ function capitalize(s: string) {
 // flows always behave the same regardless of which catalog the admin is
 // editing.
 
-export type CatalogFieldType = 'text' | 'textarea' | 'number' | 'boolean'
+export type CatalogFieldType = 'text' | 'textarea' | 'number' | 'boolean' | 'select'
 
 export interface CatalogField<Row> {
   key: keyof Row & string
@@ -37,6 +37,10 @@ export interface CatalogField<Row> {
   required?: boolean
   /** Optional placeholder shown inside the input. */
   placeholder?: string
+  /** A `select` field's choices. A new row starts on the first. */
+  options?: Array<{ value: string; label: string }>
+  /** A line of guidance under the input. */
+  hint?: string
 }
 
 export interface CatalogManagerProps<Row extends { id: string }> {
@@ -60,7 +64,7 @@ type FormValues = Record<string, string>
 
 function blankForm<Row>(fields: CatalogField<Row>[]): FormValues {
   const out: FormValues = {}
-  for (const f of fields) out[f.key] = ''
+  for (const f of fields) out[f.key] = f.type === 'select' ? (f.options?.[0]?.value ?? '') : ''
   return out
 }
 
@@ -359,7 +363,11 @@ function FieldRow<Row>({
   return (
     <label className="block space-y-1">
       <span className="text-xs font-medium text-brand-900">{field.label}{field.required && ' *'}</span>
-      {field.type === 'textarea' ? (
+      {field.type === 'select' ? (
+        <select value={value} onChange={e => onChange(e.target.value)} className={inputClass}>
+          {(field.options ?? []).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      ) : field.type === 'textarea' ? (
         <textarea
           value={value}
           onChange={e => onChange(e.target.value)}
@@ -377,6 +385,7 @@ function FieldRow<Row>({
           className={inputClass}
         />
       )}
+      {field.hint && <span className="block text-xs text-brand-900/70">{field.hint}</span>}
     </label>
   )
 }

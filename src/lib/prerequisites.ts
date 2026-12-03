@@ -56,6 +56,9 @@ export interface PrereqShortfall {
   nitrox: boolean
 }
 
+/** Nothing short: the event asks nothing, or the person isn't diving. */
+export const NO_SHORTFALL: PrereqShortfall = Object.freeze({ cert: false, dives: false, nitrox: false })
+
 export function parseReqDives(v: unknown): number | null {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null
   // Course rows store req_dives as free text ("20", "20 dives"); pull the
@@ -85,7 +88,7 @@ export function prereqShortfall(
   ladder: readonly CertLadderRow[],
   opts: { nitroxCourse?: boolean } = {},
 ): PrereqShortfall {
-  if (!event) return { cert: false, dives: false, nitrox: false }
+  if (!event) return NO_SHORTFALL
 
   let cert = false
   if (event.prereq_cert_id) {

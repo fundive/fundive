@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest'
-import { buildCharges, chargesTotal, resolveCharges, surchargeLine, NITROX_COURSE_FEE } from './booking-charges'
+import { buildCharges, chargesTotal, resolveCharges, surchargeLine } from './booking-charges'
+import { CONFIG_PRICING } from './pricing-defaults'
 import { surchargeRateFor } from './payment-method-format'
 import type { PaymentMethod } from '../types/database'
-import { GEAR_ALACARTE_PRICES, FULL_GEAR_SET } from './gear'
+import { FULL_GEAR_SET } from './gear'
 import type { AppEvent, BookingDetails } from '../types/database'
 import { siteConfig } from '../config/site'
 import { t } from '../i18n'
@@ -46,7 +47,7 @@ describe('buildCharges', () => {
       room: { label: 'Deluxe', amount: 1000 },
       addons: [{ label: 'Camera', amount: 300 }],
       transport: 1300,
-      nitroxCourse: NITROX_COURSE_FEE,
+      nitroxCourse: CONFIG_PRICING.nitroxCourseFee,
       surcharge: { label: 'Card/PayPal surcharge (5%)', amount: 600 },
     })
     expect(lines.map(l => l.kind)).toEqual([
@@ -101,8 +102,8 @@ describe('resolveCharges', () => {
     })
     // base + (BCD + Dive computer) x2 days + room 1500 + addon 300 + transport 1300 + nitrox
     // (gear prices come from the shop config, so derive them rather than hardcoding).
-    const gearPerDay = GEAR_ALACARTE_PRICES['BCD'] + GEAR_ALACARTE_PRICES['Dive computer']
-    expect(chargesTotal(lines)).toBe(2800 + gearPerDay * 2 + 1500 + 300 + 1300 + NITROX_COURSE_FEE)
+    const gearPerDay = CONFIG_PRICING.gearPrices['BCD'] + CONFIG_PRICING.gearPrices['Dive computer']
+    expect(chargesTotal(lines)).toBe(2800 + gearPerDay * 2 + 1500 + 300 + 1300 + CONFIG_PRICING.nitroxCourseFee)
     expect(lines.find(l => l.kind === 'gear')?.label).toBe('Gear: BCD (x2 days)')
   })
 
@@ -153,7 +154,7 @@ describe('resolveCharges', () => {
     // recorded total (8,150) is below base 7,200 + the current gear sum. Derive
     // the gear sum from the live prices so this stays correct as prices change.
     const items = [...FULL_GEAR_SET]
-    const gearSum = items.reduce((s, i) => s + GEAR_ALACARTE_PRICES[i], 0)
+    const gearSum = items.reduce((s, i) => s + CONFIG_PRICING.gearPrices[i], 0)
     const recompute = 7200 + gearSum
     const details: BookingDetails = {
       gear: { rent: true, items },
@@ -188,7 +189,7 @@ describe('resolveCharges', () => {
 // honest booking's authoritative total would drift from what the diver saw.
 // This parity block pins the two implementations together.
 describe('computeBookingMoney parity with client resolveCharges', () => {
-  const gearPrices = GEAR_ALACARTE_PRICES
+  const gearPrices = CONFIG_PRICING.gearPrices
   const nitroxCourseFee = siteConfig.business.nitroxCourseFee
 
   it('matches a fully-loaded bank-transfer booking (no surcharge)', () => {
@@ -211,10 +212,12 @@ describe('computeBookingMoney parity with client resolveCharges', () => {
       gearItems: ['BCD', 'Dive computer'], gearPrices,
       roomAddedPrice: 1500, addonsTotal: 300,
       needsTransport: true, nitroxCourse: true, nitroxCourseFee, surchargeRate: 0,
+      courseDeposit: CONFIG_PRICING.nitroxCourseDeposit,
       payDepositOnly: false,
     })
     expect(money.total).toBe(clientTotal)
-    expect(money.deposit).toBe(1000) // face 1000, no surcharge
+    // face 1000 plus the nitrox course's eLearning, no surcharge
+    expect(money.deposit).toBe(1000 + CONFIG_PRICING.nitroxCourseDeposit)
   })
 
   it('matches a full card payment (5% on the whole subtotal)', () => {
@@ -224,7 +227,7 @@ describe('computeBookingMoney parity with client resolveCharges', () => {
     const money = computeBookingMoney({
       base: 1000, diveDays: 1, depositAmount: 500, transportPrice: 0,
       gearItems: [], gearPrices, roomAddedPrice: 0, addonsTotal: 0,
-      needsTransport: false, nitroxCourse: false, nitroxCourseFee, surchargeRate: surchargeRateFor(CARD),
+      needsTransport: false, nitroxCourse: false, nitroxCourseFee, courseDeposit: 0, surchargeRate: surchargeRateFor(CARD),
       payDepositOnly: false,
     })
     expect(money.total).toBe(clientTotal) // 1000 + 50
@@ -238,18 +241,43 @@ describe('computeBookingMoney parity with client resolveCharges', () => {
     const money = computeBookingMoney({
       base: 1000, diveDays: 1, depositAmount: 500, transportPrice: 0,
       gearItems: [], gearPrices, roomAddedPrice: 0, addonsTotal: 0,
-      needsTransport: false, nitroxCourse: false, nitroxCourseFee, surchargeRate: surchargeRateFor(CARD),
+      needsTransport: false, nitroxCourse: false, nitroxCourseFee, courseDeposit: 0, surchargeRate: surchargeRateFor(CARD),
       payDepositOnly: true,
     })
     expect(money.total).toBe(clientTotal) // 1000 + 25
     expect(money.deposit).toBe(525)       // face 500 + 5% (25)
   })
 
+  it('raises the deposit by what the courses add, never past the total', () => {
+    const base = {
+      base: 3000, diveDays: 1, depositAmount: 1000, transportPrice: 0,
+      gearItems: [], gearPrices, roomAddedPrice: 0, addonsTotal: 4000,
+      needsTransport: false, nitroxCourse: false, nitroxCourseFee, surchargeRate: 0.05,
+      payDepositOnly: true,
+    }
+    // A Deep course add-on (4000) whose eLearning is 2500: deposit 3500 + 5%.
+    const money = computeBookingMoney({ ...base, courseDeposit: 2500 })
+    expect(money.deposit).toBe(3500 + 175)
+    expect(money.total).toBe(7000 + 175)
+    // Capped at the subtotal.
+    expect(computeBookingMoney({ ...base, payDepositOnly: false, surchargeRate: 0, courseDeposit: 99999 }).deposit).toBe(7000)
+  })
+
+  it('leaves a booking with no deposit paying in full, courses and all', () => {
+    const money = computeBookingMoney({
+      base: 3200, diveDays: 1, depositAmount: 0, transportPrice: 0,
+      gearItems: [], gearPrices, roomAddedPrice: 0, addonsTotal: 4000,
+      needsTransport: false, nitroxCourse: false, nitroxCourseFee, courseDeposit: 2500, surchargeRate: 0,
+      payDepositOnly: false,
+    })
+    expect(money.deposit).toBeNull()
+  })
+
   it('returns a null deposit when the event has none', () => {
     const money = computeBookingMoney({
       base: 3200, diveDays: 1, depositAmount: 0, transportPrice: 0,
       gearItems: [], gearPrices, roomAddedPrice: 0, addonsTotal: 0,
-      needsTransport: false, nitroxCourse: false, nitroxCourseFee, surchargeRate: 0,
+      needsTransport: false, nitroxCourse: false, nitroxCourseFee, courseDeposit: 0, surchargeRate: 0,
       payDepositOnly: false,
     })
     expect(money.total).toBe(3200)
@@ -282,7 +310,7 @@ describe('surcharge comes from the chosen method', () => {
   it('the server-side money math bills the rate it is handed', () => {
     const at = (rate: number) => computeBookingMoney({
       base: 2000, diveDays: 1, depositAmount: 0, transportPrice: 0,
-      gearItems: [], gearPrices: GEAR_ALACARTE_PRICES, roomAddedPrice: 0, addonsTotal: 0,
+      gearItems: [], gearPrices: CONFIG_PRICING.gearPrices, roomAddedPrice: 0, addonsTotal: 0,
       needsTransport: false, nitroxCourse: false,
       nitroxCourseFee: siteConfig.business.nitroxCourseFee,
       surchargeRate: rate, payDepositOnly: false,

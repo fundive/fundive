@@ -32,7 +32,7 @@ type DiverRow = { booking: Booking; profile: Profile | null }
 // gets one back. Two sources feed it:
 //   - a gear item the diver rented à-la-carte (Dive computer), and
 //   - add-ons whose catalog title matches a care pattern (lights, cameras).
-// Add-ons have no category column, so we classify by title and normalize the
+// An add-on's kind says gear or not, never which gear, so we classify by title and normalize the
 // duration variants ("Light Rental (2 Days)") down to one canonical label.
 const CARE_GEAR_ITEMS = ['Dive computer'] as const
 const CARE_ADDON_PATTERNS: Array<{ label: string; test: RegExp }> = [

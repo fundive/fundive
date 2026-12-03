@@ -68,6 +68,7 @@ export const siteConfigSchema = z.object({
     gearPrices: z.record(z.string(), z.number().nonnegative()),
     paymentDeadlineFallbackDays: z.number().int().positive(),
     nitroxCourseFee: z.number().nonnegative(),
+    nitroxCourseDeposit: z.number().nonnegative().optional(),
     eventDurationHours: z.number().positive().optional(),
     tripKeywords: z.array(z.string().min(1)),
     boatManifest: z.object({

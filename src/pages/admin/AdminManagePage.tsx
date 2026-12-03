@@ -92,6 +92,7 @@ const GROUPS: ManageGroup[] = [
       { to: '/admin/dive-sites', icon: <MapPinIcon />, ...m.diveSites },
       { to: '/admin/wildlife', icon: <FishIcon />, ...m.wildlife, module: 'almanac' },
       { to: '/admin/prices', icon: <TagIcon />, ...m.prices },
+      { to: '/admin/pricing', icon: <TagIcon />, ...m.pricing },
       { to: '/admin/payment-methods', icon: <CreditCardIcon />, ...m.paymentMethods },
       { to: '/admin/rooms', icon: <BedIcon />, ...m.rooms },
       { to: '/admin/addons', icon: <PlusSquareIcon />, ...m.addons },

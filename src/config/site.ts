@@ -142,6 +142,9 @@ export interface SiteBusiness {
   paymentDeadlineFallbackDays: number
   /** Flat fee to add a Nitrox course to a dive registration, in shop currency. */
   nitroxCourseFee: number
+  /** What taking the nitrox course adds to a booking's deposit (the eLearning
+   *  the shop buys up front), in shop currency. Omit to add the full fee. */
+  nitroxCourseDeposit?: number
   /** How long a single-day event runs, in hours, for the "Add to Google
    *  Calendar" link. Events store a start time but no end time, and Google
    *  needs a span. Omit to accept the code-side default (8). */

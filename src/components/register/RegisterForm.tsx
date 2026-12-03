@@ -7,7 +7,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { computeEffectiveFullPaymentDeadline } from '../../lib/payment-deadlines'
 import { paymentInstructionsFor } from '../../lib/payment-instructions'
 import { useShopContact } from '../../hooks/useShopContact'
-import { RENTAL_GEAR_ITEMS, GEAR_ALACARTE_PRICES, HAS_RENTAL_GEAR_ALTERNATIVES, HAS_OWNED_ONLY_GEAR, FULL_GEAR_SET, packsAGearSet, defaultRentalItems, needsRental, toggleGearSelection } from '../../lib/gear'
+import { RENTAL_GEAR_ITEMS, HAS_RENTAL_GEAR_ALTERNATIVES, HAS_OWNED_ONLY_GEAR, FULL_GEAR_SET, packsAGearSet, defaultRentalItems, needsRental, toggleGearSelection } from '../../lib/gear'
 import { needsShoeSize } from '../../lib/logistics'
 import { siteConfig } from '../../config/site'
 import { discountValueLabel, fetchDiscountsForEvent } from '../../lib/discounts'
@@ -15,7 +15,9 @@ import { ParticipantChoice } from './ParticipantChoice'
 import { DIVER, fetchNondiverOptionsForBooking, fetchNondiverOptionsForEvent, participantPricing } from '../../lib/nondiver-options'
 import { t } from '../../i18n'
 import { BTN_GHOST, BTN_XS_GHOST, BTN_XS_ON_AMBER, INPUT_REGISTER, TEXT_DANGER, TEXT_SUCCESS, pick } from '../../styles/tokens'
-import { buildCharges, NITROX_COURSE_FEE } from '../../lib/booking-charges'
+import { buildCharges } from '../../lib/booking-charges'
+import { useShopPricing } from '../../hooks/useShopPricing'
+import { addonDeposit } from '../../lib/course-deposit'
 import { surchargeRateFor, paymentMethodLabel } from '../../lib/payment-method-format'
 import { fetchActivePaymentMethods } from '../../lib/payment-methods'
 import { fetchCreditsForUser, openCreditBalance, applyCreditToBooking } from '../../lib/credits'
@@ -26,7 +28,7 @@ import { missingWaivers, fetchEventWaiverOverrides, fetchDiverSignatures, fetchW
 import { WaiverSignDialog } from '../waivers/WaiverSignDialog'
 import type { WaiverDef } from '../../config/waivers'
 import { uploadCertCard } from '../../lib/cert-card'
-import { prereqShortfall, parseReqDives, type PrereqShortfall } from '../../lib/prerequisites'
+import { prereqShortfall, hasShortfall, parseReqDives, NO_SHORTFALL, type DiverQualifications, type PrereqShortfall } from '../../lib/prerequisites'
 import { fetchPrereqContext, type PrereqContext } from '../../lib/event-prereqs'
 import { uploadNitroxCard } from '../../lib/nitrox-card'
 import { uploadDeepCard } from '../../lib/deep-card'
@@ -158,6 +160,7 @@ interface GearPick {
 
 /** The à-la-carte tick list, rendered once per diver the lead is booking. */
 function GearChecklist({ selected, onToggle }: { selected: string[]; onToggle: (item: string) => void }) {
+  const { pricing: shopPricing } = useShopPricing()
   return (
     <div className="pl-6 space-y-2">
       <p className="text-xs text-brand-950 font-medium">{t.register.checkItems}</p>
@@ -171,7 +174,7 @@ function GearChecklist({ selected, onToggle }: { selected: string[]; onToggle: (
         {RENTAL_GEAR_ITEMS.map(item => (
           <label key={item} className="flex items-center gap-1 text-xs text-brand-950 font-medium">
             <input type="checkbox" checked={selected.includes(item)} onChange={() => onToggle(item)} className="accent-brand-900" />
-            {item} ({GEAR_ALACARTE_PRICES[item]})
+            {item} ({shopPricing.gearPrices[item]})
           </label>
         ))}
       </div>
@@ -473,6 +476,10 @@ interface RegisterFormBodyInnerProps extends RegisterFormBodyProps {
 function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCancel, onBackBeforeStepOne, existingBooking, actingOnBehalfOf, pickerHeader, additionalTargets = [], leadPayerId = null, inlineConfirmation = false, onRegisterAnother }: RegisterFormBodyInnerProps) {
   const isGuest = !userId && !actingOnBehalfOf
   const isEdit = !!existingBooking
+  // The shop's gear and nitrox course prices, as create-registration bills them.
+  // Confirm waits for the shop's prices: the server bills those, not the
+  // config's this form shows until they land (or if the read fails).
+  const { pricing: shopPricing, loading: pricingLoading, failed: pricingFailed, refresh: retryPricing } = useShopPricing()
   // Read at render (not module load) so tests can stub it per-case. A guest
   // signup is gated by Cloudflare Turnstile, and the create-registration edge
   // function rejects any guest request without a verified token. If the bundle
@@ -614,6 +621,11 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   const [missingW, setMissingW] = useState<WaiverDef[] | null>(null)
   const [signingW, setSigningW] = useState<WaiverDef | null>(null)
   const [addNitroxCourse, setAddNitroxCourse] = useState(initialDetails?.nitrox_course_addon ?? false)
+  // Whether a diver on this booking takes the nitrox course once it's ticked:
+  // the diver the form is filled in for (null), and each further diver unless
+  // they already hold nitrox. create-registration drops it for those too.
+  const nitroxCourseFor = (other: Profile | null) =>
+    showNitroxAddon && addNitroxCourse && !(other?.nitrox_certified ?? false)
   // The shop's payment methods, in its own order. null while loading — the
   // step-4 radio list can't be rendered from a hardcoded union any more.
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodRow[] | null>(null)
@@ -715,9 +727,12 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   // count, nitrox), judged by the same rule create-registration applies
   // (src/lib/prerequisites.ts) against what the diver has entered on this form.
   // Where they fall short we warn and let them acknowledge (bring proof) rather
-  // than hard-block; the server refuses the booking without that stamp. Only a
-  // diver registering themselves is asked, and only when diving: a snorkeler
-  // on a boat dive needs no AOW.
+  // than hard-block; the server refuses the booking without that stamp. Every
+  // diver on the booking is judged: the primary against what this form says,
+  // each extra diver a parent picked against their own profile. Whoever is
+  // booking acknowledges for all of them, an admin or a parent included. Only
+  // divers are held to it (a snorkeler on a boat dive needs no AOW), and an
+  // admin editing an existing booking isn't registering anyone.
   const [prereqCtx, setPrereqCtx] = useState<PrereqContext | null>(null)
   // The load failed: the diver is asked to acknowledge whatever the event
   // requires, rather than meet a 422 from the server with nothing to tick.
@@ -725,23 +740,44 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   const [prereqAck, setPrereqAck] = useState(false)
   const [nitroxAck, setNitroxAck] = useState(false)
   const eventPrereqs = prereqCtx?.byEvent.get(event.id) ?? null
-  const shortfall: PrereqShortfall = (!isOnBehalfOf && participant === DIVER && prereqCtx)
-    ? prereqShortfall(
-        { uncertified, cert_level: certLevel, logged_dives: loggedDives, nitrox_certified: nitroxCertified },
-        eventPrereqs,
-        prereqCtx.ladder,
-        { nitroxCourse: showNitroxAddon && addNitroxCourse },
-      )
-    : { cert: false, dives: false, nitrox: false }
+  // Every extra diver shares the lead's details, the nitrox course included.
+  const judge = (diving: boolean, diver: DiverQualifications, nitroxCourse: boolean): PrereqShortfall =>
+    (!isEdit && diving && prereqCtx)
+      ? prereqShortfall(diver, eventPrereqs, prereqCtx.ladder, { nitroxCourse })
+      : NO_SHORTFALL
+  const shortfall = judge(participant === DIVER,
+    { uncertified, cert_level: certLevel, logged_dives: loggedDives, nitrox_certified: nitroxCertified },
+    nitroxCourseFor(null))
+  const others = additionalTargets.map(tg => ({
+    target: tg,
+    diving: participantFor(tg.id) === DIVER,
+    shortfall: judge(participantFor(tg.id) === DIVER, tg, nitroxCourseFor(tg)),
+  }))
+  // A failed load asks every diver's booker to acknowledge whatever applies.
+  const prereqUnknown = !isEdit && prereqLoadFailed && (participant === DIVER || others.some(o => o.diving))
   // Certification and logged dives are settled on step 2, beside the answers
   // they compare; nitrox on step 3, beside the course that can meet it.
-  const prereqUnknown = !isOnBehalfOf && participant === DIVER && prereqLoadFailed
-  const prereqMismatch = prereqUnknown || shortfall.cert || shortfall.dives
+  const prereqMismatch = prereqUnknown || [shortfall, ...others.map(o => o.shortfall)].some(s => s.cert || s.dives)
+  const nitroxMismatch = [shortfall, ...others.map(o => o.shortfall)].some(s => s.nitrox)
+  // Whose shortfalls to name: just the diver's own when they book themselves alone.
+  const namedShortfalls = [
+    { id: 'primary', name: fullName.trim() || profile?.name || '', shortfall, dives: loggedDives },
+    ...others.map(o => ({ id: o.target.id, name: o.target.name ?? '', shortfall: o.shortfall, dives: o.target.logged_dives ?? 0 })),
+  ].filter(x => hasShortfall(x.shortfall))
+  // Booking for someone else: each line says whose it is, and the booker
+  // acknowledges for them.
+  const forOthers = isOnBehalfOf || others.length > 0
+  const whose = (name: string, line: string) => forOthers && name ? t.register.prereq.forDiver(name, line) : line
+  const prereqAckLabel = forOthers
+    ? t.register.prereq.ackForOthers(siteConfig.identity.shortName)
+    : t.register.prereq.ack(siteConfig.identity.shortName)
   const prereqBlocked = prereqMismatch && !prereqAck
-  const nitroxPrereqBlocked = shortfall.nitrox && !nitroxAck
+  const nitroxPrereqBlocked = nitroxMismatch && !nitroxAck
   // Also held at Confirm: a draft resumed on step 4, or prerequisites that
   // loaded after the diver passed steps 2 and 3, skip the Next gates.
   const prereqAcksMissing = prereqBlocked || nitroxPrereqBlocked
+  // Still loading: nothing would ask for an acknowledgment the server requires.
+  const prereqPending = !isEdit && !prereqCtx && !prereqLoadFailed
 
   // What the shop will pack for this diver. A gear-included course (DSD, Open
   // Water) is a diver who owns nothing, so the full set is the assumption and
@@ -802,7 +838,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
       savedAt: Date.now(),
       step,
       fullName, dob, nationality, gender, idNumber,
-      contactMethod, contactId, certAgency, certLevel, uncertified, loggedDives,
+      contactMethod, contactId, certAgency, certLevel, uncertified, certCardAck, loggedDives,
       nitroxCertified, deepCertified, emergencyName, emergencyPhone,
       guestEmail, guestAgreedTerms,
       gearChoice, gearHelpNote, editedGearItems,
@@ -816,7 +852,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
     return () => clearTimeout(t)
   }, [
     draftKey, step, fullName, dob, nationality, gender, idNumber,
-    contactMethod, contactId, certAgency, certLevel, uncertified, loggedDives,
+    contactMethod, contactId, certAgency, certLevel, uncertified, certCardAck, loggedDives,
     nitroxCertified, deepCertified, emergencyName, emergencyPhone,
     guestEmail, guestAgreedTerms, gearChoice, gearHelpNote, editedGearItems,
     shoeSize, heightCm, weightKg, roomId, roomNotes, addonIds,
@@ -841,6 +877,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
     setCertAgency(d.certAgency)
     setCertLevel(d.certLevel)
     setUncertified(d.uncertified)
+    setCertCardAck(d.certCardAck)
     setLoggedDives(d.loggedDives)
     setNitroxCertified(d.nitroxCertified)
     setDeepCertified(d.deepCertified)
@@ -905,7 +942,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
       if (showAddons && event.addon_ids.length > 0) {
         const { data } = await supabase
           .from('addons' as never)
-          .select('id, admin_title, display_title, price, currency')
+          .select('id, admin_title, display_title, price, currency, kind, deposit_amount')
           .in('id', event.addon_ids)
         if (!cancelled) setAddons((data ?? []) as EOAddon[])
       }
@@ -970,15 +1007,15 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   }, [event.id, event.has_transport])
 
   // Load the event's prerequisites and the ladder that ranks the diver's level.
-  // Best-effort: on failure no warning shows, and the server still enforces.
+  // On failure the booker is asked to acknowledge anyway (prereqUnknown).
   useEffect(() => {
-    if (isOnBehalfOf) return
+    if (isEdit) return
     let cancelled = false
     fetchPrereqContext([event.id])
       .then(ctx => { if (!cancelled) setPrereqCtx(ctx) })
       .catch(() => { if (!cancelled) setPrereqLoadFailed(true) })
     return () => { cancelled = true }
-  }, [event.id, isOnBehalfOf])
+  }, [event.id, isEdit])
 
   // Waivers the diver still needs for this event. Only computed for a diver
   // registering themselves (the e-signature is signed as auth.uid(), so it
@@ -1019,8 +1056,8 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
 
   const gearCost = useMemo(() => {
     if (!showGearRentChoice || gearChoice !== 'rent') return 0
-    return gearItems.reduce((s, item) => s + (GEAR_ALACARTE_PRICES[item] ?? 0) * diveDays, 0)
-  }, [showGearRentChoice, gearChoice, gearItems, diveDays])
+    return gearItems.reduce((s, item) => s + (shopPricing.gearPrices[item] ?? 0) * diveDays, 0)
+  }, [showGearRentChoice, gearChoice, gearItems, diveDays, shopPricing])
 
   const roomCost = useMemo(() => rooms.find(r => r.id === roomId)?.added_price ?? 0, [rooms, roomId])
   const addonsCost = useMemo(() => {
@@ -1055,7 +1092,12 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   // Everything on this booking that costs the same whoever it is for: the room,
   // the add-ons, the ride and the nitrox course. The fee (diver or non-diver
   // option) and the gear turn on the individual person, so they stay out.
-  const sharedCost = roomCost + addonsCost + transportCost + ((showNitroxAddon && addNitroxCourse) ? NITROX_COURSE_FEE : 0)
+  // The nitrox course turns on the person, below.
+  const sharedCost = roomCost + addonsCost + transportCost
+  // What this booking's course add-ons add to the deposit
+  // (src/lib/course-deposit.ts), shared by everyone on it as their prices are.
+  // create-registration computes the same from the catalog.
+  const addonCourseDeposit = addons.reduce((s, a) => s + (addonIds.has(a.id) ? addonDeposit(a) : 0), 0)
 
   // Every money figure one booking resolves to, given what that diver rents.
   //
@@ -1067,10 +1109,11 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   // Each person carries their own deposit: a non-diver option may have none,
   // and that person then pays in full even when the rest of the group pays
   // deposits — which is what create-registration bills them.
-  function moneyFor(gearAmount: number, pricing: ReturnType<typeof pricingFor>) {
-    const subTotal = pricing.base + sharedCost + gearAmount
+  function moneyFor(gearAmount: number, pricing: ReturnType<typeof pricingFor>, nitroxCourse: boolean) {
+    const subTotal = pricing.base + sharedCost + gearAmount + (nitroxCourse ? shopPricing.nitroxCourseFee : 0)
     const personHasDeposit = pricing.depositAmount > 0
-    const depositFace = personHasDeposit ? Math.min(pricing.depositAmount, subTotal) : 0
+    const courseDeposit = addonCourseDeposit + (nitroxCourse ? shopPricing.nitroxCourseDeposit : 0)
+    const depositFace = personHasDeposit ? Math.min(pricing.depositAmount + courseDeposit, subTotal) : 0
     const fullSurcharge    = Math.round(subTotal * paymentSurcharge)
     const depositSurcharge = Math.round(depositFace * paymentSurcharge)
     const payingDeposit = personHasDeposit && payDepositOnly
@@ -1085,10 +1128,13 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
       fullNow,                                                            // pay full now (surcharge on everything)
       depositNow: personHasDeposit ? depositFace + depositSurcharge : fullNow, // pay deposit now (surcharge on the deposit only)
       remainderLater: personHasDeposit ? Math.max(0, subTotal - depositFace) : 0, // balance due later, no card surcharge
+      // How much of the deposit is for course eLearning, after the cap.
+      courseDepositPart: personHasDeposit ? Math.max(0, depositFace - pricing.depositAmount) : 0,
+      nitroxCourse,
     }
   }
 
-  const primaryMoney = moneyFor(gearCost, primaryPricing)
+  const primaryMoney = moneyFor(gearCost, primaryPricing, nitroxCourseFor(null))
   const { total, fullNow, depositNow, remainderLater } = primaryMoney
 
   // What each of the other divers costs, priced off their own gear answer. The
@@ -1097,13 +1143,18 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   const additionalMoney = additionalTargets.map(tg => {
     const pick = gearPickFor(tg)
     const cost = (showGearRentChoice && pick.choice === 'rent')
-      ? pick.items.reduce((s, item) => s + (GEAR_ALACARTE_PRICES[item] ?? 0) * diveDays, 0)
+      ? pick.items.reduce((s, item) => s + (shopPricing.gearPrices[item] ?? 0) * diveDays, 0)
       : 0
     const choice = participantFor(tg.id)
-    return { target: tg, pick, choice, ...moneyFor(cost, pricingFor(choice)) }
+    return { target: tg, pick, choice, ...moneyFor(cost, pricingFor(choice), nitroxCourseFor(tg)) }
   })
 
   const groupCount       = 1 + additionalTargets.length
+  // The course share of the deposit figure shown beside it: the group's when
+  // the lead pays for everyone, else this booking's.
+  const courseDepositShown = (leadPays && additionalTargets.length > 0)
+    ? additionalMoney.reduce((s, m) => s + m.courseDepositPart, primaryMoney.courseDepositPart)
+    : primaryMoney.courseDepositPart
   const showGroupTotals  = leadPays && groupCount > 1
   const sumWith = (own: number, pick: (m: typeof additionalMoney[number]) => number) =>
     additionalMoney.reduce((s, m) => s + pick(m), own)
@@ -1161,14 +1212,14 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   // the diver sees is exactly what gets frozen onto the booking.
   function chargesFor(
     rentedItems: string[],
-    money: { base: number; total: number; subTotal: number; payingDeposit: boolean },
+    money: { base: number; total: number; subTotal: number; payingDeposit: boolean; nitroxCourse: boolean },
     choice: string,
   ) {
     const room = (showRooms && roomId) ? rooms.find(r => r.id === roomId) ?? null : null
     return buildCharges({
       base: money.base,
       nondiverLabel: nondiverRef(choice)?.label ?? null,
-      gear: rentedItems.map(item => ({ item, amount: (GEAR_ALACARTE_PRICES[item] ?? 0) * diveDays })),
+      gear: rentedItems.map(item => ({ item, amount: (shopPricing.gearPrices[item] ?? 0) * diveDays })),
       gearDays: diveDays,
       room: room ? { label: room.display_title ?? room.admin_title ?? 'Room', amount: roomCost } : null,
       addons: showAddons
@@ -1178,7 +1229,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
           })
         : [],
       transport: transportCost,
-      nitroxCourse: (showNitroxAddon && addNitroxCourse) ? NITROX_COURSE_FEE : 0,
+      nitroxCourse: money.nitroxCourse ? shopPricing.nitroxCourseFee : 0,
       surcharge: paymentSurcharge > 0 && selectedMethod
         ? {
             label: t.chargeLines.surcharge(selectedMethod.label, Number(selectedMethod.surcharge_percent), money.payingDeposit),
@@ -1309,7 +1360,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
         ? creditCardInvoiceEmail.trim()
         : undefined,
       pay_deposit_only: primaryMoney.hasDeposit ? payDepositOnly : false,
-      nitrox_course_addon: showNitroxAddon && addNitroxCourse,
+      nitrox_course_addon: nitroxCourseFor(null),
       charges,
       total,
       // Surcharge-inclusive when paying by card/PayPal — the actual amount due
@@ -1330,7 +1381,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
         : initialDetails?.cert_card_ack_at,
       // Diver ticked the acknowledgment for every event prerequisite they
       // don't currently meet (Confirm is disabled until they have).
-      prereq_acked_at: (prereqMismatch || shortfall.nitrox) && !prereqAcksMissing
+      prereq_acked_at: (prereqUnknown || hasShortfall(shortfall)) && !prereqAcksMissing
         ? new Date().toISOString()
         : initialDetails?.prereq_acked_at,
     }
@@ -1344,10 +1395,17 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
       ...details,
       gear: gearDetail(m.pick.choice, m.pick.items, m.pick.helpNote, m.choice),
       nondiver_option: nondiverRef(m.choice),
+      nitrox_course_addon: m.nitroxCourse,
       charges: chargesFor((showGearRentChoice && m.pick.choice === 'rent') ? m.pick.items : [], m, m.choice),
       total: m.total,
       pay_deposit_only: m.hasDeposit ? payDepositOnly : false,
       deposit: m.hasDeposit ? m.depositNow : undefined,
+      // This diver's own shortfall, acknowledged by whoever is booking.
+      prereq_acked_at: (() => {
+        const o = others.find(x => x.target.id === m.target.id)
+        const needs = !!o && ((prereqUnknown && o.diving) || hasShortfall(o.shortfall))
+        return needs && !prereqAcksMissing ? new Date().toISOString() : undefined
+      })(),
     })
 
     if (existingBooking) {
@@ -2022,8 +2080,10 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
                 <p className="text-xs font-semibold text-amber-900">{t.register.prereq.title}</p>
                 <ul className="text-xs text-amber-900 font-medium list-disc pl-4 space-y-0.5">
                   {prereqUnknown && <li>{t.register.prereq.unknown}</li>}
-                  {shortfall.cert && <li>{t.register.prereq.certMismatch(eventPrereqs?.certName ?? t.register.prereq.higherCertFallback)}</li>}
-                  {shortfall.dives && <li>{t.register.prereq.divesMismatch(parseReqDives(eventPrereqs?.req_dives) ?? 0, loggedDives)}</li>}
+                  {namedShortfalls.map(x => [
+                    x.shortfall.cert && <li key={`${x.id}-cert`}>{whose(x.name, t.register.prereq.certMismatch(eventPrereqs?.certName ?? t.register.prereq.higherCertFallback))}</li>,
+                    x.shortfall.dives && <li key={`${x.id}-dives`}>{whose(x.name, t.register.prereq.divesMismatch(parseReqDives(eventPrereqs?.req_dives) ?? 0, x.dives))}</li>,
+                  ])}
                 </ul>
                 <label className="flex items-start gap-2 text-xs text-amber-900 font-medium border-t border-amber-300 pt-2">
                   <input
@@ -2032,9 +2092,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
                     onChange={e => setPrereqAck(e.target.checked)}
                     className="accent-brand-900 mt-0.5"
                   />
-                  <span>
-                    {t.register.prereq.ack(siteConfig.identity.shortName)}
-                  </span>
+                  <span>{prereqAckLabel}</span>
                 </label>
               </div>
             )}
@@ -2309,16 +2367,18 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
             <label className="flex gap-2 text-sm text-brand-950 font-medium items-start">
               <input type="checkbox" checked={addNitroxCourse} onChange={e => setAddNitroxCourse(e.target.checked)} className="accent-brand-900 mt-1" />
               <span className="flex-1">
-                <span className="block">{t.register.nitroxAddon.label(NITROX_COURSE_FEE.toLocaleString())}</span>
+                <span className="block">{t.register.nitroxAddon.label(shopPricing.nitroxCourseFee.toLocaleString())}</span>
                 <span className="block text-xs text-brand-950 font-medium">{t.register.nitroxAddon.detail}</span>
               </span>
             </label>
           )}
 
-          {shortfall.nitrox && (
+          {nitroxMismatch && (
             <div className="bg-amber-50 border border-amber-300 rounded-lg p-3 space-y-2">
               <p className="text-xs font-semibold text-amber-900">{t.register.prereq.title}</p>
-              <p className="text-xs text-amber-900 font-medium">{t.register.prereq.nitroxMismatch}</p>
+              {namedShortfalls.filter(x => x.shortfall.nitrox).map(x => (
+                <p key={x.id} className="text-xs text-amber-900 font-medium">{whose(x.name, t.register.prereq.nitroxMismatch)}</p>
+              ))}
               <label className="flex items-start gap-2 text-xs text-amber-900 font-medium border-t border-amber-300 pt-2">
                 <input
                   type="checkbox"
@@ -2326,7 +2386,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
                   onChange={e => setNitroxAck(e.target.checked)}
                   className="accent-brand-900 mt-0.5"
                 />
-                <span>{t.register.prereq.ack(siteConfig.identity.shortName)}</span>
+                <span>{prereqAckLabel}</span>
               </label>
             </div>
           )}
@@ -2343,6 +2403,21 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
             <p className="text-xs bg-amber-50 border border-amber-300 rounded-lg p-2 text-amber-900 font-medium">
               {t.register.prereq.ackOnEarlierStep}
             </p>
+          )}
+          {/* A draft resumed here restores the bring-your-card agreement but
+              not a picked photo, which can't be drafted. */}
+          {certPhotoBlocked && (
+            <p className="text-xs bg-amber-50 border border-amber-300 rounded-lg p-2 text-amber-900 font-medium">
+              {t.register.cert.cardOnEarlierStep}
+            </p>
+          )}
+          {pricingFailed && (
+            <div role="alert" className="text-xs bg-amber-50 border border-amber-300 rounded-lg p-2 text-amber-900 font-medium space-y-1">
+              <p>{t.register.payment.pricesUnavailable}</p>
+              <button type="button" onClick={() => { void retryPricing() }} className="underline font-semibold">
+                {t.register.payment.pricesRetry}
+              </button>
+            </div>
           )}
 
           {leadPayerId && (
@@ -2492,6 +2567,11 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
                   <span className="block text-xs text-brand-950 font-medium">
                     {event.currency} {(showGroupTotals ? groupDepositNow : depositNowAfterCredit).toLocaleString()} {t.register.payment.remainderDueBeforeTrip}
                   </span>
+                  {courseDepositShown > 0 && (
+                    <span className="block text-xs text-brand-950 font-medium">
+                      {t.register.payment.courseDeposit(`${event.currency} ${courseDepositShown.toLocaleString()}`)}
+                    </span>
+                  )}
                 </span>
               </label>
             </div>
@@ -2618,7 +2698,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
             {t.register.next}
           </button>
         ) : (
-          <button onClick={submit} disabled={saving || pastBlocked || prereqAcksMissing || (!isOnBehalfOf && !!cancelPolicy && !policyAcked) || (isGuest && guestAccountIncomplete)}
+          <button onClick={submit} disabled={saving || pastBlocked || prereqAcksMissing || prereqPending || pricingLoading || pricingFailed || certPhotoBlocked || (!isOnBehalfOf && !!cancelPolicy && !policyAcked) || (isGuest && guestAccountIncomplete)}
             className="bg-brand-900 hover:bg-brand-950 disabled:opacity-60 disabled:cursor-wait text-white text-sm font-semibold py-2 px-4 rounded-lg inline-flex items-center gap-2">
             {saving && (
               <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" aria-hidden="true" />

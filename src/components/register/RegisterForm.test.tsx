@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { ShopContactContext } from '../../hooks/shop-contact-context'
+import { ShopPricingContext } from '../../hooks/shop-pricing-context'
 import { RegisterForm, RegisterFormBody } from './RegisterForm'
 import { mockQueryBuilder } from '../../../tests/test-utils'
 import {
@@ -10,7 +11,8 @@ import {
   type RegistrationDraft,
 } from '../../lib/registration-draft'
 import { siteConfig } from '../../config/site'
-import { GEAR_ITEMS, FULL_GEAR_SET, GEAR_ALACARTE_PRICES } from '../../lib/gear'
+import { GEAR_ITEMS, FULL_GEAR_SET } from '../../lib/gear'
+import { CONFIG_PRICING } from '../../lib/pricing-defaults'
 import { CAPTCHA_REUSE_MAX_AGE_MS } from '../../lib/turnstile'
 import { t } from '../../i18n'
 
@@ -126,7 +128,7 @@ const sampleRooms: EORoom[] = [
   { id: 'room-a', admin_title: 'kenting_double', display_title: 'Kenting Double', added_price: 1700, currency: 'NTD' },
 ]
 const sampleAddons: EOAddon[] = [
-  { id: 'addon-a', admin_title: 'SMB 1 Day', display_title: null, price: 100, currency: 'NTD' },
+  { id: 'addon-a', admin_title: 'SMB 1 Day', display_title: null, price: 100, currency: 'NTD', kind: 'gear', deposit_amount: null },
 ]
 
 // The waiver catalog rows the app fetches from the `waivers` table (was
@@ -1793,6 +1795,41 @@ describe('RegisterForm', () => {
     expect(details.pay_deposit_only).toBe(true)
   })
 
+  // A course add-on's eLearning is bought before the diver arrives, so it
+  // raises the deposit; a gear add-on doesn't.
+  it('raises the deposit by a course add-on, and says why', async () => {
+    from.mockImplementation((table: string) => {
+      if (table === 'payment_methods') return mockQueryBuilder({ data: PAYMENT_METHOD_ROWS })
+      if (table === 'rooms') return mockQueryBuilder({ data: sampleRooms })
+      if (table === 'addons') return mockQueryBuilder({ data: [
+        ...sampleAddons,
+        { id: 'addon-deep', admin_title: 'Deep', display_title: 'Deep specialty', price: 8000, currency: 'NTD', kind: 'course', deposit_amount: 2500 },
+      ] })
+      return mockQueryBuilder()
+    })
+    const user = userEvent.setup()
+    render(
+      <RegisterForm event={{ ...sampleEvent, addon_ids: ['addon-a', 'addon-deep'] }} profile={sampleProfile} userId="u1"
+        onClose={() => {}} onBooked={() => {}} />
+    )
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await user.click(screen.getByLabelText(/no, i don't need a ride/i))
+    await user.click(screen.getByLabelText(/i have all the required gear/i))
+    await user.click(await screen.findByLabelText(/SMB 1 Day/i))
+    await user.click(screen.getByLabelText(/Deep specialty/i))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+
+    await user.click(screen.getByLabelText(/pay deposit only/i))
+    expect(screen.getByText(/includes .*2,500 for course eLearning/i)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /confirm booking/i }))
+    await waitFor(() => expect(invoke).toHaveBeenCalledOnce())
+    const details = (invoke.mock.calls[0][1] as { body: { details: { deposit: number; total: number } } }).body.details
+    expect(details.deposit).toBe(1000 + 2500)        // the event's deposit + the Deep eLearning
+    expect(details.total).toBe(2800 + 100 + 8000)
+  })
+
   it('hides the deposit-only choice entirely when the event has no deposit_amount', async () => {
     setupFrom()
     const user = userEvent.setup()
@@ -2054,6 +2091,78 @@ describe('RegisterForm', () => {
       expect(screen.getByRole('button', { name: /continue/i })).toBeDisabled()
     })
 
+    // Booking for a child used to skip the prerequisite check entirely.
+    it("warns the parent about a child's shortfall, and stamps only that child's booking", async () => {
+      const owChild: Profile = { ...childProfile, cert_level: 'OW', cert_card_path: 'child-1/c.jpg' }
+      from.mockImplementation((table: string) => {
+        if (table === 'payment_methods') return mockQueryBuilder({ data: PAYMENT_METHOD_ROWS })
+        if (table === 'profiles') return mockQueryBuilder({ data: [owChild] })
+        if (table === 'events') return mockQueryBuilder({ data: [{ id: sampleEvent.id, prereq_cert_id: 'cl-aow', req_dives: null, nitrox_required: false }] })
+        if (table === 'cert_levels') return mockQueryBuilder({ data: [
+          { id: 'cl-ow',  code: 'open_water',          name: 'OW',  rank: 1, padi_equivalent_id: 'cl-ow' },
+          { id: 'cl-aow', code: 'advanced_open_water', name: 'AOW', rank: 2, padi_equivalent_id: 'cl-aow' },
+        ] })
+        return mockQueryBuilder()
+      })
+      const user = userEvent.setup()
+      render(
+        <RegisterForm event={sampleEvent} profile={{ ...sampleProfile, cert_level: 'AOW' }} userId="u1"
+          onClose={() => {}} onBooked={() => {}} />
+      )
+      await waitFor(() => expect(screen.getByText(/who is this booking for/i)).toBeInTheDocument())
+      await user.click(screen.getByRole('checkbox', { name: /bee junior/i }))   // myself + child
+      await user.click(screen.getByRole('button', { name: /continue/i }))
+      await user.click(screen.getByRole('button', { name: /next/i }))          // 1 → 2
+
+      expect(await screen.findByText(/bee junior: requires AOW or higher/i)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /next/i })).toBeDisabled()
+      await user.click(screen.getByLabelText(/for the divers i'm booking/i))
+      await user.click(screen.getByRole('button', { name: /next/i }))          // 2 → 3
+      await user.click(screen.getByLabelText(/no, i don't need a ride/i))
+      for (const own of screen.getAllByLabelText(/i have all the required gear/i)) await user.click(own)
+      await user.click(screen.getByRole('button', { name: /next/i }))          // 3 → 4
+      await user.click(screen.getByRole('button', { name: /confirm booking/i }))
+
+      await waitFor(() => expect(invoke.mock.calls.filter(c => c[0] === 'create-registration')).toHaveLength(2))
+      const bodies = invoke.mock.calls.filter(c => c[0] === 'create-registration').map(c => (c[1] as { body: { target_user_id?: string; details: { prereq_acked_at?: string } } }).body)
+      const child = bodies.find(b => b.target_user_id === 'child-1')!
+      const lead  = bodies.find(b => !b.target_user_id)!
+      expect(typeof child.details.prereq_acked_at).toBe('string')
+      expect(lead.details.prereq_acked_at).toBeUndefined()
+    })
+
+    // Every extra diver used to inherit the lead's nitrox course, so a child
+    // already holding nitrox was billed it (and its deposit) too.
+    it("bills the lead's nitrox course only to divers without nitrox", async () => {
+      const nitroxChild: Profile = { ...childProfile, cert_level: 'AOW', cert_card_path: 'child-1/c.jpg', nitrox_certified: true }
+      setupFromWithChildren([nitroxChild])
+      const user = userEvent.setup()
+      render(
+        <RegisterForm event={sampleEvent} profile={{ ...sampleProfile, nitrox_certified: false }} userId="u1"
+          onClose={() => {}} onBooked={() => {}} />
+      )
+      await waitFor(() => expect(screen.getByText(/who is this booking for/i)).toBeInTheDocument())
+      await user.click(screen.getByRole('checkbox', { name: /bee junior/i }))   // myself + child
+      await user.click(screen.getByRole('button', { name: /continue/i }))
+      await user.click(screen.getByRole('button', { name: /next/i }))
+      await user.click(screen.getByRole('button', { name: /next/i }))
+      await user.click(screen.getByLabelText(/no, i don't need a ride/i))
+      for (const own of screen.getAllByLabelText(/i have all the required gear/i)) await user.click(own)
+      await user.click(screen.getByLabelText(/add nitrox course/i))
+      await user.click(screen.getByRole('button', { name: /next/i }))
+      await user.click(screen.getByRole('button', { name: /confirm booking/i }))
+
+      await waitFor(() => expect(invoke.mock.calls.filter(c => c[0] === 'create-registration')).toHaveLength(2))
+      type Body = { target_user_id?: string; details: BookingDetails }
+      const bodies = invoke.mock.calls.filter(c => c[0] === 'create-registration').map(c => (c[1] as { body: Body }).body)
+      const child = bodies.find(b => b.target_user_id === 'child-1')!
+      const lead  = bodies.find(b => !b.target_user_id)!
+      expect(lead.details.nitrox_course_addon).toBe(true)
+      expect(child.details.nitrox_course_addon).toBe(false)
+      expect(lead.details.charges?.find(c => c.kind === 'nitrox_course')?.amount).toBe(CONFIG_PRICING.nitroxCourseFee)
+      expect(child.details.charges?.some(c => c.kind === 'nitrox_course')).toBe(false)
+    })
+
     it('does NOT show the picker when no children are linked', async () => {
       setupFromWithChildren([])
       render(
@@ -2249,7 +2358,7 @@ describe('RegisterForm', () => {
 
       // The child gets their own gear question, headed by their name.
       expect(screen.getByText(/gear for bee junior/i)).toBeInTheDocument()
-      const fullSet = FULL_GEAR_SET.reduce((s, i) => s + (GEAR_ALACARTE_PRICES[i] ?? 0), 0)
+      const fullSet = FULL_GEAR_SET.reduce((s, i) => s + (CONFIG_PRICING.gearPrices[i] ?? 0), 0)
 
       await user.click(screen.getByRole('button', { name: /next/i }))
 
@@ -2459,7 +2568,7 @@ describe('RegisterForm resume draft', () => {
       savedAt: Date.now(), step: 2,
       fullName: 'Restored Diver', dob: '', nationality: 'Testland',
       gender: 'other', idNumber: '', contactMethod: 'line', contactId: 'restored-id',
-      certAgency: '', certLevel: '', uncertified: false, loggedDives: 7,
+      certAgency: '', certLevel: '', uncertified: false, certCardAck: false, loggedDives: 7,
       nitroxCertified: false, deepCertified: false,
       emergencyName: '', emergencyPhone: '', guestEmail: '', guestAgreedTerms: false,
       gearChoice: null, gearHelpNote: '', editedGearItems: null,
@@ -2509,6 +2618,55 @@ describe('RegisterForm resume draft', () => {
     await user.click(await screen.findByRole('button', { name: /^resume$/i }))
     expect(await screen.findByText(/go back and acknowledge/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /confirm booking/i })).toBeDisabled()
+  })
+
+  // A picked card photo can't be drafted, so a draft resumed on step 4 with a
+  // level and no card on file holds Confirm unless the diver agreed to bring it.
+  it('restores the bring-your-card agreement from a draft, and holds Confirm without it', async () => {
+    const noCard: Profile = { ...sampleProfile, cert_card_path: null }
+    const resumeAt4 = async (certCardAck: boolean) => {
+      seedDraft({ step: 4, certLevel: 'AOW', certCardAck, needsTransport: false, gearChoice: 'none' })
+      setupFrom()
+      const user = userEvent.setup()
+      const view = render(
+        <MemoryRouter>
+          <RegisterFormBody event={sampleEvent} profile={noCard} userId="u1" onSubmitSuccess={() => {}} />
+        </MemoryRouter>
+      )
+      await user.click(await screen.findByRole('button', { name: /^resume$/i }))
+      return view
+    }
+
+    const held = await resumeAt4(false)
+    expect(await screen.findByText(/add a photo of your certification card, or agree to bring/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /confirm booking/i })).toBeDisabled()
+    held.unmount()
+
+    await resumeAt4(true)
+    await screen.findByRole('button', { name: /confirm booking/i })
+    expect(screen.queryByText(/add a photo of your certification card, or agree to bring/i)).not.toBeInTheDocument()
+  })
+
+  // The server bills the shop's prices; a form that couldn't read them must
+  // not take a booking on the config's.
+  it("holds Confirm when the shop's prices failed to load, and offers a retry", async () => {
+    seedDraft({ step: 4, certLevel: 'AOW', needsTransport: false, gearChoice: 'none' })
+    setupFrom()
+    const refresh = vi.fn().mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <ShopPricingContext.Provider value={{ pricing: CONFIG_PRICING, loading: false, failed: true, refresh }}>
+          <RegisterFormBody event={sampleEvent} profile={sampleProfile} userId="u1" onSubmitSuccess={() => {}} />
+        </ShopPricingContext.Provider>
+      </MemoryRouter>
+    )
+    await user.click(await screen.findByRole('button', { name: /^resume$/i }))
+
+    expect(await screen.findByText(t.register.payment.pricesUnavailable)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /confirm booking/i })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: t.register.payment.pricesRetry }))
+    expect(refresh).toHaveBeenCalled()
   })
 
   it('clears the draft and hides the banner on Start fresh', async () => {
@@ -2855,7 +3013,7 @@ describe('RegisterForm guest captcha freshness', () => {
       savedAt: Date.now(), step: 4,
       fullName: 'Returning Diver', dob: '', nationality: '',
       gender: '', idNumber: '', contactMethod: '', contactId: '',
-      certAgency: '', certLevel: '', uncertified: false, loggedDives: 0,
+      certAgency: '', certLevel: '', uncertified: false, certCardAck: false, loggedDives: 0,
       nitroxCertified: false, deepCertified: false,
       emergencyName: '', emergencyPhone: '',
       guestEmail: 'back@diver.test', guestAgreedTerms: true,

@@ -1,5 +1,6 @@
 import type { ChargeLine } from '../lib/booking-charges'
 import type { EventKind } from '../lib/event-kinds'
+import type { AddonKind } from '../lib/course-deposit'
 import type {
   CoralColony, CoralHue, CoralLevel, CoralType, CoralSurveyMethod,
 } from '../lib/coral-survey'
@@ -2110,6 +2111,10 @@ export interface Database {
           display_title: string | null
           price: number | null
           currency: string | null
+          /** gear | course | other. A course add-on raises the booking deposit. */
+          kind: AddonKind
+          /** What a course add-on adds to the deposit; null means its full price. */
+          deposit_amount: number | null
         }
         Insert: {
           id: string
@@ -2117,8 +2122,31 @@ export interface Database {
           display_title?: string | null
           price?: number | null
           currency?: string | null
+          kind?: AddonKind
+          deposit_amount?: number | null
         }
         Update: Partial<Database['public']['Tables']['addons']['Insert']>
+        Relationships: []
+      }
+      shop_pricing: {
+        Row: {
+          singleton: boolean
+          /** Overrides business.nitroxCourseFee; null for none. */
+          nitrox_course_fee: number | null
+          /** Overrides business.nitroxCourseDeposit; null for none. */
+          nitrox_course_deposit: number | null
+          /** Rental item → daily price, overriding business.gearPrices. */
+          gear_prices: Record<string, number>
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          singleton?: boolean
+          nitrox_course_fee?: number | null
+          nitrox_course_deposit?: number | null
+          gear_prices?: Record<string, number>
+        }
+        Update: Partial<Database['public']['Tables']['shop_pricing']['Insert']>
         Relationships: []
       }
       trip_templates: {

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { personName } from '../../lib/names'
-import { RENTAL_GEAR_ITEMS, GEAR_ALACARTE_PRICES, HAS_RENTAL_GEAR_ALTERNATIVES, HAS_OWNED_ONLY_GEAR, FULL_GEAR_SET, packsAGearSet, defaultRentalItems, toggleGearSelection } from '../../lib/gear'
+import { RENTAL_GEAR_ITEMS, HAS_RENTAL_GEAR_ALTERNATIVES, HAS_OWNED_ONLY_GEAR, FULL_GEAR_SET, packsAGearSet, defaultRentalItems, toggleGearSelection } from '../../lib/gear'
 import { needsShoeSize } from '../../lib/logistics'
 import { siteConfig } from '../../config/site'
 import { t } from '../../i18n'
-import { buildCharges, NITROX_COURSE_FEE } from '../../lib/booking-charges'
+import { buildCharges } from '../../lib/booking-charges'
+import { useShopPricing } from '../../hooks/useShopPricing'
 import { DIVER, fetchNondiverOptionsForEvent, participantPricing } from '../../lib/nondiver-options'
 import { ParticipantChoice } from './ParticipantChoice'
 import { surchargeRateFor, paymentMethodLabel } from '../../lib/payment-method-format'
@@ -23,7 +24,7 @@ import { MeasureRow } from './MeasureRow'
 import { numOrNullStr } from '../../lib/units'
 import { INPUT_REGISTER, pick } from '../../styles/tokens'
 import { ShoeSizeField } from '../ShoeSizeField'
-import { prereqShortfall, hasShortfall, parseReqDives, type PrereqShortfall } from '../../lib/prerequisites'
+import { prereqShortfall, hasShortfall, parseReqDives, NO_SHORTFALL, type PrereqShortfall } from '../../lib/prerequisites'
 import { fetchPrereqContext, type PrereqContext } from '../../lib/event-prereqs'
 import type { WaiverDef } from '../../config/waivers'
 import type { AppEvent, Booking, BookingDetails, Database, NondiverOption, PaymentMethod, Profile } from '../../types/database'
@@ -62,6 +63,10 @@ type Step = 1 | 2 | 3 | 4
 
 export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooked }: Props) {
   const [step, setStep] = useState<Step>(1)
+  // The shop's gear and nitrox course prices, as create-registration bills them.
+  // Confirm waits for the shop's prices: the server bills those, not the
+  // config's this form shows until they land (or if the read fails).
+  const { pricing: shopPricing, loading: pricingLoading, failed: pricingFailed, refresh: retryPricing } = useShopPricing()
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
   // Per-event indexed list of submission outcomes — populated after the
@@ -267,7 +272,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
       const days       = Math.max(1, ev.dive_days ?? 1)
       const gearIncluded = ev.gear_included
       const gearCost   = (!gearIncluded && c.rentGear)
-        ? c.gearItems.reduce((s, item) => s + (GEAR_ALACARTE_PRICES[item] ?? 0) * days, 0)
+        ? c.gearItems.reduce((s, item) => s + (shopPricing.gearPrices[item] ?? 0) * days, 0)
         : 0
       const transportSurcharge = ev.transport_price ?? 0
       const transportCost = transportSurcharge > 0 && c.needsTransport === true ? transportSurcharge : 0
@@ -276,7 +281,8 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
         ? (childById.get(targetForDiverId) ?? profile)
         : profile
       const showNitroxAddon = ev.nitrox_required && !(targetProfile?.nitrox_certified ?? false)
-      const nitroxFee = showNitroxAddon && c.addNitroxCourse ? NITROX_COURSE_FEE : 0
+      const nitroxCourse = showNitroxAddon && !!c.addNitroxCourse
+      const nitroxFee = nitroxCourse ? shopPricing.nitroxCourseFee : 0
       const subTotal = base + gearCost + transportCost + nitroxFee
       const surchargeCost = Math.round(subTotal * surcharge)
       const total = subTotal + surchargeCost
@@ -284,7 +290,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
         base,
         nondiverLabel: nondiver?.label ?? null,
         gear: (!gearIncluded && c.rentGear)
-          ? c.gearItems.map(item => ({ item, amount: (GEAR_ALACARTE_PRICES[item] ?? 0) * days }))
+          ? c.gearItems.map(item => ({ item, amount: (shopPricing.gearPrices[item] ?? 0) * days }))
           : [],
         gearDays: days,
         transport: transportCost,
@@ -293,9 +299,14 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
           ? { label: t.chargeLines.surcharge(selectedMethod.label, Number(selectedMethod.surcharge_percent), false), amount: surchargeCost }
           : null,
       })
-      return { base, gearCost, transportCost, nitroxFee, surchargeCost, total, charges, nondiver, depositAmount: pricing.depositAmount }
+      // The nitrox course raises the deposit by its eLearning, as
+      // create-registration computes it (src/lib/course-deposit.ts).
+      const depositAmount = pricing.depositAmount > 0
+        ? Math.min(pricing.depositAmount + (nitroxCourse ? shopPricing.nitroxCourseDeposit : 0), subTotal)
+        : 0
+      return { base, gearCost, transportCost, nitroxFee, surchargeCost, total, charges, nondiver, depositAmount }
     })
-  }, [cart, choicesById, selectedMethod, profile, forDiverByEvent, childById, nondiverByEvent])
+  }, [cart, choicesById, selectedMethod, profile, forDiverByEvent, childById, nondiverByEvent, shopPricing])
 
   const grandTotal = eventBreakdowns.reduce((s, b) => s + b.total, 0)
 
@@ -325,12 +336,12 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
 
   // Each event's prerequisites (certification, logged dives, nitrox), judged by
   // the rule create-registration applies (src/lib/prerequisites.ts). Settled on
-  // step 4, once the nitrox course choices are made: the diver acknowledges
-  // every shortfall in one tick, and the server refuses a booking that falls
-  // short without it. Only the diver's own diving bookings are held to it, as
-  // in the single-event form; a booking for a linked child goes on-behalf.
-  // Logged dives aren't asked here, so the count on file is what's compared,
-  // as the server does.
+  // step 4, once the nitrox course choices are made: whoever is booking
+  // acknowledges every shortfall in one tick, and the server refuses a booking
+  // that falls short without it. Every diving row is held to it: the booker's
+  // own against what this form says, a linked child's against the child's
+  // profile, as the server reads it. Logged dives aren't asked here, so the
+  // count on file is what's compared, as the server does.
   const [prereqCtx, setPrereqCtx] = useState<PrereqContext | null>(null)
   // The load failed: every diving row asks for the acknowledgment, rather than
   // leave the diver facing a 422 with nothing to tick.
@@ -345,19 +356,26 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rideEventKey])
-  const NO_SHORTFALL: PrereqShortfall = { cert: false, dives: false, nitrox: false }
-  const ownDive = (ev: AppEvent) => (forDiverByEvent[ev.id] ?? null) === null && participantOf(ev) === DIVER
+  const diving = (ev: AppEvent) => participantOf(ev) === DIVER
+  /** The linked child a row is booked for, or null for the booker's own. */
+  const childFor = (ev: AppEvent) => {
+    const id = forDiverByEvent[ev.id] ?? null
+    return id ? childById.get(id) ?? null : null
+  }
   const shortfallFor = (ev: AppEvent): PrereqShortfall => {
-    if (!prereqCtx || !ownDive(ev)) return NO_SHORTFALL
-    const showNitroxAddon = ev.nitrox_required && !(profile?.nitrox_certified ?? false)
+    if (!prereqCtx || !diving(ev)) return NO_SHORTFALL
+    const child = childFor(ev)
+    // As eventBreakdowns offers it: the course is offered to whoever isn't certified.
+    const showNitroxAddon = ev.nitrox_required && !((child ?? profile)?.nitrox_certified ?? false)
     return prereqShortfall(
-      { uncertified, cert_level: certLevel, logged_dives: profile?.logged_dives ?? 0, nitrox_certified: nitroxCertified },
+      child ?? { uncertified, cert_level: certLevel, logged_dives: profile?.logged_dives ?? 0, nitrox_certified: nitroxCertified },
       prereqCtx.byEvent.get(ev.id) ?? null,
       prereqCtx.ladder,
       { nitroxCourse: showNitroxAddon && !!choicesById[ev.id]?.addNitroxCourse },
     )
   }
-  const needsPrereqAck = (ev: AppEvent) => ownDive(ev) && (prereqLoadFailed || hasShortfall(shortfallFor(ev)))
+  const needsPrereqAck = (ev: AppEvent) => diving(ev) && (prereqLoadFailed || hasShortfall(shortfallFor(ev)))
+  const bookingForOthers = cart.some(ev => childFor(ev) !== null)
   const shortfalls = cart
     .filter(needsPrereqAck)
     .map(ev => ({ ev, shortfall: shortfallFor(ev) }))
@@ -373,7 +391,9 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
     return c?.rentGear ? c.gearItems : []
   })
   const askShoe = needsShoeSize(packedForSelf) && !profile?.shoe_size
-  const submitBlocked = cart.length === 0 || hasBlockedPast || prereqBlocked
+  // Still loading: nothing would ask for an acknowledgment the server requires.
+  const prereqPending = cart.length > 0 && !prereqCtx && !prereqLoadFailed
+  const submitBlocked = cart.length === 0 || hasBlockedPast || prereqBlocked || prereqPending || pricingLoading || pricingFailed
 
   async function submit() {
     setSaving(true)
@@ -820,7 +840,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
                                     })}
                                     className="accent-brand-900"
                                   />
-                                  {item} ({GEAR_ALACARTE_PRICES[item]})
+                                  {item} ({shopPricing.gearPrices[item]})
                                 </label>
                               ))}
                             </div>
@@ -865,7 +885,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
                     {showNitroxAddon && (
                       <label className="flex items-start gap-2 text-sm text-brand-950 font-medium">
                         <input type="checkbox" checked={c.addNitroxCourse} onChange={e => updateChoice(ev.id, { addNitroxCourse: e.target.checked })} className="accent-brand-900 mt-1" />
-                        <span className="flex-1">{t.register.nitroxAddon.label(NITROX_COURSE_FEE.toLocaleString())}</span>
+                        <span className="flex-1">{t.register.nitroxAddon.label(shopPricing.nitroxCourseFee.toLocaleString())}</span>
                       </label>
                     )}
                   </div>
@@ -1001,13 +1021,16 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
                 <p className="text-xs font-semibold text-amber-900">{t.register.prereq.title}</p>
                 {shortfalls.map(({ ev, shortfall }) => {
                   const req = prereqCtx?.byEvent.get(ev.id)
+                  const child = childFor(ev)
                   return (
                     <div key={ev.id}>
-                      <p className="text-xs font-semibold text-amber-900">{ev.title}</p>
+                      <p className="text-xs font-semibold text-amber-900">
+                        {child?.name ? t.register.prereq.forDiver(child.name, ev.title) : ev.title}
+                      </p>
                       <ul className="text-xs text-amber-900 font-medium list-disc pl-4 space-y-0.5">
                         {prereqLoadFailed && <li>{t.register.prereq.unknown}</li>}
                         {shortfall.cert && <li>{t.register.prereq.certMismatch(req?.certName ?? t.register.prereq.higherCertFallback)}</li>}
-                        {shortfall.dives && <li>{t.register.prereq.divesMismatch(parseReqDives(req?.req_dives) ?? 0, profile?.logged_dives ?? 0)}</li>}
+                        {shortfall.dives && <li>{t.register.prereq.divesMismatch(parseReqDives(req?.req_dives) ?? 0, (child ?? profile)?.logged_dives ?? 0)}</li>}
                         {shortfall.nitrox && <li>{t.register.prereq.nitroxMismatch}</li>}
                       </ul>
                     </div>
@@ -1020,8 +1043,21 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
                     onChange={e => setPrereqAck(e.target.checked)}
                     className="accent-brand-900 mt-0.5"
                   />
-                  <span>{t.register.prereq.ack(siteConfig.identity.shortName)}</span>
+                  <span>
+                    {bookingForOthers
+                      ? t.register.prereq.ackForOthers(siteConfig.identity.shortName)
+                      : t.register.prereq.ack(siteConfig.identity.shortName)}
+                  </span>
                 </label>
+              </div>
+            )}
+
+            {pricingFailed && (
+              <div role="alert" className="text-xs bg-amber-50 border border-amber-300 rounded-lg p-2 text-amber-900 font-medium space-y-1">
+                <p>{t.register.payment.pricesUnavailable}</p>
+                <button type="button" onClick={() => { void retryPricing() }} className="underline font-semibold">
+                  {t.register.payment.pricesRetry}
+                </button>
               </div>
             )}
 

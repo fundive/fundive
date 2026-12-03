@@ -161,7 +161,7 @@ export function AdminLogisticsPage() {
   // null = loading; [] = loaded, no events that day.
   const [groups, setGroups] = useState<EventGroup[] | null>(null)
   // add-on _id → catalog title, for naming each guest's add-ons and picking
-  // out the delicate ones (lights, cameras), which have no category column.
+  // out the delicate ones (lights, cameras), which only the title tells apart.
   const [addonTitles, setAddonTitles] = useState<Map<string, string>>(new Map())
   // booking id → outstanding balance, for the day's "who still owes" view.
   const [balances, setBalances] = useState<Map<string, BookingBalanceRow>>(new Map())

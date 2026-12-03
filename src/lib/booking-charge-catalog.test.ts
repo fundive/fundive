@@ -13,6 +13,8 @@ beforeEach(() => {
 })
 
 function tableMock(rows: Record<string, { data?: unknown; error?: unknown }>) {
+  // The shop's prices: none set unless a test says so.
+  rows = { shop_pricing: { data: null }, ...rows }
   from.mockImplementation((table: string) => {
     if (!(table in rows)) throw new Error(`unexpected table: ${table}`)
     return mockQueryBuilder(rows[table])
@@ -88,7 +90,7 @@ describe('fetchChargeCatalog', () => {
     from.mockImplementation((table: string) => {
       const inSpy = vi.fn(() => Promise.resolve({ data: [], error: null }))
       inSpies[table] = inSpy
-      return { select: () => ({ in: inSpy }) }
+      return { select: () => ({ in: inSpy, maybeSingle: () => Promise.resolve({ data: null, error: null }) }) }
     })
     const { fetchChargeCatalog } = await import('./booking-charge-catalog')
 
@@ -109,8 +111,9 @@ describe('fetchChargeCatalog', () => {
 
     const catalog = await fetchChargeCatalog([details({ add_ons: ['a1'] })])
 
-    expect(from).toHaveBeenCalledTimes(1)
     expect(from).toHaveBeenCalledWith('addons')
+    expect(from).not.toHaveBeenCalledWith('rooms')
+    expect(from).not.toHaveBeenCalledWith('payment_methods')
     expect(catalog.roomPrices.size).toBe(0)
     expect(catalog.addonPrices.get('a1')).toEqual({ label: 'Camera', amount: 300 })
   })
@@ -156,5 +159,20 @@ describe('fetchChargeCatalog', () => {
 
     expect(catalog.roomPrices.size).toBe(0)
     expect(catalog.addonPrices.size).toBe(0)
+  })
+
+  it("prices an old booking's gear and nitrox course at the shop's current prices", async () => {
+    tableMock({ shop_pricing: { data: { nitrox_course_fee: 5000, nitrox_course_deposit: null, gear_prices: { BCD: 40 } } } })
+    const { fetchChargeCatalog } = await import('./booking-charge-catalog')
+    const catalog = await fetchChargeCatalog([details({ nitrox_course_addon: true })])
+    expect(catalog.pricing.nitroxCourseFee).toBe(5000)
+    expect(catalog.pricing.gearPrices.BCD).toBe(40)
+  })
+
+  it('reads no prices when every booking carries its own frozen lines', async () => {
+    tableMock({})
+    const { fetchChargeCatalog } = await import('./booking-charge-catalog')
+    await fetchChargeCatalog([details({ charges: [{ kind: 'base', label: 'Base', amount: 1 }] })])
+    expect(from).not.toHaveBeenCalledWith('shop_pricing')
   })
 })

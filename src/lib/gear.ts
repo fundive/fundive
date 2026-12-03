@@ -8,12 +8,11 @@ import { kindInvolvesScuba, hasDiveFlags, usesCourseDays, type EventKind } from 
 // keeps on the rental rack.
 export const GEAR_ITEMS = siteConfig.business.gearItems
 
-// Per-item daily rental price (shop currency). Gear is rented à-la-carte only —
-// the diver picks exactly the items they need and pays per item per dive day.
-export const GEAR_ALACARTE_PRICES: Record<string, number> = siteConfig.business.gearPrices
-
 /**
- * What the shop actually rents. A catalog item with no rental price is
+ * What the shop actually rents. Gear is rented à-la-carte only: the diver picks
+ * exactly the items they need and pays per item per dive day, at the price in
+ * ShopPricing (src/lib/pricing.ts), which the shop can change in the app. Which
+ * items are rented is the config's alone. A catalog item with no rental price is
  * owned-only: it stays on the profile checklist, so a diver can record that
  * they own a pair, and never appears in the register form's rental list.
  *
@@ -22,7 +21,7 @@ export const GEAR_ALACARTE_PRICES: Record<string, number> = siteConfig.business.
  * pair divers bring rather than borrow.
  */
 export const RENTAL_GEAR_ITEMS = (GEAR_ITEMS as readonly string[]).filter(item =>
-  Object.hasOwn(GEAR_ALACARTE_PRICES, item),
+  Object.hasOwn(siteConfig.business.gearPrices, item),
 )
 
 // Two catalog entries that differ only by a trailing parenthesised qualifier
