@@ -56,8 +56,10 @@ interface MockOpts {
   profileCertLevel?: string | null
   profileUncertified?: boolean
   profileLoggedDives?: number
+  profileNitroxCertified?: boolean
   prereqCertId?: string | null
   reqDives?: number | string | null
+  eventNitroxRequired?: boolean
   // Money-recompute inputs: the event's linked prices row + dive_days.
   eventPriceId?: string | null
   eventDiveDays?: number
@@ -77,6 +79,14 @@ interface MockOpts {
   nondiverOption?: { id: string; label: string; price: number; deposit_amount: number | null; active: boolean } | null
 }
 
+// A slice of the shop's certification ladder: two PADI rungs, and SSI's AOW
+// pointing at PADI's.
+const LADDER = [
+  { id: 'cl-ow',      code: 'open_water',              name: 'OW',                        rank: 1, padi_equivalent_id: 'cl-ow' },
+  { id: 'cl-aow',     code: 'advanced_open_water',     name: 'AOW',                       rank: 2, padi_equivalent_id: 'cl-aow' },
+  { id: 'cl-ssi-aow', code: 'ssi_advanced_open_water', name: 'Advanced Open Water Diver', rank: 2, padi_equivalent_id: 'cl-aow' },
+]
+
 function makeDeps(opts: MockOpts = {}): { deps: Deps; captured: CapturedWrites } {
   const captured: CapturedWrites = {
     profileUpdate: [], bookingInsert: [], discountInsert: [],
@@ -87,8 +97,10 @@ function makeDeps(opts: MockOpts = {}): { deps: Deps; captured: CapturedWrites }
   // Per-table query builder. Each call to admin.from(<table>) gets a
   // fresh chainable that resolves to the table's canned response.
   function from(table: string) {
-    const canned: Record<string, unknown> | null = (() => {
+    const canned: Record<string, unknown> | Record<string, unknown>[] | null = (() => {
       switch (table) {
+        case 'cert_levels':
+          return LADDER
         case 'profiles':
           // Caller-profile fetch (target_user_id path) returns role;
           // target-profile fetch returns parent_account; readback for
@@ -101,6 +113,7 @@ function makeDeps(opts: MockOpts = {}): { deps: Deps; captured: CapturedWrites }
             cert_level: opts.profileCertLevel === undefined ? 'AOW' : opts.profileCertLevel,
             uncertified: opts.profileUncertified ?? false,
             logged_dives: opts.profileLoggedDives ?? 25,
+            nitrox_certified: opts.profileNitroxCertified ?? false,
           }
         case 'bookings':
           return { id: 'b1', status: opts.bookingStatus ?? 'pending', notes: null }
@@ -109,6 +122,7 @@ function makeDeps(opts: MockOpts = {}): { deps: Deps; captured: CapturedWrites }
             id: 'd1', kind: 'dive', display_title: 'Test Dive',
             prereq_cert_id: opts.prereqCertId ?? null,
             req_dives: opts.reqDives ?? null,
+            nitrox_required: opts.eventNitroxRequired ?? false,
             price: opts.eventPriceId ?? null,
             dive_days: opts.eventDiveDays ?? 1,
             has_transport: opts.eventHasTransport ?? true,
@@ -153,8 +167,8 @@ function makeDeps(opts: MockOpts = {}): { deps: Deps; captured: CapturedWrites }
     // whole canned row regardless hides a real class of bug: code that selects
     // one set of columns and then reads a different one. `eventHasPassed` did
     // exactly that for the 'adventure' kind and no unit test could see it.
-    const project = (row: Record<string, unknown> | null) => {
-      if (!row || table !== 'events' || !selectedCols || selectedCols.includes('*')) return row
+    const project = (row: Record<string, unknown> | Record<string, unknown>[] | null) => {
+      if (!row || Array.isArray(row) || table !== 'events' || !selectedCols || selectedCols.includes('*')) return row
       const out: Record<string, unknown> = {}
       for (const col of selectedCols.split(',').map(c => c.trim())) {
         if (col in row) out[col] = row[col]
@@ -519,6 +533,73 @@ describe('handleRegistration — eligibility gate', () => {
       makeDeps(shortDives).deps,
     )
     expect(acked.status).toBe(200)
+  })
+
+  // The incident: an Open Water diver registered for a boat dive requiring AOW
+  // and nitrox, and nothing stopped it — the gate only knew "uncertified".
+  it('blocks an Open Water diver from an AOW dive unless acknowledged', async () => {
+    const owOnAow = { callerUserId: 'self-uid', profileCertLevel: 'Open Water Diver', prereqCertId: 'cl-aow' }
+    const blocked = await handleRegistration(postJson({ ...goodBody, details: {} }, authedSelf), makeDeps(owOnAow).deps)
+    expect(blocked.status).toBe(422)
+    expect((await blocked.json()).error).toMatch(/prerequisite/i)
+
+    const acked = await handleRegistration(
+      postJson({ ...goodBody, details: { prereq_acked_at: '2026-07-05T00:00:00Z' } }, authedSelf),
+      makeDeps(owOnAow).deps,
+    )
+    expect(acked.status).toBe(200)
+  })
+
+  it('lets an AOW diver from any agency onto an AOW dive', async () => {
+    for (const level of ['AOW', 'Advanced Open Water Diver', 'Rescue']) {
+      const res = await handleRegistration(
+        postJson({ ...goodBody, details: {} }, authedSelf),
+        makeDeps({ callerUserId: 'self-uid', profileCertLevel: level, prereqCertId: 'cl-aow' }).deps,
+      )
+      // 'Rescue' is not in this test ladder, so it can't be placed: a shortfall.
+      expect(res.status).toBe(level === 'Rescue' ? 422 : 200)
+    }
+  })
+
+  it('blocks a diver who names no level from a dive that requires one, unless acknowledged', async () => {
+    const res = await handleRegistration(
+      postJson({ ...goodBody, details: {} }, authedSelf),
+      makeDeps({ callerUserId: 'self-uid', profileCertLevel: null, prereqCertId: 'cl-aow' }).deps,
+    )
+    expect(res.status).toBe(422)
+  })
+
+  it('blocks a diver without nitrox from a nitrox dive unless they take the course or acknowledge', async () => {
+    const nitroxDive = { callerUserId: 'self-uid', eventNitroxRequired: true }
+    const blocked = await handleRegistration(postJson({ ...goodBody, details: {} }, authedSelf), makeDeps(nitroxDive).deps)
+    expect(blocked.status).toBe(422)
+
+    const course = await handleRegistration(
+      postJson({ ...goodBody, details: { nitrox_course_addon: true } }, authedSelf),
+      makeDeps(nitroxDive).deps,
+    )
+    expect(course.status).toBe(200)
+
+    const certified = await handleRegistration(
+      postJson({ ...goodBody, details: {} }, authedSelf),
+      makeDeps({ ...nitroxDive, profileNitroxCertified: true }).deps,
+    )
+    expect(certified.status).toBe(200)
+  })
+
+  it('holds a snorkeler to no diving prerequisite, but only on an option the event offers', async () => {
+    const snorkeler = { nondiver_option: { id: 'nd1', label: 'Snorkeler' } }
+    const owOnAow = { callerUserId: 'self-uid', profileCertLevel: 'OW', prereqCertId: 'cl-aow', eventNitroxRequired: true }
+    const offered = await handleRegistration(
+      postJson({ ...goodBody, details: snorkeler }, authedSelf),
+      makeDeps({ ...owOnAow, nondiverLinked: true, nondiverOption: { id: 'nd1', label: 'Snorkeler', price: 500, deposit_amount: null, active: true } }).deps,
+    )
+    expect(offered.status).toBe(200)
+
+    // An option the event doesn't offer is refused outright, so naming one
+    // can't be used to skip the prerequisites.
+    const forged = await handleRegistration(postJson({ ...goodBody, details: snorkeler }, authedSelf), makeDeps(owOnAow).deps)
+    expect(forged.status).toBe(422)
   })
 
   it('skips the gate for on-behalf-of bookings (admin can register an uncertified, undeclared diver)', async () => {

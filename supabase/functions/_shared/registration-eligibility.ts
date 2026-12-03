@@ -1,74 +1,41 @@
-// Server-side registration eligibility — the authoritative mirror of the
-// RegisterForm / MultiRegisterForm gates. Keeping the decision here (pure, no
-// Deno imports) lets create-registration enforce it before inserting a booking
-// AND lets the vitest unit suite pin the exact rules. A crafted request that
-// skips the form can't get past these.
+// Server-side registration eligibility: the authoritative mirror of the
+// RegisterForm / MultiRegisterForm prerequisite warnings. The rule itself is
+// prereqShortfall (src/lib/prerequisites.ts), shared with both forms and the
+// event roster; this file only decides what the server does about it, so a
+// crafted request that skips the form can't get past it.
 //
-// Personal details are not among them. Registering asks for an email and a
-// password; name, date of birth, nationality, gender and certification are all
-// optional, so nothing here rejects a booking for a blank field. What survives
-// is the acknowledgment of a prerequisite the diver does not meet.
+// Personal details are not among the rules. Registering asks for an email and
+// a password; name, date of birth, nationality, gender and certification are
+// all optional, so nothing here rejects a booking for a blank field. What it
+// insists on is that a prerequisite the diver's profile doesn't show they meet
+// is acknowledged (details.prereq_acked_at): the diver has been told, and has
+// agreed to bring proof or be turned away.
 
 import { t } from "./i18n.ts"
-
-export function parseReqDives(v: unknown): number | null {
-  if (typeof v === "number") return Number.isFinite(v) ? v : null
-  // Course rows store req_dives as free text ("20", "20 dives"); pull the
-  // leading digit run, matching how the SPA's courseDetails() coerces it.
-  if (typeof v === "string") {
-    const digits = v.replace(/\D/g, "")
-    if (!digits) return null
-    const n = Number(digits)
-    return Number.isFinite(n) ? n : null
-  }
-  return null
-}
-
-export interface EligibilityProfile {
-  uncertified: boolean | null
-  logged_dives: number | null
-}
-
-export interface EligibilityEvent {
-  prereq_cert_id: string | null
-  req_dives: number | string | null
-}
+import {
+  prereqShortfall, hasShortfall,
+  type DiverQualifications, type EventPrereqs,
+} from "../../../src/lib/prerequisites.ts"
+import type { CertLadderRow } from "../../../src/lib/cert-level.ts"
 
 /**
  * Returns a user-facing error string when the registration must be blocked, or
- * null when it may proceed.
- *
- * The only rule left is the acknowledgment: event prerequisites the diver
- * doesn't meet on their self-reported profile must be acknowledged
- * (details.prereq_acked_at) to proceed —
- *   - a prereq cert is required but the diver declared uncertified, or
- *   - the event needs more logged dives than the diver reports.
- * Free-text cert level is NOT rank-compared (no reliable mapping); only the
- * unambiguous uncertified-vs-prereq case is treated as a mismatch. A diver who
- * declared nothing at all is not a mismatch either — registering costs an email
- * and a password, and the shop settles certification at the counter.
+ * null when it may proceed: blocked when the diver falls short of a
+ * prerequisite (a certification, logged dives, nitrox) and the booking carries
+ * no acknowledgment of it. A non-diver (details.nondiver_option, already
+ * checked against the event by the caller) isn't diving, so is held to none.
  */
 export function eligibilityError(
-  profile: EligibilityProfile | null,
-  event: EligibilityEvent | null,
+  profile: DiverQualifications | null,
+  event: EventPrereqs | null,
+  ladder: readonly CertLadderRow[],
   details: Record<string, unknown> | null | undefined,
 ): string | null {
-  const uncertified = profile?.uncertified === true
-
-  if (event) {
-    const loggedDives = typeof profile?.logged_dives === "number" ? profile.logged_dives : 0
-    const reqDives = parseReqDives(event.req_dives)
-    const certMismatch = !!event.prereq_cert_id && uncertified
-    const divesMismatch = reqDives != null && loggedDives < reqDives
-    if (certMismatch || divesMismatch) {
-      const acked = !!details
-        && typeof details.prereq_acked_at === "string"
-        && (details.prereq_acked_at as string).length > 0
-      if (!acked) {
-        return t.emails.errors.prereqNotMet
-      }
-    }
-  }
-
-  return null
+  if (details?.nondiver_option) return null
+  const shortfall = prereqShortfall(profile, event, ladder, {
+    nitroxCourse: details?.nitrox_course_addon === true,
+  })
+  if (!hasShortfall(shortfall)) return null
+  const acked = typeof details?.prereq_acked_at === "string" && details.prereq_acked_at.length > 0
+  return acked ? null : t.emails.errors.prereqNotMet
 }

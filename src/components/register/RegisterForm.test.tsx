@@ -1185,7 +1185,7 @@ describe('RegisterForm', () => {
 
   it('warns and gates on an event logged-dive prerequisite until acknowledged', async () => {
     from.mockImplementation((table: string) => {
-      if (table === 'events')  return mockQueryBuilder({ data: { prereq_cert_id: null, req_dives: 20 } })
+      if (table === 'events')  return mockQueryBuilder({ data: [{ id: sampleEvent.id, prereq_cert_id: null, req_dives: 20, nitrox_required: false }] })
       if (table === 'payment_methods') return mockQueryBuilder({ data: PAYMENT_METHOD_ROWS })
       if (table === 'rooms')   return mockQueryBuilder({ data: sampleRooms })
       if (table === 'addons')  return mockQueryBuilder({ data: sampleAddons })
@@ -1205,6 +1205,87 @@ describe('RegisterForm', () => {
 
     await user.click(screen.getByLabelText(/i understand this requirement/i))
     expect(screen.getByRole('button', { name: /next/i })).not.toBeDisabled()
+  })
+
+  // The incident: an Open Water diver registered for a boat dive requiring AOW
+  // and nitrox without being warned of either.
+  describe('certification and nitrox prerequisites', () => {
+    const LADDER = [
+      { id: 'cl-ow',  code: 'open_water',          name: 'OW',  rank: 1, padi_equivalent_id: 'cl-ow' },
+      { id: 'cl-aow', code: 'advanced_open_water', name: 'AOW', rank: 2, padi_equivalent_id: 'cl-aow' },
+    ]
+    function setupPrereqs(prereqs: { prereq_cert_id?: string | null; nitrox_required?: boolean }) {
+      from.mockImplementation((table: string) => {
+        if (table === 'events') {
+          return mockQueryBuilder({ data: [{ id: sampleEvent.id, prereq_cert_id: null, req_dives: null, nitrox_required: false, ...prereqs }] })
+        }
+        if (table === 'cert_levels') return mockQueryBuilder({ data: LADDER })
+        if (table === 'payment_methods') return mockQueryBuilder({ data: PAYMENT_METHOD_ROWS })
+        if (table === 'rooms')   return mockQueryBuilder({ data: sampleRooms })
+        if (table === 'addons')  return mockQueryBuilder({ data: sampleAddons })
+        return mockQueryBuilder()
+      })
+    }
+    const owDiver: Profile = { ...sampleProfile, cert_level: 'OW', logged_dives: 50 }
+
+    it('warns an Open Water diver on an AOW dive and holds Next until acknowledged', async () => {
+      setupPrereqs({ prereq_cert_id: 'cl-aow' })
+      const user = userEvent.setup()
+      render(<RegisterForm event={sampleEvent} profile={owDiver} userId="u1" onClose={() => {}} onBooked={() => {}} />)
+      await user.click(screen.getByRole('button', { name: /next/i }))
+
+      expect(await screen.findByText(/requires AOW or higher/i)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /next/i })).toBeDisabled()
+      await user.click(screen.getByLabelText(/i understand this requirement/i))
+      expect(screen.getByRole('button', { name: /next/i })).not.toBeDisabled()
+    })
+
+    it('asks for the acknowledgment when the prerequisites could not be loaded', async () => {
+      from.mockImplementation((table: string) => {
+        if (table === 'cert_levels') return mockQueryBuilder({ data: null, error: { message: 'offline' } })
+        if (table === 'payment_methods') return mockQueryBuilder({ data: PAYMENT_METHOD_ROWS })
+        return mockQueryBuilder()
+      })
+      const user = userEvent.setup()
+      render(<RegisterForm event={sampleEvent} profile={owDiver} userId="u1" onClose={() => {}} onBooked={() => {}} />)
+      await user.click(screen.getByRole('button', { name: /next/i }))
+
+      expect(await screen.findByText(/couldn't check this event's prerequisites/i)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /next/i })).toBeDisabled()
+      await user.click(screen.getByLabelText(/i understand this requirement/i))
+      expect(screen.getByRole('button', { name: /next/i })).not.toBeDisabled()
+    })
+
+    it('says nothing to a diver whose level meets the requirement', async () => {
+      setupPrereqs({ prereq_cert_id: 'cl-ow' })
+      const user = userEvent.setup()
+      render(<RegisterForm event={sampleEvent} profile={owDiver} userId="u1" onClose={() => {}} onBooked={() => {}} />)
+      await user.click(screen.getByRole('button', { name: /next/i }))
+      await waitFor(() => expect(from).toHaveBeenCalledWith('cert_levels'))
+      expect(screen.queryByText(/this event has a prerequisite/i)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /next/i })).not.toBeDisabled()
+    })
+
+    it('holds a diver without nitrox on a nitrox dive until they add the course or acknowledge', async () => {
+      setupPrereqs({ nitrox_required: true })
+      const user = userEvent.setup()
+      render(
+        <RegisterForm event={{ ...sampleEvent, nitrox_required: true }} profile={owDiver} userId="u1"
+          onClose={() => {}} onBooked={() => {}} />
+      )
+      await user.click(screen.getByRole('button', { name: /next/i }))  // 1 → 2
+      await user.click(screen.getByRole('button', { name: /next/i }))  // 2 → 3
+      await user.click(screen.getByLabelText(/no, i don't need a ride/i))
+      await user.click(screen.getByLabelText(/i have all the required gear/i))
+
+      expect(await screen.findByText(/requires a nitrox certification/i)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /next/i })).toBeDisabled()
+
+      // Taking the course meets the requirement.
+      await user.click(screen.getByLabelText(/add nitrox course/i))
+      expect(screen.queryByText(/requires a nitrox certification/i)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /next/i })).not.toBeDisabled()
+    })
   })
 
   it('step 2 Next is allowed when a cert level is filled AND a cert card is already on file', async () => {
@@ -2403,6 +2484,31 @@ describe('RegisterForm resume draft', () => {
     )
     await user.click(await screen.findByRole('button', { name: /^resume$/i }))
     expect(await screen.findByDisplayValue('Restored Diver')).toBeInTheDocument()
+  })
+
+  // A draft resumed on step 4 skips the Next gates on steps 2 and 3, where the
+  // prerequisite acknowledgments live: Confirm must hold, and nothing may be
+  // stamped as acknowledged that the diver never ticked.
+  it('holds Confirm on a resumed step-4 draft until the prerequisites are acknowledged', async () => {
+    seedDraft({ step: 4, certLevel: 'OW', needsTransport: false, gearChoice: 'none' })
+    from.mockImplementation((table: string) => {
+      if (table === 'events') return mockQueryBuilder({ data: [{ id: sampleEvent.id, prereq_cert_id: 'cl-aow', req_dives: null, nitrox_required: false }] })
+      if (table === 'cert_levels') return mockQueryBuilder({ data: [
+        { id: 'cl-ow',  code: 'open_water',          name: 'OW',  rank: 1, padi_equivalent_id: 'cl-ow' },
+        { id: 'cl-aow', code: 'advanced_open_water', name: 'AOW', rank: 2, padi_equivalent_id: 'cl-aow' },
+      ] })
+      if (table === 'payment_methods') return mockQueryBuilder({ data: PAYMENT_METHOD_ROWS })
+      return mockQueryBuilder()
+    })
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <RegisterFormBody event={sampleEvent} profile={sampleProfile} userId="u1" onSubmitSuccess={() => {}} />
+      </MemoryRouter>
+    )
+    await user.click(await screen.findByRole('button', { name: /^resume$/i }))
+    expect(await screen.findByText(/go back and acknowledge/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /confirm booking/i })).toBeDisabled()
   })
 
   it('clears the draft and hides the banner on Start fresh', async () => {

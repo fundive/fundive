@@ -19,6 +19,8 @@ import { sanitizeProfilePatch } from "../_shared/profile-patch.ts"
 import { fetchShopContact } from "../_shared/shop-contact.ts"
 import { fetchShopLogoDataUrl } from "../_shared/shop-logo.ts"
 import { eligibilityError } from "../_shared/registration-eligibility.ts"
+import { CERT_LADDER_COLUMNS, type DiverQualifications, type EventPrereqs } from "../../../src/lib/prerequisites.ts"
+import type { CertLadderRow } from "../../../src/lib/cert-level.ts"
 import { computeBookingMoney } from "../_shared/booking-charges.ts"
 import { corsHeaders, safeError } from "../_shared/responses.ts"
 import { clientIp, sha256Hex } from "../_shared/request-identity.ts"
@@ -352,22 +354,29 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
     return json({ error: reason }, status)
   }
 
-  // Reads the effective (post-patch) profile + event prereqs and defers to the
-  // shared eligibilityError rules. Returns a user-facing message or null.
+  // Reads the effective (post-patch) profile, the event's prerequisites and the
+  // shop's certification ladder, and defers to the shared eligibilityError rule.
+  // Returns a user-facing message or null.
   async function checkEligibility(uid: string): Promise<string | null> {
     const { data: prof } = await admin
       .from("profiles")
-      .select("uncertified, logged_dives")
+      .select("uncertified, cert_level, logged_dives, nitrox_certified")
       .eq("id", uid)
       .single()
     const { data: ev } = await admin
       .from("events")
-      .select("prereq_cert_id, req_dives")
+      .select("prereq_cert_id, req_dives, nitrox_required")
       .eq("id", body.event_id)
       .maybeSingle()
+    const { data: ladder } = await admin
+      .from("cert_levels")
+      .select(CERT_LADDER_COLUMNS)
+      .order("organization")
+      .order("rank")
     return eligibilityError(
-      prof as { uncertified: boolean | null; logged_dives: number | null } | null,
-      ev as { prereq_cert_id: string | null; req_dives: number | string | null } | null,
+      prof as DiverQualifications | null,
+      ev as EventPrereqs | null,
+      (ladder ?? []) as CertLadderRow[],
       body.details as Record<string, unknown> | undefined,
     )
   }
@@ -387,18 +396,8 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
     return json({ error: t.emails.errors.registrationClosed }, 403)
   }
 
-  // 1b. Eligibility gate — a diver registering themselves (or via guest) must
-  //     have declared a certification (level or uncertified) and acknowledged
-  //     any event prerequisite they don't meet on their own profile. Mirrors
-  //     the form gates so a crafted request can't slip past them. On-behalf-of
-  //     bookings (target_user_id) relax the same way the form does.
-  if (!body.target_user_id) {
-    const gate = await checkEligibility(userId)
-    if (gate) return rollback(gate, 422)
-  }
-
   let requestedDiscountIds: string[]
-  // 1c. Recompute the booking's money server-side and overwrite the client's
+  // 1b. Recompute the booking's money server-side and overwrite the client's
   //     figures. details.total is the amount owed (read by apply_credit_to_booking
   //     and record_group_payment) and details.deposit is the confirm-on-deposit
   //     threshold, so a crafted request must not be able to set its own total.
@@ -513,6 +512,18 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
       : []
     delete d.discount_requests
     body.details = { ...d, total: money.total, deposit: money.deposit }
+  }
+
+  // 1c. Eligibility gate — a diver registering themselves (or via guest) must
+  //     acknowledge any event prerequisite (certification, logged dives,
+  //     nitrox) their own profile doesn't show they meet. Mirrors the form
+  //     warnings so a crafted request can't slip past them. Runs after 1b so a
+  //     non-diver option, which skips diving prerequisites, has already been
+  //     checked against the event rather than taken from the request.
+  //     On-behalf-of bookings (target_user_id) relax the same way the form does.
+  if (!body.target_user_id) {
+    const gate = await checkEligibility(userId)
+    if (gate) return rollback(gate, 422)
   }
 
   // 2. Booking insert — pre-check for active booking; partial unique
