@@ -94,17 +94,17 @@
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@types/three": "^0.185.4",
-    "@vitest/coverage-v8": "^4.1.11",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.6.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.3",
     "globals": "^17.7.0",
-    "happy-dom": "^20.10.6",
+    "happy-dom": "^21.0.4",
     "jspdf": "^4.2.1",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.63.0",
     "vitepress": "^1.6.4",
-    "vitest": "^4.1.11"
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "esbuild": "$esbuild",
@@ -117,6 +117,10 @@
     "vitepress": {
       "vite": "^6.4.3"
     },
-    "undici": "^7.30.0"
+    "undici": "^7.30.0",
+    "ws": "^8.23.1",
+    "workbox-build": {
+      "glob": "^14.0.7"
+    }
   }
 }
