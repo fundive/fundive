@@ -316,7 +316,7 @@ export function AdminEventDetailPage() {
   // What each registrant's profile doesn't show of the event's prerequisites,
   // listed for the roster badge, whether or not the booking acknowledged it:
   // the counter is where those get checked. A non-diver option has none to
-  // meet, and a cancelled booking won't be at the counter.
+  // meet, and a canceled booking won't be at the counter.
   const prereqShortOf = (r: Registrant): string[] => {
     const req = prereqCtx?.byEvent.get(r.booking.event_id)
     if (!prereqCtx || !req || r.booking.status === 'cancelled' || r.booking.details?.nondiver_option) return []

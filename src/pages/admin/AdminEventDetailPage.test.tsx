@@ -198,8 +198,6 @@ describe('AdminEventDetailPage', () => {
     expect(screen.getByText(/PADI AOW/)).toBeInTheDocument()
   })
 
-  // The incident: an Open Water diver without nitrox on an AOW + nitrox boat
-  // dive. Staff need to see that on the roster, acknowledged or not.
   // A second check by eye on the certification the app read from what the
   // diver typed: their card beside the name, without opening the row.
   it("shows each diver's card photo beside their name, and flags a missing one", async () => {
@@ -235,6 +233,8 @@ describe('AdminEventDetailPage', () => {
     expect(screen.getAllByRole('img')).toHaveLength(1)
   })
 
+  // The incident: an Open Water diver without nitrox on an AOW + nitrox boat
+  // dive. Staff need to see that on the roster, acknowledged or not.
   it('flags registrants whose profile falls short of the event prerequisites', async () => {
     fetchEventsForBookings.mockResolvedValue(new Map([
       ['dive_x', { id: 'dive_x', type: 'dive', title: 'Boat dive', start_time: new Date().toISOString(), end_time: null, currency: 'TWD' }],

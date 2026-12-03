@@ -84,7 +84,7 @@ describe('signCardPhotos', () => {
       { kind: 'nitrox' as const, path: 'u1/nx.jpg' },
       { kind: 'nitrox' as const, path: null },
     ]
-    const urls = await signCardPhotos(cards)
+    const { urls, failed } = await signCardPhotos(cards)
 
     expect(calls).toEqual([
       { bucket: 'cert-cards', paths: ['u1/card.jpg', 'u2/card.jpg'] },
@@ -93,10 +93,24 @@ describe('signCardPhotos', () => {
     expect(urls.get(cardKey(cards[0]))).toBe('https://signed/cert-cards/u1/card.jpg')
     expect(urls.get(cardKey(cards[3]))).toBe('https://signed/nitrox-cards/u1/nx.jpg')
     expect(urls.has(cardKey(cards[2]))).toBe(false)
+    // A card it may not read is final, not a failure to retry.
+    expect(failed).toBe(false)
+  })
+
+  it('says a bucket request failed, keeping what the others signed', async () => {
+    from.mockImplementation((bucket: string) => ({
+      createSignedUrls: (paths: string[]) => bucket === 'nitrox-cards'
+        ? Promise.reject(new Error('offline'))
+        : Promise.resolve({ data: paths.map(p => ({ path: p, signedUrl: `https://signed/${p}`, error: null })), error: null }),
+    }))
+    const cert = { kind: 'cert' as const, path: 'u1/card.jpg' }
+    const { urls, failed } = await signCardPhotos([cert, { kind: 'nitrox', path: 'u1/nx.jpg' }])
+    expect(failed).toBe(true)
+    expect(urls.get(cardKey(cert))).toBe('https://signed/u1/card.jpg')
   })
 
   it('signs nothing when no card has a photo', async () => {
-    expect((await signCardPhotos([{ kind: 'cert', path: null }])).size).toBe(0)
+    expect((await signCardPhotos([{ kind: 'cert', path: null }])).urls.size).toBe(0)
     expect(from).not.toHaveBeenCalled()
   })
 })

@@ -77,16 +77,22 @@ export function cardsToCheck(
 /** The key a card's URL is filed under in the map signCardPhotos returns. */
 export const cardKey = (card: CardToCheck) => `${card.kind}:${card.path}`
 
-// Long enough for a shift on the board; the page signs again on its next load.
-const SIGNED_URL_TTL_SECONDS = 60 * 60 * 4
+/** How long a signed URL lasts. useCardPhotoUrls signs again before it runs out. */
+export const SIGNED_URL_TTL_SECONDS = 60 * 60 * 4
 
-/**
- * Signed URLs for every card that has a photo, one request per bucket. A card
- * this user may not read (storage RLS: staff and admins read every card), or a
- * request that fails, is simply absent from the map.
- */
-export async function signCardPhotos(cards: readonly CardToCheck[]): Promise<Map<string, string>> {
+export interface SignedCards {
+  /** URL by cardKey. A card this user may not read (storage RLS: staff and
+   *  admins read every card) is absent, and that is final. */
+  urls: Map<string, string>
+  /** A bucket's request failed (no signal, say): its cards are absent for now,
+   *  and worth asking again. */
+  failed: boolean
+}
+
+/** Signed URLs for every card that has a photo, one request per bucket. */
+export async function signCardPhotos(cards: readonly CardToCheck[]): Promise<SignedCards> {
   const urls = new Map<string, string>()
+  let failed = false
   const byKind = new Map<CardKind, Set<string>>()
   for (const c of cards) {
     if (!c.path) continue
@@ -95,13 +101,17 @@ export async function signCardPhotos(cards: readonly CardToCheck[]): Promise<Map
     byKind.set(c.kind, paths)
   }
   await Promise.all([...byKind].map(async ([kind, paths]) => {
-    const { data, error } = await supabase.storage
-      .from(BUCKETS[kind])
-      .createSignedUrls([...paths], SIGNED_URL_TTL_SECONDS)
-    if (error || !data) return
-    for (const d of data) {
-      if (d.path && d.signedUrl && !d.error) urls.set(cardKey({ kind, path: d.path }), d.signedUrl)
+    try {
+      const { data, error } = await supabase.storage
+        .from(BUCKETS[kind])
+        .createSignedUrls([...paths], SIGNED_URL_TTL_SECONDS)
+      if (error || !data) { failed = true; return }
+      for (const d of data) {
+        if (d.path && d.signedUrl && !d.error) urls.set(cardKey({ kind, path: d.path }), d.signedUrl)
+      }
+    } catch {
+      failed = true
     }
   }))
-  return urls
+  return { urls, failed }
 }

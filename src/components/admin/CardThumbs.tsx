@@ -64,7 +64,9 @@ export function CardThumbs({ cards, urls, pending, diverName, size = 'sm' }: {
         return (
           <a key={card.kind} href={url} target="_blank" rel="noopener noreferrer"
             title={cp.open(label, diverName)} className="inline-flex items-center gap-0.5 shrink-0">
-            <img src={url} alt={cp.alt(label, diverName)} loading="lazy"
+            {/* Eager, not lazy: signed in one batch at the dock, a photo
+                further down must already be there when the boat loses signal. */}
+            <img src={url} alt={cp.alt(label, diverName)}
               className={`${SIZES[size]} object-cover rounded border border-surface-300 bg-white`} />
             {card.kind !== 'cert' && <span className="text-[10px] font-semibold uppercase tracking-wide">{cp.short[card.kind]}</span>}
           </a>

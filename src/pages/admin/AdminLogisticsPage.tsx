@@ -436,7 +436,7 @@ export function AdminLogisticsPage() {
     return m
   }, [groups])
   const allCards = useMemo(() => [...cardsByBooking.values()].flat(), [cardsByBooking])
-  const cardPhotos = useCardPhotoUrls(allCards, showCards)
+  const cardPhotos = useCardPhotoUrls(allCards, showCards, reconnects)
   // Divers who still owe — for the whole-day summary and each event's list.
   const currency = (groups ?? [])[0]?.event.currency ?? siteConfig.locale.currency
   const dueRowsFor = (rows: DiverGearRow[]) => rows.flatMap(r => {

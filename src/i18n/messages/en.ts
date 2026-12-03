@@ -2053,8 +2053,6 @@ export const en = {
         accounts: 'Close the Cloudflare, Supabase and GitHub accounts themselves, if you opened them only for this. Do this last — you need to be signed in for everything above.',
       },
     },
-    // Manage → Shop Profile. The shop's own identity: its mark, the agency it
-    // teaches under, what it charges in, what language it speaks.
     // Thumbnails of a diver's cards on the event page and the logistics board.
     cardPhotos: {
       kind: { cert: 'Certification card', nitrox: 'Nitrox card', deep: 'Deep card' },
@@ -2083,6 +2081,8 @@ export const en = {
       saving: 'Saving…',
       saved: 'Prices saved. They apply to the next booking.',
     },
+    // Manage → Shop Profile. The shop's own identity: its mark, the agency it
+    // teaches under, what it charges in, what language it speaks.
     shopProfile: {
       title: 'Shop profile',
       intro: 'Your logo, the training agency you teach under, and the currency and language the app runs in.',
