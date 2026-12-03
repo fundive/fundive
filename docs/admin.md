@@ -74,6 +74,15 @@ All routes are also wrapped by `ProtectedRoute` — see
   includes the diver's profile summary (cert, contact, sizing,
   medical), the full booking details (gear/room/addons), and the
   per-booking payments ledger.
+- **Prerequisite flag** — a **Check: …** badge on any registrant whose
+  profile doesn't show the event's prerequisites. For example,
+  "Check: AOW, nitrox" on an Open Water diver booked onto an
+  AOW + nitrox boat dive. It shows whether or not the diver
+  acknowledged the shortfall; hover for which. A booking made on the
+  diver's behalf never asked them to acknowledge it, so this is where
+  staff catch those. Verify the card or logbook at the counter. The
+  rule is the one registration uses; see
+  [events-and-bookings.md § Registration resilience & eligibility](./events-and-bookings.md#registration-resilience-eligibility).
 - **Per-registrant actions:**
   - Change `bookings.status` to any of
     `pending` / `confirmed` / `waitlisted` / `cancelled`.

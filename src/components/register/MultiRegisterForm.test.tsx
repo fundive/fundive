@@ -185,6 +185,46 @@ describe('MultiRegisterForm parent diver picker', () => {
     expect(screen.queryByText(/certification level/i)).not.toBeInTheDocument()
   })
 
+  // The incident: an Open Water diver booked an AOW + nitrox boat dive from
+  // the cart, which never looked at prerequisites at all.
+  it('holds an Open Water diver at the payment step on an AOW + nitrox dive until acknowledged', async () => {
+    const LADDER = [
+      { id: 'cl-ow',  code: 'open_water',          name: 'OW',  rank: 1, padi_equivalent_id: 'cl-ow' },
+      { id: 'cl-aow', code: 'advanced_open_water', name: 'AOW', rank: 2, padi_equivalent_id: 'cl-aow' },
+    ]
+    from.mockImplementation((table: string) => {
+      if (table === 'events') return mockQueryBuilder({ data: [{ id: 'e1', prereq_cert_id: 'cl-aow', req_dives: null, nitrox_required: true }] })
+      if (table === 'cert_levels') return mockQueryBuilder({ data: LADDER })
+      if (table === 'profiles') return mockQueryBuilder({ data: [] })
+      if (table === 'waivers') return mockQueryBuilder({ data: WAIVER_ROWS })
+      if (table === 'payment_methods') return mockQueryBuilder({ data: PAYMENT_METHOD_ROWS })
+      return mockQueryBuilder()
+    })
+    const user = userEvent.setup()
+    render(
+      <MultiRegisterForm
+        events={[{ ...sampleEvent('e1', 'Boat dive'), nitrox_required: true }]}
+        profile={{ ...parentProfile, cert_level: 'OW' }} userId="p1"
+        onClose={() => {}} onAllBooked={() => {}}
+      />
+    )
+    await waitFor(() => expect(from).toHaveBeenCalledWith('cert_levels'))
+    await user.click(screen.getByRole('button', { name: /next/i }))  // 1→2
+    await user.click(screen.getByRole('button', { name: /next/i }))  // 2→3
+    await user.click(screen.getByLabelText(/No, I'll get there myself/i))
+    await user.click(screen.getByRole('button', { name: /next/i }))  // 3→4
+
+    expect(screen.getByText(/requires AOW or higher/i)).toBeInTheDocument()
+    expect(screen.getByText(/requires a nitrox certification/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /confirm/i })).toBeDisabled()
+
+    await user.click(screen.getByLabelText(/i understand this requirement/i))
+    await user.click(screen.getByRole('button', { name: /confirm/i }))
+    await waitFor(() => expect(invoke).toHaveBeenCalled())
+    const details = invoke.mock.calls[0][1].body.details as Record<string, unknown>
+    expect(typeof details.prereq_acked_at).toBe('string')
+  })
+
   it('books an entirely blank profile, sending the blanks as nulls', async () => {
     setupFrom([])
     const blank: Profile = {

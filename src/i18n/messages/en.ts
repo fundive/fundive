@@ -651,7 +651,8 @@ export const en = {
     },
     prereq: {
       title: 'This event has a prerequisite',
-      certMismatch: (cert: string) => `Requires ${cert}, but you've marked yourself as not certified.`,
+      certMismatch: (cert: string) => `Requires ${cert} or higher, and the certification you've entered doesn't show that level.`,
+      nitroxMismatch: 'Requires a nitrox certification, or the nitrox course added to this booking.',
       divesMismatch: (req: number, have: number) => `Requires at least ${req} logged dives (you've entered ${have}).`,
       ack: (shop: string) => `I understand this requirement. I'll bring proof on the day, or contact ${shop} first. Without meeting the prerequisite I may be denied participation, with no refund.`,
       higherCertFallback: 'a higher certification',
@@ -2341,6 +2342,13 @@ export const en = {
       hideDetailsFor: (name: string) => `Hide details for ${name}`,
       waiversUnknown: 'Waivers —',
       missingWaivers: (list: string) => `Missing: ${list}`,
+      // A registrant whose profile doesn't show an event prerequisite: staff
+      // check their card or logbook at the counter.
+      prereqShort: (list: string) => `Check: ${list}`,
+      prereqDives: (n: number) => `${n} logged dives`,
+      prereqNitrox: 'nitrox',
+      prereqAcked: (when: string) => `The diver acknowledged this when booking (${when}).`,
+      prereqNotAcked: "The diver hasn't acknowledged this: the booking was made on their behalf, or before the check existed.",
       waiversOk: 'Waivers OK',
       markWaiversInPerson: 'Mark done in person',
       markWaiversInPersonConfirm: (name: string, list: string) =>
@@ -3718,7 +3726,7 @@ export const en = {
       endAfterStart: 'The end date must be at least one night after the start date.',
       notesTooLong: 'Notes are too long.',
       pickTrip: 'Pick a trip first.',
-      prereqNotMet: "This event has a certification or logged-dive prerequisite you don't meet yet. Please acknowledge the requirement to continue.",
+      prereqNotMet: "This event has a certification, logged-dive or nitrox prerequisite you don't meet yet. Please acknowledge the requirement to continue.",
       registrationClosed: 'Registration is closed — this event has already taken place.',
       alreadyBooked: (status: string) => `This diver already has an active booking for this event (status: ${status}).`,
       nondiverOptionNotOffered: 'That non-diver option is not offered on this event.',

@@ -154,6 +154,9 @@ block the booking — the shop chases what it still needs later, and
 
 `supabase/functions/_shared/registration-eligibility.ts` is the
 server-side mirror, so a crafted request is held to the same short list.
+The prerequisite rule itself is one function, `prereqShortfall` in
+`src/lib/prerequisites.ts`, read by both forms, by the server and by the
+roster, so they can't disagree about who meets what.
 The on-behalf-of paths (admin, parent) relax the first three further
 still.
 
@@ -394,19 +397,41 @@ server-side so nothing slips through.
 - **Prerequisite acknowledgment.** Personal details are optional:
   registering costs an email and a password, and nothing rejects a booking
   for a blank name or certification (a shop settles certification at the
-  counter). What survives is the acknowledgment. An event whose
-  prerequisite (`events.prereq_cert_id` / `req_dives`) the diver does not
-  meet on their own profile — they declared themselves uncertified, or
-  report fewer logged dives — shows a warning they must acknowledge
-  (`details.prereq_acked_at`) before advancing; free-text certification
-  levels are not rank-compared. A diver who names a level without a card
-  on file must likewise accept the bring-your-card terms
-  (`details.cert_card_ack_at`). The server-side rule lives in
+  counter). What survives is the acknowledgment. Where the diver's own
+  answers fall short of an event's prerequisites, they see a warning
+  and must acknowledge it (`details.prereq_acked_at`) before going on.
+  `prereqShortfall` (`src/lib/prerequisites.ts`) checks three things:
+  - **Certification** (`events.prereq_cert_id`). The diver's free-text
+    `cert_level` is matched to the shop's `cert_levels` ladder and
+    compared by PADI rank through `padi_equivalent_id`, so an SSI
+    "Advanced Open Water Diver" meets a PADI AOW requirement. Open Water
+    doesn't. A level the ladder can't place, no level at all, or a
+    declared `uncertified` also falls short: "we can't tell" is exactly
+    what the counter needs to check, so it must never count as a pass.
+  - **Logged dives** (`events.req_dives`).
+  - **Nitrox** (`events.nitrox_required`). This is met by
+    `nitrox_certified`, or by taking the nitrox course with the booking
+    (`details.nitrox_course_addon`).
+
+  A booking for a non-diver option (a snorkeler on a boat dive) is held
+  to none of them. The single-event form settles certification and dives
+  on step 2 and nitrox on step 3, beside the course add-on. The cart
+  (`MultiRegisterForm`) asks once, on its payment step, for every event
+  that falls short.
+
+  A diver who names a level without a card on file must likewise accept
+  the bring-your-card terms (`details.cert_card_ack_at`).
+  `create-registration` runs the same rule before inserting, through
   `supabase/functions/_shared/registration-eligibility.ts` (pure
-  `eligibilityError`), which `create-registration` runs before inserting,
-  returning **HTTP 422** and rolling back if an unacknowledged mismatch
-  reaches it. Admin on-behalf-of registrations bypass the gate
-  (`target_user_id` set).
+  `eligibilityError`). It answers **HTTP 422** and rolls back if a
+  shortfall reaches it unacknowledged. The check runs after the
+  non-diver option has been checked against the event, so a request
+  can't skip it by naming an option the event doesn't offer.
+
+  Bookings made on someone's behalf (`target_user_id`: admin or parent)
+  bypass the gate, since the diver isn't the one filling in the form.
+  The event roster flags every registrant who falls short, whoever
+  booked them; see [admin.md § Event detail](./admin.md#event-detail).
 - **Resume drafts.** `RegisterForm` autosaves its state to `localStorage` via
   `src/lib/registration-draft.ts` (key prefix `fd_reg_draft_v1`, keyed on
   event + user, 14-day expiry, debounced, skips the first render so it never

@@ -42,6 +42,8 @@ import { netPaid } from '../../lib/payments'
 import { EventTransportPanel } from '../../components/admin/EventTransportPanel'
 import { missingWaivers, fetchEventWaiverOverrides, fetchSignaturesForDivers, fetchWaivers, recordPaperWaiver } from '../../lib/waivers'
 import type { WaiverDef } from '../../config/waivers'
+import { prereqShortfall, hasShortfall, parseReqDives } from '../../lib/prerequisites'
+import { fetchPrereqContext, type PrereqContext } from '../../lib/event-prereqs'
 import { ShareEventButton } from '../../components/ShareEventButton'
 import { AddToGoogleCalendarButton } from '../../components/AddToGoogleCalendarButton'
 import type { AppEvent, Booking, BookingAmendment, BookingDetails, BookingDiscount, Credit, Discount, DiverNote, Payment, PaymentMethod, Profile, EventKind } from '../../types/database'
@@ -90,6 +92,10 @@ export function AdminEventDetailPage() {
   // false "Waivers OK".
   const [missingByDiver, setMissingByDiver] = useState<Record<string, WaiverDef[]>>({})
   const [waiverState, setWaiverState] = useState<'loading' | 'ready' | 'error'>('loading')
+  // The event's prerequisites and the ladder that ranks them, for flagging
+  // registrants whose profile falls short (null until loaded, or on failure:
+  // no flag rather than a wrong one).
+  const [prereqCtx, setPrereqCtx] = useState<PrereqContext | null>(null)
   const [addonNames, setAddonNames] = useState<AddonNameMap>(new Map())
   const [roomNames, setRoomNames] = useState<RoomNameMap>(new Map())
   const [loading, setLoading] = useState(true)
@@ -290,6 +296,32 @@ export function AdminEventDetailPage() {
     })()
     return () => { cancelled = true }
   }, [event, diverIdsKey])
+
+  const eventId = event?.id
+  useEffect(() => {
+    if (!eventId) return
+    let cancelled = false
+    fetchPrereqContext([eventId])
+      .then(ctx => { if (!cancelled) setPrereqCtx(ctx) })
+      .catch(() => { /* no prerequisite flags */ })
+    return () => { cancelled = true }
+  }, [eventId, refreshKey])
+
+  // What each registrant's profile doesn't show of the event's prerequisites,
+  // listed for the roster badge. Includes bookings made on the diver's behalf,
+  // which the registration gate doesn't stop: the counter is where those get
+  // checked. A non-diver option has none to meet.
+  const prereqShortOf = (r: Registrant): string[] => {
+    const req = prereqCtx?.byEvent.get(r.booking.event_id)
+    if (!prereqCtx || !req || r.booking.details?.nondiver_option) return []
+    const s = prereqShortfall(r.profile, req, prereqCtx.ladder, { nitroxCourse: r.booking.details?.nitrox_course_addon === true })
+    if (!hasShortfall(s)) return []
+    return [
+      ...(s.cert ? [req.certName ?? t.register.prereq.higherCertFallback] : []),
+      ...(s.dives ? [ed.prereqDives(parseReqDives(req.req_dives) ?? 0)] : []),
+      ...(s.nitrox ? [ed.prereqNitrox] : []),
+    ]
+  }
 
   // Mark every waiver a registrant is currently missing as signed on paper,
   // in person. Records each on the diver's behalf (admin-gated RPC) using their
@@ -561,6 +593,7 @@ export function AdminEventDetailPage() {
       key={r.booking.id}
       r={r}
       waiverMissing={missingByDiver[r.booking.user_id] ?? []}
+      prereqShort={prereqShortOf(r)}
       actorName={(actorId: string | null) => actorLabel(actorNames, actorId, t.admin.actor)}
       waiverState={waiverState}
       addonNames={addonNames}
@@ -1387,9 +1420,11 @@ function registrantBalance(r: Registrant) {
   return { owed, paid, bal: bookingBalance(owed, paid, r.credit, { cancelled: r.booking.status === 'cancelled' }) }
 }
 
-function RegistrantCard({ r, waiverMissing, waiverState, addonNames, roomNames, currency, actorName, onStatusChange, onApproveRefund, onRejectRefund, onEdit, onTransfer, onAddAmendment, discountCatalog, onRequestDiscount, onDecideDiscount, onRecordPayment, onApplyCredit, onVoidPayment, onMarkDepositPaid, onBillToDiver, onRecordGroupPayment, onMarkWaiversInPerson, readOnly }: {
+function RegistrantCard({ r, waiverMissing, prereqShort, waiverState, addonNames, roomNames, currency, actorName, onStatusChange, onApproveRefund, onRejectRefund, onEdit, onTransfer, onAddAmendment, discountCatalog, onRequestDiscount, onDecideDiscount, onRecordPayment, onApplyCredit, onVoidPayment, onMarkDepositPaid, onBillToDiver, onRecordGroupPayment, onMarkWaiversInPerson, readOnly }: {
   r: Registrant
   waiverMissing: WaiverDef[]
+  /** The event prerequisites this diver's profile doesn't show. */
+  prereqShort: string[]
   waiverState: 'loading' | 'ready' | 'error'
   addonNames: AddonNameMap
   roomNames: RoomNameMap
@@ -1513,6 +1548,16 @@ function RegistrantCard({ r, waiverMissing, waiverState, addonNames, roomNames, 
             ) : (
               <span className={`ml-2 text-xs font-semibold ${TEXT_SUCCESS}`}>{ed.waiversOk}</span>
             )}
+          {prereqShort.length > 0 && (
+            <span
+              className={`ml-2 text-xs font-semibold ${TEXT_WARNING}`}
+              title={r.booking.details?.prereq_acked_at
+                ? ed.prereqAcked(new Date(r.booking.details.prereq_acked_at).toLocaleDateString())
+                : ed.prereqNotAcked}
+            >
+              {ed.prereqShort(prereqShort.join(', '))}
+            </span>
+          )}
           {/* Finishing a course started on another scheduled course: the money
               sits on that booking, so this row must never read as unpaid. */}
           {isCourseContinuation(r.booking) && (

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildCertLevelResolver, canonicalCertLevel, type CertLadderRow } from './cert-level'
+import { buildCertLevelResolver, buildPadiRanker, canonicalCertLevel, type CertLadderRow } from './cert-level'
 
 // The shop's real `cert_levels` table, with each row's id written as its code so
 // the equivalences are readable. Regenerate from the database if the ladder
@@ -179,5 +179,35 @@ describe('buildCertLevelResolver', () => {
 describe('canonicalCertLevel', () => {
   it('is the resolver, for a one-off lookup', () => {
     expect(canonicalCertLevel('Advanced Scuba Diver', LADDER)).toBe('AOW')
+  })
+})
+
+describe('buildPadiRanker', () => {
+  // The PADI rows ranked, as the table ranks them; other agencies' rows are
+  // ranked only through their PADI equivalent.
+  const PADI_RANK: Record<string, number> = {
+    open_water: 1, advanced_open_water: 2, rescue: 3, divemaster: 4,
+    instructor: 5, msdt: 6, idc_staff: 7, course_director: 8,
+  }
+  const ranked = LADDER.map(row => (PADI_RANK[row.id] ? { ...row, rank: PADI_RANK[row.id] } : row))
+  const ranker = buildPadiRanker(ranked)
+
+  it("ranks any agency's level by its PADI equivalent", () => {
+    expect(ranker.ofLevel('OW')).toBe(1)
+    expect(ranker.ofLevel('owd')).toBe(1)
+    expect(ranker.ofLevel('Advanced Scuba Diver')).toBe(2)
+    expect(ranker.ofLevel('3-Star Diver')).toBe(4)
+  })
+
+  it('has no rank for a level it cannot place, or none at all', () => {
+    expect(ranker.ofLevel('PE40')).toBeNull()
+    expect(ranker.ofLevel('')).toBeNull()
+    expect(ranker.ofLevel(null)).toBeNull()
+  })
+
+  it('ranks a ladder row, following it to PADI', () => {
+    expect(ranker.ofId('advanced_open_water')).toBe(2)
+    expect(ranker.ofId('naui_advanced_scuba_diver')).toBe(2)
+    expect(ranker.ofId('no-such-row')).toBeNull()
   })
 })

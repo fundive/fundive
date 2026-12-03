@@ -15,9 +15,10 @@
 //     "PE40" and the admin can see there is a profile to fix. Folding it into
 //     the nearest-looking rung would report a diver as qualified for something
 //     they are not.
-//   - Gate anything. This is display-only, for the dashboard. Booking
-//     eligibility runs off `events.prereq_cert_id` → `cert_levels.id`, a
-//     structured reference that never touches this text.
+//   - Gate on a guess. The dashboard reads the canonical name; the
+//     registration prerequisite check (src/lib/prerequisites.ts) reads the
+//     PADI rank of the same match, and an unmatched value has no rank, so it
+//     can never count as meeting a requirement.
 
 export interface CertLadderRow {
   id: string
@@ -25,6 +26,9 @@ export interface CertLadderRow {
   name: string
   /** The `cert_levels.id` of the PADI rung this one corresponds to. */
   padi_equivalent_id: string | null
+  /** Position on its agency's ladder. Only the PADI rows' ranks are compared,
+   *  so every level is ranked through its PADI equivalent. */
+  rank?: number
 }
 
 /**
@@ -76,12 +80,11 @@ export interface CertLevelResolver {
 }
 
 /**
- * Build a resolver over the shop's own `cert_levels` rows.
- *
- * Pass the whole table — every agency, not just PADI. The cross-agency rows are
- * what make "Master Diver" (SSI) and "3-Star Diver" (CMAS) resolvable at all.
+ * Match free text to the PADI rung the shop's ladder says it corresponds to,
+ * or null when nothing matches. Shared by the name resolver and the ranker, so
+ * the dashboard and the prerequisite check read a level the same way.
  */
-export function buildCertLevelResolver(ladder: readonly CertLadderRow[]): CertLevelResolver {
+function buildPadiMatcher(ladder: readonly CertLadderRow[]): (raw: string | null | undefined) => CertLadderRow | null {
   const byId = new Map(ladder.map(row => [row.id, row]))
   const byCode = new Map(ladder.map(row => [row.code, row]))
 
@@ -94,15 +97,13 @@ export function buildCertLevelResolver(ladder: readonly CertLadderRow[]): CertLe
     }
   }
 
-  /** Follow a row to the PADI rung's display name. */
-  function padiNameOf(row: CertLadderRow): string | null {
-    const target = row.padi_equivalent_id ? byId.get(row.padi_equivalent_id) : row
-    return target?.name ?? null
-  }
+  /** Follow a row to its PADI rung. */
+  const padiOf = (row: CertLadderRow): CertLadderRow | null =>
+    row.padi_equivalent_id ? byId.get(row.padi_equivalent_id) ?? null : row
 
-  return (raw: string | null | undefined): string => {
+  return (raw: string | null | undefined): CertLadderRow | null => {
     const trimmed = (raw ?? '').trim()
-    if (!trimmed) return ''
+    if (!trimmed) return null
 
     for (const reading of readings(trimmed)) {
       const k = key(reading)
@@ -110,18 +111,55 @@ export function buildCertLevelResolver(ladder: readonly CertLadderRow[]): CertLe
       const shorthandCode = SHORTHAND[k]
       if (shorthandCode) {
         const row = byCode.get(shorthandCode)
-        const name = row && padiNameOf(row)
-        if (name) return name
+        const padi = row && padiOf(row)
+        if (padi) return padi
       }
 
       const row = byText.get(k)
       if (row) {
-        const name = padiNameOf(row)
-        if (name) return name
+        const padi = padiOf(row)
+        if (padi) return padi
       }
     }
 
-    return trimmed
+    return null
+  }
+}
+
+/**
+ * Build a resolver over the shop's own `cert_levels` rows.
+ *
+ * Pass the whole table — every agency, not just PADI. The cross-agency rows are
+ * what make "Master Diver" (SSI) and "3-Star Diver" (CMAS) resolvable at all.
+ */
+export function buildCertLevelResolver(ladder: readonly CertLadderRow[]): CertLevelResolver {
+  const match = buildPadiMatcher(ladder)
+  return (raw: string | null | undefined): string => match(raw)?.name ?? (raw ?? '').trim()
+}
+
+export interface PadiRanker {
+  /** The PADI rank of a diver's free-text level; null when it matches nothing. */
+  ofLevel(raw: string | null | undefined): number | null
+  /** The PADI rank of a `cert_levels` row, e.g. an event's `prereq_cert_id`. */
+  ofId(id: string | null | undefined): number | null
+}
+
+/**
+ * Rank levels through their PADI equivalent, so an SSI "Advanced Open Water
+ * Diver" and a NAUI "Advanced Scuba Diver" both meet a PADI AOW requirement.
+ * The ladder rows must carry `rank`.
+ */
+export function buildPadiRanker(ladder: readonly CertLadderRow[]): PadiRanker {
+  const byId = new Map(ladder.map(row => [row.id, row]))
+  const match = buildPadiMatcher(ladder)
+  const rankOf = (row: CertLadderRow | null | undefined) => (typeof row?.rank === 'number' ? row.rank : null)
+  return {
+    ofLevel: raw => rankOf(match(raw)),
+    ofId: id => {
+      const row = id ? byId.get(id) : undefined
+      if (!row) return null
+      return rankOf(row.padi_equivalent_id ? byId.get(row.padi_equivalent_id) : row)
+    },
   }
 }
 

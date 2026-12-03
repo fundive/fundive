@@ -26,6 +26,8 @@ import { missingWaivers, fetchEventWaiverOverrides, fetchDiverSignatures, fetchW
 import { WaiverSignDialog } from '../waivers/WaiverSignDialog'
 import type { WaiverDef } from '../../config/waivers'
 import { uploadCertCard } from '../../lib/cert-card'
+import { prereqShortfall, hasShortfall, parseReqDives, type PrereqShortfall } from '../../lib/prerequisites'
+import { fetchPrereqContext, type PrereqContext } from '../../lib/event-prereqs'
 import { uploadNitroxCard } from '../../lib/nitrox-card'
 import { uploadDeepCard } from '../../lib/deep-card'
 import { isHeicFile } from '../../lib/image-compress'
@@ -709,17 +711,30 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   const needsCertPhoto = !uncertified && certLevel.trim() !== '' && !hasCertCardOnFile && !certFile
   const certPhotoBlocked = !isOnBehalfOf && needsCertPhoto && !certCardAck
 
-  // Event prerequisites resolved from the catalog row (a required cert and/or a
-  // minimum logged-dive count). When the diver's self-reported profile falls
-  // short we warn and let them acknowledge (bring proof) rather than hard-block
-  // — the server applies the same rule via the prereq_acked_at stamp.
-  const [prereqCertName, setPrereqCertName] = useState<string | null>(null)
-  const [prereqReqDives, setPrereqReqDives] = useState<number | null>(null)
+  // Event prerequisites (a required certification, a minimum logged-dive
+  // count, nitrox), judged by the same rule create-registration applies
+  // (src/lib/prerequisites.ts) against what the diver has entered on this form.
+  // Where they fall short we warn and let them acknowledge (bring proof) rather
+  // than hard-block; the server refuses the booking without that stamp. Only a
+  // diver registering themselves is asked, and only when diving: a snorkeler
+  // on a boat dive needs no AOW.
+  const [prereqCtx, setPrereqCtx] = useState<PrereqContext | null>(null)
   const [prereqAck, setPrereqAck] = useState(false)
-  const prereqCertMismatch = !isOnBehalfOf && !!prereqCertName && uncertified
-  const prereqDivesMismatch = !isOnBehalfOf && prereqReqDives != null && loggedDives < prereqReqDives
-  const prereqMismatch = prereqCertMismatch || prereqDivesMismatch
+  const [nitroxAck, setNitroxAck] = useState(false)
+  const eventPrereqs = prereqCtx?.byEvent.get(event.id) ?? null
+  const shortfall: PrereqShortfall = (!isOnBehalfOf && participant === DIVER && prereqCtx)
+    ? prereqShortfall(
+        { uncertified, cert_level: certLevel, logged_dives: loggedDives, nitrox_certified: nitroxCertified },
+        eventPrereqs,
+        prereqCtx.ladder,
+        { nitroxCourse: showNitroxAddon && addNitroxCourse },
+      )
+    : { cert: false, dives: false, nitrox: false }
+  // Certification and logged dives are settled on step 2, beside the answers
+  // they compare; nitrox on step 3, beside the course that can meet it.
+  const prereqMismatch = shortfall.cert || shortfall.dives
   const prereqBlocked = prereqMismatch && !prereqAck
+  const nitroxPrereqBlocked = shortfall.nitrox && !nitroxAck
 
   // What the shop will pack for this diver. A gear-included course (DSD, Open
   // Water) is a diver who owns nothing, so the full set is the assumption and
@@ -947,41 +962,16 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
     return () => { cancelled = true }
   }, [event.id, event.has_transport])
 
-  // Resolve the event's prerequisites (required cert name + minimum logged
-  // dives) so step 2 can warn a diver who doesn't meet them. Best-effort: on
-  // failure no warning shows (the server still enforces the ack).
+  // Load the event's prerequisites and the ladder that ranks the diver's level.
+  // Best-effort: on failure no warning shows, and the server still enforces.
   useEffect(() => {
     if (isOnBehalfOf) return
     let cancelled = false
-    ;(async () => {
-      const { data } = await supabase
-        .from('events' as never)
-        .select('prereq_cert_id, req_dives')
-        .eq('id', event.id)
-        .maybeSingle()
-      if (cancelled || !data) return
-      const row = data as { prereq_cert_id: string | null; req_dives: number | string | null }
-      let certName: string | null = null
-      if (row.prereq_cert_id) {
-        const { data: cl } = await supabase
-          .from('cert_levels' as never)
-          .select('name')
-          .eq('id', row.prereq_cert_id)
-          .maybeSingle()
-        certName = (cl as { name?: string } | null)?.name ?? t.register.prereq.higherCertFallback
-      }
-      const digits = typeof row.req_dives === 'number'
-        ? row.req_dives
-        : (typeof row.req_dives === 'string' && row.req_dives.replace(/\D/g, '') !== ''
-            ? Number(row.req_dives.replace(/\D/g, ''))
-            : null)
-      if (!cancelled) {
-        setPrereqCertName(certName)
-        setPrereqReqDives(digits != null && Number.isFinite(digits) ? digits : null)
-      }
-    })()
+    fetchPrereqContext([event.id])
+      .then(ctx => { if (!cancelled) setPrereqCtx(ctx) })
+      .catch(() => { /* no warning; the server still refuses an unacknowledged shortfall */ })
     return () => { cancelled = true }
-  }, [event.type, event.id, isOnBehalfOf])
+  }, [event.id, isOnBehalfOf])
 
   // Waivers the diver still needs for this event. Only computed for a diver
   // registering themselves (the e-signature is signed as auth.uid(), so it
@@ -1331,8 +1321,9 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
       cert_card_ack_at: (needsCertPhoto && certCardAck)
         ? new Date().toISOString()
         : initialDetails?.cert_card_ack_at,
-      // Diver acknowledged an event prerequisite they don't currently meet.
-      prereq_acked_at: (prereqMismatch && prereqAck)
+      // Diver acknowledged every event prerequisite they don't currently meet
+      // (Next is disabled on steps 2 and 3 until they have).
+      prereq_acked_at: hasShortfall(shortfall)
         ? new Date().toISOString()
         : initialDetails?.prereq_acked_at,
     }
@@ -2023,8 +2014,8 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
               <div className="bg-amber-50 border border-amber-300 rounded-lg p-3 space-y-2">
                 <p className="text-xs font-semibold text-amber-900">{t.register.prereq.title}</p>
                 <ul className="text-xs text-amber-900 font-medium list-disc pl-4 space-y-0.5">
-                  {prereqCertMismatch && <li>{t.register.prereq.certMismatch(prereqCertName ?? '')}</li>}
-                  {prereqDivesMismatch && <li>{t.register.prereq.divesMismatch(prereqReqDives ?? 0, loggedDives)}</li>}
+                  {shortfall.cert && <li>{t.register.prereq.certMismatch(eventPrereqs?.certName ?? t.register.prereq.higherCertFallback)}</li>}
+                  {shortfall.dives && <li>{t.register.prereq.divesMismatch(parseReqDives(eventPrereqs?.req_dives) ?? 0, loggedDives)}</li>}
                 </ul>
                 <label className="flex items-start gap-2 text-xs text-amber-900 font-medium border-t border-amber-300 pt-2">
                   <input
@@ -2316,6 +2307,22 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
             </label>
           )}
 
+          {shortfall.nitrox && (
+            <div className="bg-amber-50 border border-amber-300 rounded-lg p-3 space-y-2">
+              <p className="text-xs font-semibold text-amber-900">{t.register.prereq.title}</p>
+              <p className="text-xs text-amber-900 font-medium">{t.register.prereq.nitroxMismatch}</p>
+              <label className="flex items-start gap-2 text-xs text-amber-900 font-medium border-t border-amber-300 pt-2">
+                <input
+                  type="checkbox"
+                  checked={nitroxAck}
+                  onChange={e => setNitroxAck(e.target.checked)}
+                  className="accent-brand-900 mt-0.5"
+                />
+                <span>{t.register.prereq.ack(siteConfig.identity.shortName)}</span>
+              </label>
+            </div>
+          )}
+
           <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={2} placeholder={t.register.notesOptional}
             className="w-full bg-white border border-surface-300 rounded-lg px-2 py-1 text-sm text-brand-900" />
         </section>
@@ -2590,7 +2597,8 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
                 (isGuest && (guestAccountIncomplete || !turnstileToken))
               )) ||
               (step === 3 && !isOnBehalfOf && event.has_transport && needsTransport === null) ||
-              (step === 3 && !isOnBehalfOf && showGearRentChoice && gearChoice === null)
+              (step === 3 && !isOnBehalfOf && showGearRentChoice && gearChoice === null) ||
+              (step === 3 && nitroxPrereqBlocked)
             }
             className="bg-brand-900 hover:bg-brand-950 disabled:opacity-40 text-white text-sm font-semibold py-2 px-4 rounded-lg"
           >

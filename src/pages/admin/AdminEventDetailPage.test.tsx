@@ -190,6 +190,48 @@ describe('AdminEventDetailPage', () => {
     expect(screen.getByText(/PADI AOW/)).toBeInTheDocument()
   })
 
+  // The incident: an Open Water diver without nitrox on an AOW + nitrox boat
+  // dive. Staff need to see that on the roster, acknowledged or not.
+  it('flags registrants whose profile falls short of the event prerequisites', async () => {
+    fetchEventsForBookings.mockResolvedValue(new Map([
+      ['dive_x', { id: 'dive_x', type: 'dive', title: 'Boat dive', start_time: new Date().toISOString(), end_time: null, currency: 'TWD' }],
+    ]))
+    const booking = (id: string, user_id: string, details: Record<string, unknown> = {}) => ({
+      id, user_id, status: 'confirmed', created_at: '2026-04-20',
+      event_id: 'dive_x', notes: null, refund_requested_at: null,
+      details: { gear: { rent: false }, ...details },
+    })
+    const bookings = [
+      booking('b1', 'u1'),
+      booking('b2', 'u2'),
+      booking('b3', 'u3', { nondiver_option: { id: 'nd', label: 'Snorkeler' } }),
+    ]
+    const profiles = [
+      { id: 'u1', name: 'Ola Openwater', cert_level: 'OW',  nitrox_certified: false, logged_dives: 10, contact_method: null, contact_id: null },
+      { id: 'u2', name: 'Ada Advanced',  cert_level: 'AOW', nitrox_certified: true,  logged_dives: 40, contact_method: null, contact_id: null },
+      { id: 'u3', name: 'Sam Snorkel',   cert_level: null,  nitrox_certified: false, logged_dives: 0,  contact_method: null, contact_id: null },
+    ]
+    const ladder = [
+      { id: 'cl-ow',  code: 'open_water',          name: 'OW',  rank: 1, padi_equivalent_id: 'cl-ow' },
+      { id: 'cl-aow', code: 'advanced_open_water', name: 'AOW', rank: 2, padi_equivalent_id: 'cl-aow' },
+    ]
+    from.mockImplementation((table: string) => {
+      if (table === 'bookings') return mockQueryBuilder({ data: bookings })
+      if (table === 'profiles') return mockQueryBuilder({ data: profiles })
+      if (table === 'events') return mockQueryBuilder({ data: [{ id: 'dive_x', prereq_cert_id: 'cl-aow', req_dives: null, nitrox_required: true }] })
+      if (table === 'cert_levels') return mockQueryBuilder({ data: ladder })
+      if (table === 'waivers') return mockQueryBuilder({ data: WAIVER_ROWS })
+      return mockQueryBuilder({ data: [] })
+    })
+    renderAt('/admin/events/dive_x')
+    await screen.findByText('Ola Openwater')
+
+    const flag = await screen.findByText('Check: AOW, nitrox')
+    expect(flag).toHaveAttribute('title', expect.stringMatching(/hasn't acknowledged/i))
+    // One flag: the AOW + nitrox diver passes, and the snorkeler isn't diving.
+    expect(screen.getAllByText(/^Check:/)).toHaveLength(1)
+  })
+
   it('flags a registrant who is missing required waivers, and clears the flag once signed', async () => {
     fetchEventsForBookings.mockResolvedValue(new Map([
       ['dive_x', { id: 'dive_x', type: 'dive', title: 'Kenting', start_time: new Date().toISOString(), end_time: null, currency: 'TWD' }],
