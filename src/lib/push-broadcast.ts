@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { pushWorkerUrl } from './push-worker'
 import { t } from '../i18n'
 
 // One-off push broadcast to every subscribed device, via the push worker's
@@ -15,10 +16,6 @@ export interface BroadcastResult {
   sent:    number
   skipped: number
   webhook: boolean | null
-}
-
-export function pushWorkerUrl(): string {
-  return ((import.meta.env.VITE_PUSH_WORKER_URL as string | undefined) ?? '').replace(/\/$/, '')
 }
 
 export async function sendPushBroadcast(input: {

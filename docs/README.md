@@ -29,7 +29,7 @@ dive into source.
 | [trash-tracker.md](./trash-tracker.md)                         | Trash tracker: marine trash as its own module, amount bands, ICC material split, "none" kept apart from blank, moderation, and switching it off |
 | [packages.md](./packages.md)                           | Partner-shop registration network: product tiers, add-on/room estimate, recommendation email, kickback ledger |
 | [trusted-partners.md](./trusted-partners.md)           | Vouched partner-shop directory + server-relayed diver→partner messaging (email privacy) |
-| [push-notifications.md](./push-notifications.md)       | Web Push: VAPID, service worker, Cloudflare cron sender, `/admin-broadcast`, `/notify-duty`, CORS |
+| [push-notifications.md](./push-notifications.md)       | Web Push: VAPID, service worker, Cloudflare cron sender, `/admin-broadcast`, `/notify-duty`, `/admin-booking-transfer`, CORS |
 | [offline.md](./offline.md)                             | Today's logistics day board kept on staff devices: what is stored, what is deliberately redacted, how a read falls back |
 | [testing.md](./testing.md)                             | Unit vs integration conventions, `mockQueryBuilder`, test layout |
 | [deployment.md](./deployment.md)                       | The deployment repo and the `fundive` CLI: which secret lives where, the two workers, edge functions, migrations, GitHub Actions, upgrading, adopting an existing database |

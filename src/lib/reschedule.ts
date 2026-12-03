@@ -1,12 +1,9 @@
 import { parseISO, isSameDay, format } from 'date-fns'
 import { shopZoned } from './dates'
 import { supabase } from './supabase'
+import { postToPushWorker } from './push-worker'
 import { usesCourseDays } from './event-kinds'
 import type { AppEvent } from '../types/database'
-
-// Push worker base URL (same host as the other /admin-* endpoints).
-// Empty in dev so the notify call below is a silent no-op.
-const PUSH_WORKER_URL = (import.meta.env.VITE_PUSH_WORKER_URL as string | undefined) ?? ''
 
 // Admin calendar drag-to-reschedule. Moves a SINGLE day of an event to a
 // new date — courses swap one entry of their course_days list; single-day
@@ -89,26 +86,14 @@ export async function rescheduleEventDay(ev: AppEvent, fromKey: string, toKey: s
   if (error) throw error
 }
 
-// Fire-and-forget POST to the push worker, which notifies every
-// non-cancelled registrant (push + in-app inbox row). Best-effort: no
-// worker URL or no session → silent no-op, so a push failure never blocks
-// the date change itself. Mirrors notifyDutyAssigned in src/lib/duties.ts.
+// The push worker notifies every non-cancelled registrant (push + in-app
+// inbox row). Best-effort, so a push failure never blocks the date change.
 async function postScheduleChange(
   eventId: string, eventType: AppEvent['type'], fromKey?: string, toKey?: string,
 ): Promise<void> {
-  if (!PUSH_WORKER_URL) return
-  const { data: { session } } = await supabase.auth.getSession()
-  if (!session) return
   const payload: Record<string, string> = { event_id: eventId, event_type: eventType }
   if (fromKey && toKey) { payload.from_date = fromKey; payload.to_date = toKey }
-  await fetch(`${PUSH_WORKER_URL.replace(/\/$/, '')}/admin-event-reschedule`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${session.access_token}`,
-    },
-    body: JSON.stringify(payload),
-  })
+  await postToPushWorker('/admin-event-reschedule', payload)
 }
 
 /**

@@ -10,12 +10,14 @@ import { useToast } from '../../hooks/useToast'
 import { errorMessage } from '../../lib/errors'
 import { fetchEventsForBookings, formatEventSpan } from '../../lib/events'
 import { notifyRefundApproved, rejectRefundRequest } from '../../lib/refunds'
+import { pushWorkerUrl } from '../../lib/push-worker'
 import { isWaitlistPromotion, wasOnEvent } from '../../lib/booking-status'
 import { notifyWaitlistConfirmed } from '../../lib/booking-notifications'
 import { AdminNotes } from '../../components/admin/AdminNotes'
 import { EventSeriesSection } from '../../components/admin/EventSeriesSection'
 import { AdminAddDiverModal } from '../../components/admin/AdminAddDiverModal'
 import { CourseContinuationModal } from '../../components/admin/CourseContinuationModal'
+import { TransferBookingModal } from '../../components/admin/TransferBookingModal'
 import { isCourseContinuation, attendDayKeys } from '../../lib/course-continuation'
 import { EventStaffSection } from '../../components/admin/EventStaffSection'
 import { RegisterForm } from '../../components/register/RegisterForm'
@@ -94,6 +96,7 @@ export function AdminEventDetailPage() {
   const [editing, setEditing] = useState<Registrant | null>(null)
   const [addDiverOpen, setAddDiverOpen] = useState(false)
   const [continuationOpen, setContinuationOpen] = useState(false)
+  const [transferring, setTransferring] = useState<Registrant | null>(null)
   // ?diver=<id> deep link (from the Create-diver page) auto-opens the add-diver
   // modal preselected to that diver. Captured once, then the param is consumed
   // so a refresh — or a later manual "Add diver" — starts from a clean picker.
@@ -567,6 +570,7 @@ export function AdminEventDetailPage() {
       onApproveRefund={approveRefund}
       onRejectRefund={rejectRefund}
       onEdit={() => setEditing(r)}
+      onTransfer={() => setTransferring(r)}
       onAddAmendment={submitAmendment}
       discountCatalog={discountCatalog}
       onRequestDiscount={(discountId) => requestDiscount(r.booking.id, discountId)}
@@ -782,6 +786,16 @@ export function AdminEventDetailPage() {
             setPreselectDiverId(null)
             setRefreshKey(k => k + 1)
           }}
+        />
+      )}
+
+      {transferring && event && (
+        <TransferBookingModal
+          bookingId={transferring.booking.id}
+          fromEventId={event.id}
+          diverName={personName(transferring.profile?.name) || t.admin.family.diverFallback}
+          onClose={() => setTransferring(null)}
+          onMoved={() => setRefreshKey(k => k + 1)}
         />
       )}
 
@@ -1004,7 +1018,7 @@ function NotifyDiversModal({
       setError(ed.bodyRequired)
       return
     }
-    const workerUrl = ((import.meta.env.VITE_PUSH_WORKER_URL as string | undefined) ?? '').replace(/\/$/, '')
+    const workerUrl = pushWorkerUrl()
     if (!workerUrl) {
       setError(ed.pushWorkerMissing)
       return
@@ -1373,7 +1387,7 @@ function registrantBalance(r: Registrant) {
   return { owed, paid, bal: bookingBalance(owed, paid, r.credit, { cancelled: r.booking.status === 'cancelled' }) }
 }
 
-function RegistrantCard({ r, waiverMissing, waiverState, addonNames, roomNames, currency, actorName, onStatusChange, onApproveRefund, onRejectRefund, onEdit, onAddAmendment, discountCatalog, onRequestDiscount, onDecideDiscount, onRecordPayment, onApplyCredit, onVoidPayment, onMarkDepositPaid, onBillToDiver, onRecordGroupPayment, onMarkWaiversInPerson, readOnly }: {
+function RegistrantCard({ r, waiverMissing, waiverState, addonNames, roomNames, currency, actorName, onStatusChange, onApproveRefund, onRejectRefund, onEdit, onTransfer, onAddAmendment, discountCatalog, onRequestDiscount, onDecideDiscount, onRecordPayment, onApplyCredit, onVoidPayment, onMarkDepositPaid, onBillToDiver, onRecordGroupPayment, onMarkWaiversInPerson, readOnly }: {
   r: Registrant
   waiverMissing: WaiverDef[]
   waiverState: 'loading' | 'ready' | 'error'
@@ -1384,6 +1398,8 @@ function RegistrantCard({ r, waiverMissing, waiverState, addonNames, roomNames, 
   onApproveRefund: (id: string) => void
   onRejectRefund: (id: string) => void
   onEdit: () => void
+  /** Move the booking to a like-for-like event. */
+  onTransfer: () => void
   onAddAmendment: (id: string, sign: '+' | '-', amount: number, note: string) => Promise<void>
   discountCatalog: Discount[]
   onRequestDiscount: (discountId: string) => Promise<void>
@@ -1701,7 +1717,18 @@ function RegistrantCard({ r, waiverMissing, waiverState, addonNames, roomNames, 
           />
 
           {!readOnly && (
-            <div className="flex justify-end pt-1">
+            <div className="flex justify-end gap-2 pt-1">
+              {/* A continuation's days and money are tied to both of its
+                  courses, so it can't move on its own (transfer_booking
+                  refuses it too). */}
+              {r.booking.status !== 'cancelled' && !isCourseContinuation(r.booking) && (
+                <button
+                  onClick={onTransfer}
+                  className="text-xs bg-surface-100 hover:bg-surface-700 text-brand-900 font-semibold px-3 py-1 rounded"
+                >
+                  {t.admin.transfer.action}
+                </button>
+              )}
               <button
                 onClick={onEdit}
                 className="text-xs bg-surface-100 hover:bg-surface-700 text-brand-900 font-semibold px-3 py-1 rounded"

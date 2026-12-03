@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useToast } from '../../hooks/useToast'
 import { errorMessage } from '../../lib/errors'
-import { sendPushBroadcast, pushWorkerUrl } from '../../lib/push-broadcast'
+import { sendPushBroadcast } from '../../lib/push-broadcast'
+import { pushWorkerUrl } from '../../lib/push-worker'
 import { ERROR_NOTE_LIGHT } from '../../styles/tokens'
 import { t } from '../../i18n'
 

@@ -261,10 +261,40 @@ push subscriptions and send. Errors are deliberately swallowed on
 the SPA side — the duty row is the source of truth, the push is
 just acceleration. See `src/lib/duties.ts → notifyDutyAssigned`.
 
+## Booking moved push (`/admin-booking-transfer`)
+
+When an admin moves a booking to another event
+([events-and-bookings.md § Moving a booking to another event](./events-and-bookings.md#moving-a-booking-to-another-event)),
+the SPA posts after the move has succeeded:
+
+```
+POST /admin-booking-transfer
+Authorization: Bearer <admin user's session JWT>
+{ "booking_id": "<uuid>", "from_event_id": "<uuid>" }
+→ { sent: N, skipped: M }
+```
+
+The worker reads the booking as it now stands, so it names the new event,
+its first day, and the waitlist when the booking landed there. The inbox
+row (`kind: 'booking_transfer'`) links to `/records/bookings`. Copy is
+`bookingTransferNotificationText` (`workers/push/src/pure.ts`). **Requires
+redeploying the push worker.**
+
+## One-diver notifications
+
+`/notify-duty`, `/admin-refund-approved` and `/admin-booking-transfer` each
+tell one person about one change, through the worker's `notifyUser()`: the
+inbox row first, so there is a record even if every device is gone, then a
+push to each of their subscriptions. The `/admin-*` endpoints share the
+admin check `requireAdmin()`. On the SPA side every one of these calls goes
+through `postToPushWorker()` (`src/lib/push-worker.ts`), which does nothing
+when `VITE_PUSH_WORKER_URL` is unset, and the caller swallows any error,
+because the change it reports has already happened.
+
 ## CORS
 
-The worker is on a different origin from the SPA, so browser POSTs
-to `/admin-broadcast` and `/notify-duty` trigger a preflight. The
+The worker is on a different origin from the SPA, so every browser POST
+to it triggers a preflight. The
 worker allowlists exactly `https://app.fundiverstw.com` and
 `http://localhost:5173`; other origins get no
 `Access-Control-Allow-Origin` and the browser blocks them. CORS is

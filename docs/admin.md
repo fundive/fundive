@@ -102,6 +102,13 @@ All routes are also wrapped by `ProtectedRoute` — see
     Sets `status = 'cancelled'`. The actual refund transfer happens
     out-of-band; record it by inserting a `payments` row with
     `status = 'refunded'`.
+  - **Move to another event** — on any live booking except a course
+    continuation. Lists the upcoming events of the same kind and price
+    (the same course, for a course), flagging full ones, and moves the
+    booking with its payments, credits and notes. Onto a full event it
+    joins the waitlist. The diver gets an inbox notification and a push;
+    see
+    [events-and-bookings.md § Moving a booking to another event](./events-and-bookings.md#moving-a-booking-to-another-event).
 - **Continue a course here** — courses only. Puts a diver who started
   a course on another date on this one's roster, at no charge, for the
   days they attend; see
