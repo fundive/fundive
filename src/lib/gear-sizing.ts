@@ -10,6 +10,7 @@
 // in-range on every axis the gear type expects.
 
 import { parseShoeSize, convertShoeSize, type ShoeUnit } from './shoe-size'
+import { compareSizes } from './logistics'
 import type { GearModel, GearModelSize, GearType } from '../types/database'
 import { t } from '../i18n'
 
@@ -206,4 +207,16 @@ export function fitSizeLabel(fit: GearFit): string {
     return x.localeCompare(y)
   })
   return `${a} – ${b}`
+}
+
+// The size labels the shop stocks for one gear type: every size on its active
+// models, deduplicated and in rack order. Empty when the shop has no chart for
+// the type, in which case the field falls back to free text.
+export function stockedSizes(models: GearModelWithSizes[] | undefined, type: GearType): string[] {
+  const labels = new Set<string>()
+  for (const m of models ?? []) {
+    if (m.gear_type !== type || !m.active) continue
+    for (const s of m.sizes) if (s.label.trim()) labels.add(s.label.trim())
+  }
+  return [...labels].sort(compareSizes)
 }
