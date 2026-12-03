@@ -5,6 +5,10 @@ import { AdminFamilyPanel } from './AdminFamilyPanel'
 import { mockQueryBuilder } from '../../../tests/test-utils'
 import type { Profile } from '../../types/database'
 
+// The Profile button beside a diver's name asks who is signed in. Nobody is,
+// so there is no button: this renders without a router to link in.
+vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ profile: null }) }))
+
 const { from } = vi.hoisted(() => ({ from: vi.fn() }))
 
 vi.mock('../../lib/supabase', () => ({

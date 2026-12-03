@@ -97,8 +97,8 @@ export function AdminUsersPage() {
   }, [])
 
   // Deep link: /admin/users?diver=<id> opens (and scrolls to) that diver's
-  // card. Used by the logistics gear cards so an admin can jump from the
-  // day-of view straight to a diver's full account. Runs once the roster has
+  // card. It is where the Profile button beside a diver's name on every admin
+  // screen leads (components/admin/ProfileButton). Runs once the roster has
   // loaded so the target card is in the DOM.
   const [searchParams] = useSearchParams()
   const deepLinkId = searchParams.get('diver')
@@ -459,7 +459,7 @@ export function AdminUsersPage() {
 
   // No roster is shown until the admin searches — a shop with hundreds of
   // divers doesn't want the whole list dumped on open. A deep-linked diver
-  // (?diver=<id>) is the one exception, so the gear-card jump-to still works.
+  // (?diver=<id>) is the one exception, so a Profile button still lands here.
   const query = filter.trim().toLowerCase()
   const searching = query.length > 0
   const visible = users.filter(u => {

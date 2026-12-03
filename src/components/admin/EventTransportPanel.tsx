@@ -7,6 +7,7 @@ import { setBookingTransportation } from '../../lib/booking-transport'
 import { usesTripTemplate } from '../../lib/event-kinds'
 import type { AppEvent, Booking, BookingDetails, Profile } from '../../types/database'
 import { t } from '../../i18n'
+import { ProfileButton } from './ProfileButton'
 import { TEXT_DANGER, pick } from '../../styles/tokens'
 
 const tp = t.admin.transport
@@ -116,6 +117,7 @@ function RideChoiceRow({ row, onRideChanged }: {
     <li className="py-2 flex items-center justify-between gap-3">
       <span className="text-sm text-brand-900 font-medium min-w-0">
         {row.profile?.name ?? tp.noProfile}
+        <ProfileButton profileId={row.profile?.id} name={row.profile?.name ?? ''} className="ml-2" />
         {error && <span className="text-xs text-red-600 font-medium">{tp.saveFailedInline}</span>}
       </span>
       <span className="shrink-0 inline-flex rounded-lg overflow-hidden border border-surface-300">

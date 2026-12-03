@@ -18,6 +18,7 @@ import { GuestPackCard } from '../../components/admin/GuestPackCard'
 import { TransportGroup } from '../../components/admin/TransportGroup'
 import { StaffDutyGroup, type StaffDutyRow } from '../../components/admin/StaffDutyGroup'
 import { PaymentsDueGroup } from '../../components/admin/PaymentsDueGroup'
+import { ProfileButton } from '../../components/admin/ProfileButton'
 import { TransportFleetPlan } from '../../components/admin/TransportFleetPlan'
 import { EventVehicleGroup } from '../../components/admin/EventVehicleGroup'
 import { SharedTransportPicker } from '../../components/admin/SharedTransportPicker'
@@ -80,28 +81,20 @@ const PIECE_PLAIN = pick(
 )
 
 /**
- * A person's name on the People roster. Admins can follow it to the person's
- * directory card; staff get plain text because `/admin/users` is admin-only
- * (App.tsx) and the link would only bounce them. A row with no profile has
- * nothing to point at, so it stays plain for everyone.
+ * A person's name on the People roster, as plain text to copy, with the
+ * Profile button beside it (ProfileButton: none for a row with no profile).
  */
-function PersonChip({ name, profileId, linked, className, children }: {
+function PersonChip({ name, profileId, className, children }: {
   name: string
   profileId: string | null
-  linked: boolean
   className: string
   children?: ReactNode
 }) {
-  const body = children ?? name
-  if (!linked || !profileId) return <span className={`${className} select-text`}>{body}</span>
   return (
-    <Link
-      to={`/admin/users?diver=${profileId}`}
-      aria-label={lg.viewProfile(name)}
-      className={`${className} hover:underline select-text`}
-    >
-      {body}
-    </Link>
+    <span className={`${className} inline-flex items-center gap-1.5`}>
+      <span className="select-text">{children ?? name}</span>
+      <ProfileButton profileId={profileId} name={name} />
+    </span>
   )
 }
 
@@ -431,6 +424,7 @@ export function AdminLogisticsPage() {
     return [{
       bookingId: r.booking.id,
       name: personName(r.profile?.name) || tp.noProfile,
+      profileId: r.profile?.id ?? null,
       amount: e.bal.amount,
       payerName: e.payerName,
     }]
@@ -616,7 +610,7 @@ export function AdminLogisticsPage() {
                         <GuestList
                           rows={seated} pieces={pieces} packed={packedGear}
                           onToggle={togglePiece} onSetAll={setPieces}
-                          linkToProfile={isAdmin} gearModels={gearModels} onProfilePatched={patchProfile}
+                          gearModels={gearModels} onProfilePatched={patchProfile}
                         />
                       )}
                       {waitlisted.length > 0 && (
@@ -627,7 +621,7 @@ export function AdminLogisticsPage() {
                           <GuestList
                             rows={waitlisted} pieces={pieces} packed={packedGear}
                             onToggle={togglePiece} onSetAll={setPieces}
-                            linkToProfile={isAdmin} gearModels={gearModels} onProfilePatched={patchProfile}
+                            gearModels={gearModels} onProfilePatched={patchProfile}
                           />
                         </div>
                       )}
@@ -733,7 +727,7 @@ export function AdminLogisticsPage() {
                   const name = personName(r.profile?.name) || tp.noProfile
                   const option = nondiverLabel(r.booking)
                   return (
-                    <PersonChip key={r.booking.id} name={name} profileId={r.profile?.id ?? null} linked={isAdmin} className={className}>
+                    <PersonChip key={r.booking.id} name={name} profileId={r.profile?.id ?? null} className={className}>
                       {option ? <>{name}<span className="opacity-75"> · {option}</span></> : undefined}
                     </PersonChip>
                   )
@@ -767,7 +761,6 @@ export function AdminLogisticsPage() {
                               key={r.booking.id}
                               name={personName(r.profile?.name) || tp.noProfile}
                               profileId={r.profile?.id ?? null}
-                              linked={isAdmin}
                               className={WAITLIST_CHIP}
                             />
                           ))}
@@ -812,13 +805,12 @@ export function AdminLogisticsPage() {
  * gets a card; everyone else is still named, on one line underneath, so a
  * packer can see they were counted rather than wonder whether they were missed.
  */
-function GuestList({ rows, pieces, packed, onToggle, onSetAll, linkToProfile, gearModels, onProfilePatched }: {
+function GuestList({ rows, pieces, packed, onToggle, onSetAll, gearModels, onProfilePatched }: {
   rows: DiverGearRow[]
   pieces: (r: DiverGearRow) => PackPiece[]
   packed: Set<string>
   onToggle: (key: string) => void
   onSetAll: (keys: string[], value: boolean) => void
-  linkToProfile: boolean
   gearModels: GearModelWithSizes[]
   onProfilePatched: (diverId: string, patch: Partial<Profile>) => void
 }) {
@@ -834,7 +826,6 @@ function GuestList({ rows, pieces, packed, onToggle, onSetAll, linkToProfile, ge
           packed={packed}
           onToggle={onToggle}
           onSetAll={onSetAll}
-          linkToProfile={linkToProfile}
           gearModels={gearModels}
           onProfilePatched={onProfilePatched}
         />

@@ -32,7 +32,7 @@ const adminNav: NavItem[] = [
   { to: '/admin/events',     label: t.nav.calendar,  icon: <CalendarIcon /> },
   { to: '/admin/logistics',  label: t.nav.logistics, icon: <LogisticsIcon /> },
   { to: '/admin/accounting', label: t.nav.revenue,   icon: <ChartIcon />,      staffOnly: true },
-  { to: '/admin/users',      label: t.nav.divers,    icon: <PeopleIcon />,     adminOnly: true },
+  { to: '/admin/users',      label: t.nav.divers,    icon: <PeopleIcon /> },
   { to: '/admin/duty',       label: t.nav.duty,      icon: <CrosshairIcon />,  adminOnly: true },
   { to: '/admin/new',        label: t.nav.manage,    icon: <PlusCircleIcon />, adminOnly: true },
 ]

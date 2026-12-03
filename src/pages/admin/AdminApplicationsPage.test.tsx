@@ -7,6 +7,9 @@ import { t } from '../../i18n'
 const ap = t.admin.applications
 import { mockQueryBuilder } from '../../../tests/test-utils'
 
+// Signed in as an admin, who gets the Profile button beside a diver's name.
+vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ profile: { id: 'me', role: 'admin' } }) }))
+
 const { from, invoke, fetchEventsForBookings } = vi.hoisted(() => ({
   from:                  vi.fn(),
   invoke:                vi.fn(),

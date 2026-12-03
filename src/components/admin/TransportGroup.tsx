@@ -1,5 +1,6 @@
 import type { Profile } from '../../types/database'
 import { t } from '../../i18n'
+import { ProfileButton } from './ProfileButton'
 
 export interface TransportRow {
   booking: { id: string }
@@ -32,6 +33,7 @@ export function TransportGroup({ title, rows, emptyHint, note }: {
             <li key={r.booking.id} className="py-1.5 flex items-baseline justify-between gap-3">
               <span className="text-sm text-brand-900 font-medium">
                 {r.profile?.name ?? t.admin.transport.noProfile}
+                <ProfileButton profileId={r.profile?.id} name={r.profile?.name ?? ''} className="ml-2" />
               </span>
               {r.profile?.contact_id && (
                 <span className="text-xs text-brand-950 font-medium shrink-0">{r.profile.contact_id}</span>

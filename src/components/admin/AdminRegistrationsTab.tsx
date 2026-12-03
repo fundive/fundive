@@ -9,6 +9,7 @@ import {
   type AdminRegistration,
 } from '../../lib/package-registrations'
 import type { RegistrationStatus } from '../../types/database'
+import { ProfileButton } from './ProfileButton'
 import { t } from '../../i18n'
 import { BTN_XS_GHOST } from '../../styles/tokens'
 
@@ -136,7 +137,9 @@ function RegistrationCard({
         <div className="min-w-0">
           <p className="font-medium text-brand-900 text-sm truncate">{reg.package_title ?? ar.packageFallback}</p>
           <p className="text-xs text-brand-900/80 truncate">
-            {diverLabel}{reg.tier_name ? ` · ${reg.tier_name}` : ''}{dates ? ` · ${dates}` : ''}
+            {diverLabel}
+            <ProfileButton profileId={reg.diver?.id} name={diverLabel} className="mx-1.5" />
+            {reg.tier_name ? ` · ${reg.tier_name}` : ''}{dates ? ` · ${dates}` : ''}
           </p>
         </div>
         <div className="flex flex-col items-end gap-1 shrink-0">

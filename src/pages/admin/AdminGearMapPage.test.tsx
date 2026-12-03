@@ -5,6 +5,9 @@ import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import { AdminGearMapPage } from './AdminGearMapPage'
 import { mockQueryBuilder } from '../../../tests/test-utils'
 
+// Signed in as an admin, who gets the Profile button beside a diver's name.
+vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ profile: { id: 'me', role: 'admin' } }) }))
+
 const { from, rpc } = vi.hoisted(() => ({
   from: vi.fn(),
   rpc:  vi.fn(),

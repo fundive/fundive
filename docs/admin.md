@@ -399,12 +399,16 @@ by trigger so the attribution can't be rewritten.
   `src/lib/contact-labels.ts`) — a LINE ID or a phone number as often as
   an email address — and the account email has a row of its own.
 - **Deep link:** `/admin/users?diver=<id>` opens (and scrolls to) that
-  diver's card. Every name on the Logistics board's People section —
-  seated and waitlisted alike — links here, as does the name on each
-  guest's pack card and diver gear card, so a name read while packing can be
-  followed to sizes and contact without retyping it into the search.
-  Staff see plain text instead: the directory is admin-only, so the
-  link would only bounce them.
+  diver's card. It is where the **Profile** button beside a diver's name
+  leads, on every admin screen that names a diver: the event's registrants,
+  rides and amount owed; the Logistics board's People, packing, rides and
+  payments; the gear map; registrations; refunds; discount requests; audits;
+  applications; and the family panel. The name itself stays plain text, so
+  it can be selected and copied.
+- **Staff read it too.** Staff can open the directory and every diver's
+  card, and add a diver note. Editing a profile, changing a role, a
+  temporary password, deleting an account, the money actions, registering
+  a diver for an event and the family panel are admin-only.
 
 ## Business dashboard
 

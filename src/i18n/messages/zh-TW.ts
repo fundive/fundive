@@ -2201,6 +2201,10 @@ export const zhTW: Messages = {
     charts: {
       noData: '此區間內沒有資料。',
     },
+    profileLink: {
+      label: '個人資料',
+      aria: (name: string) => `開啟 ${name} 的個人資料`,
+    },
     groups: {
       paymentsDue: '待收款項',
       onDutyStaff: '值班人員',
@@ -2607,7 +2611,6 @@ export const zhTW: Messages = {
       nondiverTag: (label: string) => `非潛水員 · ${label}`,
       nonDiverHint: '在名單上但不水肺潛水 — EFR/CPR 學員、烤肉來賓，以及以非潛水員身分報名的人（浮潛、搭船同行）。',
       noScubaBadge: '無水肺潛水',
-      viewProfile: (name: string) => `檢視 ${name} 的個人資料`,
       nextEventDay: (where: string) => `下一個: ${where} →`,
       stillOwe: (n: number, currency: string, amount: string) =>
         `${n} 位潛水員尚未付清 · 未收 ${currency} ${amount}`,

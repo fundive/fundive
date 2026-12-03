@@ -45,6 +45,7 @@ import { AddToGoogleCalendarButton } from '../../components/AddToGoogleCalendarB
 import type { AppEvent, Booking, BookingAmendment, BookingDetails, BookingDiscount, Credit, Discount, DiverNote, Payment, PaymentMethod, Profile, EventKind } from '../../types/database'
 import { BTN_SECONDARY, BTN_XS_BASE, BTN_XS_GHOST, ERROR_NOTE_LIGHT, TEXT_CONTINUES, TEXT_DANGER, TEXT_ORIGIN, TEXT_PROXY, TEXT_SUCCESS, TEXT_WARNING, pick } from '../../styles/tokens'
 import { t } from '../../i18n'
+import { ProfileButton } from '../../components/admin/ProfileButton'
 
 const ed = t.admin.eventDetail
 const us = t.admin.users
@@ -1466,6 +1467,7 @@ function RegistrantCard({ r, waiverMissing, waiverState, addonNames, roomNames, 
           >
             {diverName}
           </span>
+          <ProfileButton profileId={r.profile?.id} name={diverName} className="ml-2" />
           {r.diverNotes.length > 0 && (
             <span className={`ml-2 text-xs font-semibold ${TEXT_DANGER}`}>
               {ed.diverNoteCount(r.diverNotes.length)}
@@ -1877,6 +1879,7 @@ function BalancesView({ registrants, currency }: { registrants: Registrant[]; cu
             <li key={r.booking.id} className="py-1.5 flex items-baseline justify-between gap-3">
               <span className="text-sm text-brand-900 font-medium min-w-0">
                 {r.profile?.name ?? t.admin.transport.noProfile}
+                <ProfileButton profileId={r.profile?.id} name={r.profile?.name ?? ''} className="ml-2" />
                 {r.payerName && (
                   <span className={`text-xs ${TEXT_PROXY} font-semibold`}>{ed.paidByInline(r.payerName)}</span>
                 )}

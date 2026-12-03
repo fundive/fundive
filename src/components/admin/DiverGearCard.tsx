@@ -1,8 +1,8 @@
-import { Link } from 'react-router-dom'
 import { personName } from '../../lib/names'
 import { gearPackList } from '../../lib/gear'
 import { shoeAsJp } from '../../lib/shoe-size'
 import { AdminNotes } from './AdminNotes'
+import { ProfileButton } from './ProfileButton'
 import { GearSizeEditor } from './GearSizeEditor'
 import type { GearModelWithSizes } from '../../lib/gear-sizing'
 import type { Booking, Profile } from '../../types/database'
@@ -22,12 +22,9 @@ export interface DiverGearRow {
  * ticks — the day-of Logistics board has its own checklist card
  * (`GuestPackCard`). Gated by StaffOrAdminRoute.
  */
-export function DiverGearCard({ row, onProfilePatched, linkToProfile = false, gearModels }: {
+export function DiverGearCard({ row, onProfilePatched, gearModels }: {
   row: DiverGearRow
   onProfilePatched: (diverId: string, patch: Partial<Profile>) => void
-  // When true, the diver's name links to their admin People card. Gated by the
-  // caller because that page is admin-only, while this card renders for staff.
-  linkToProfile?: boolean
   // The shop's gear sizing charts. When supplied, a rental "which fits?" lookup
   // is shown per gear type the diver doesn't own.
   gearModels?: GearModelWithSizes[]
@@ -49,14 +46,9 @@ export function DiverGearCard({ row, onProfilePatched, linkToProfile = false, ge
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-sm font-semibold text-brand-900">
-              {linkToProfile && profile ? (
-                <Link to={`/admin/users?diver=${profile.id}`} className="hover:underline">
-                  {diverName}
-                </Link>
-              ) : (
-                diverName
-              )}
+              {diverName}
             </h2>
+            <ProfileButton profileId={profile?.id} name={diverName} />
             {/* Waitlisted divers have no confirmed seat yet — flag their card so
                 their gear reads as tentative, not part of the boat's pack list. */}
             {booking.status === 'waitlisted' && (

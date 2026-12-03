@@ -161,11 +161,12 @@ Route guards (each gates one slice of the tree):
 - **`ProtectedRoute`** (`src/components/layout/ProtectedRoute.tsx`) —
   gates on `!!session`. Unauthenticated users bounce to `/login`.
 - **`StaffOrAdminRoute`** (`src/components/layout/StaffOrAdminRoute.tsx`) —
-  read-only admin surfaces (events list, event detail, gear map).
-  Allows `staff` + `admin`.
+  read-only admin surfaces (events list, event detail, gear map, logistics,
+  the user directory). Allows `staff` + `admin`; the directory's edits,
+  role changes, money actions and family links are admin-only in the page.
 - **`AdminRoute`** (`src/components/layout/AdminRoute.tsx`) — write
-  surfaces (catalog editors, user directory, duty assignment,
-  notifications, new/edit event). Admin-only; staff bounces.
+  surfaces (catalog editors, duty assignment, notifications, new/edit
+  event). Admin-only; staff bounces.
 
 Route structure in `src/App.tsx` (representative — see file for the
 authoritative list):
@@ -181,10 +182,11 @@ authoritative list):
     <AdminShell>   /admin /admin/events
                    /admin/events/:id
                    /admin/events/:id/gear-map
+                   /admin/logistics /admin/accounting /admin/users
   <AdminRoute>
     <AdminShell>   /admin/new /admin/new/event /admin/rooms
                    /admin/addons /admin/travel /admin/prices
-                   /admin/events/:id/edit /admin/users
+                   /admin/events/:id/edit
                    /admin/duty /admin/notifications
 ```
 

@@ -205,6 +205,8 @@ export async function decideBookingDiscount(args: {
 export interface DiscountRequestRow {
   id: string
   bookingId: string
+  /** The diver who booked, for the admin's Profile button. */
+  userId: string | null
   diverName: string
   eventTitle: string
   discount: Discount
@@ -275,6 +277,7 @@ export async function fetchOpenDiscountRequests(labels: {
     return {
       id: r.id,
       bookingId: r.booking_id,
+      userId: booking.user_id ?? null,
       diverName: names.get(booking.user_id ?? '') || labels.diverFallback,
       eventTitle: titles.get(booking.event_id ?? '') || labels.eventFallback,
       discount: discounts.get(r.discount_id)!,

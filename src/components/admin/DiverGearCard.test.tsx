@@ -4,6 +4,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { DiverGearCard, type DiverGearRow } from './DiverGearCard'
 import type { Booking, Profile } from '../../types/database'
 
+// Signed in as an admin, who gets the Profile button beside a diver's name.
+vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ profile: { id: 'me', role: 'admin' } }) }))
+
 vi.mock('../../lib/supabase', () => ({
   supabase: { from: () => ({}), rpc: vi.fn() },
 }))
@@ -43,11 +46,10 @@ describe('DiverGearCard', () => {
     expect(screen.getByText('170cm · 62kg')).toBeInTheDocument()
   })
 
-  it('links the name to the People card only when asked', () => {
-    const { unmount } = renderCard({ linkToProfile: true })
-    expect(screen.getByRole('link', { name: 'Ada Lovelace' })).toHaveAttribute('href', '/admin/users?diver=u1')
-    unmount()
+  it('keeps the name plain text to copy, with a Profile button beside it', () => {
     renderCard()
-    expect(screen.queryByRole('link', { name: 'Ada Lovelace' })).not.toBeInTheDocument()
+    expect(screen.getByText('Ada Lovelace').closest('a')).toBeNull()
+    expect(screen.getByRole('link', { name: "Open Ada Lovelace's profile" }))
+      .toHaveAttribute('href', '/admin/users?diver=u1')
   })
 })

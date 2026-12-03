@@ -4,6 +4,7 @@ import { useToast } from '../../hooks/useToast'
 import { errorMessage } from '../../lib/errors'
 import { Disclosure } from '../ui/Disclosure'
 import type { Profile } from '../../types/database'
+import { ProfileButton } from './ProfileButton'
 import { t } from '../../i18n'
 import { BTN_XS_DANGER, TEXT_DANGER, pick } from '../../styles/tokens'
 
@@ -110,6 +111,7 @@ export function AdminFamilyPanel({ user, allUsers, onChanged }: Props) {
       <Disclosure card title={fm.heading} titleClassName={pick(`text-sm font-semibold ${TEXT_DANGER} uppercase tracking-wider`, 'text-sm font-semibold text-brand-700 uppercase tracking-wider')}>
         <p className="text-sm text-brand-900">
           {fm.linkedAsChildOf} <strong>{parentName}</strong>
+          <ProfileButton profileId={user.parent_account} name={parentName} className="ml-2" />
         </p>
         <div className="flex justify-end">
           <button
@@ -136,6 +138,7 @@ export function AdminFamilyPanel({ user, allUsers, onChanged }: Props) {
             <li key={c.id} className="flex items-center justify-between gap-2 bg-surface-50 border border-surface-200 rounded-lg px-3 py-2">
               <span className="text-sm text-brand-900 font-medium">
                 {c.name ?? fm.unnamed}
+                <ProfileButton profileId={c.id} name={c.name ?? fm.childFallback} className="ml-2" />
               </span>
               <button
                 type="button"
