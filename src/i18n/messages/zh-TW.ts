@@ -640,6 +640,8 @@ export const zhTW: Messages = {
       title: '此活動有報名條件',
       certMismatch: (cert: string) => `需要 ${cert} 或更高等級的證照，但您填寫的證照無法確認符合此條件。`,
       nitroxMismatch: '需要高氧（Nitrox）證照，或在此報名加購高氧課程。',
+      unknown: '目前無法確認此活動的報名條件。若活動要求您尚未具備的證照、潛水次數或高氧資格，店家會請您出示證明。',
+      ackOnEarlierStep: '報名前，請返回前面的步驟確認此活動的報名條件。',
       divesMismatch: (req: number, have: number) => `至少需要 ${req} 次潛水紀錄（您填寫了 ${have} 次）。`,
       ack: (shop: string) => `我瞭解此項條件。我會在活動當天出示證明，或先與 ${shop} 聯絡。若未達報名條件，我可能會被拒絕參加且不予退款。`,
       higherCertFallback: '更高等級的證照',

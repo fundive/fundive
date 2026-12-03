@@ -405,9 +405,13 @@ server-side so nothing slips through.
     `cert_level` is matched to the shop's `cert_levels` ladder and
     compared by PADI rank through `padi_equivalent_id`, so an SSI
     "Advanced Open Water Diver" meets a PADI AOW requirement. Open Water
-    doesn't. A level the ladder can't place, no level at all, or a
-    declared `uncertified` also falls short: "we can't tell" is exactly
-    what the counter needs to check, so it must never count as a pass.
+    doesn't. Only an exact ladder name or a known abbreviation is taken
+    at its word. A looser spelling counts as the lowest rung it could
+    mean, so "Advanced" counts as AOW rather than BSAC's
+    Divemaster-equivalent "Advanced Diver". A level the ladder can't
+    place, no level at all, or a declared `uncertified` also falls
+    short: "we can't tell" is exactly what the counter needs to check,
+    so it must never count as a pass.
   - **Logged dives** (`events.req_dives`).
   - **Nitrox** (`events.nitrox_required`). This is met by
     `nitrox_certified`, or by taking the nitrox course with the booking
@@ -417,7 +421,11 @@ server-side so nothing slips through.
   to none of them. The single-event form settles certification and dives
   on step 2 and nitrox on step 3, beside the course add-on. The cart
   (`MultiRegisterForm`) asks once, on its payment step, for every event
-  that falls short.
+  that falls short. If the prerequisites can't be loaded, both forms ask
+  for the acknowledgment anyway, since the server would refuse the
+  booking without one. Confirm stays disabled until every shortfall is
+  acknowledged. That also covers a draft resumed past the step that
+  asks.
 
   A diver who names a level without a card on file must likewise accept
   the bring-your-card terms (`details.cert_card_ack_at`).

@@ -3,7 +3,7 @@ import { siteConfig } from '../../config/site'
 import { PageLoading } from '../../components/ui/Spinner'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { format } from 'date-fns'
-import { shopZoned, parseIsoDate } from '../../lib/dates'
+import { shopZoned, parseIsoDate, formatTimestampDay } from '../../lib/dates'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../hooks/useAuth'
 import { useToast } from '../../hooks/useToast'
@@ -310,10 +310,11 @@ export function AdminEventDetailPage() {
   // What each registrant's profile doesn't show of the event's prerequisites,
   // listed for the roster badge. Includes bookings made on the diver's behalf,
   // which the registration gate doesn't stop: the counter is where those get
-  // checked. A non-diver option has none to meet.
+  // checked. A non-diver option has none to meet, and a cancelled booking
+  // won't be at the counter.
   const prereqShortOf = (r: Registrant): string[] => {
     const req = prereqCtx?.byEvent.get(r.booking.event_id)
-    if (!prereqCtx || !req || r.booking.details?.nondiver_option) return []
+    if (!prereqCtx || !req || r.booking.status === 'cancelled' || r.booking.details?.nondiver_option) return []
     const s = prereqShortfall(r.profile, req, prereqCtx.ladder, { nitroxCourse: r.booking.details?.nitrox_course_addon === true })
     if (!hasShortfall(s)) return []
     return [
@@ -1552,7 +1553,7 @@ function RegistrantCard({ r, waiverMissing, prereqShort, waiverState, addonNames
             <span
               className={`ml-2 text-xs font-semibold ${TEXT_WARNING}`}
               title={r.booking.details?.prereq_acked_at
-                ? ed.prereqAcked(new Date(r.booking.details.prereq_acked_at).toLocaleDateString())
+                ? ed.prereqAcked(formatTimestampDay(r.booking.details.prereq_acked_at) ?? r.booking.details.prereq_acked_at)
                 : ed.prereqNotAcked}
             >
               {ed.prereqShort(prereqShort.join(', '))}

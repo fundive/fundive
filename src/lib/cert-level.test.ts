@@ -199,6 +199,19 @@ describe('buildPadiRanker', () => {
     expect(ranker.ofLevel('3-Star Diver')).toBe(4)
   })
 
+  it('takes an exact ladder name at its word', () => {
+    expect(ranker.ofLevel('Advanced Diver')).toBe(4)   // BSAC, Divemaster-equivalent
+    expect(ranker.ofLevel('Master Diver')).toBe(3)     // SSI, Rescue-equivalent
+  })
+
+  it('gives a vague spelling the lowest rung it could mean', () => {
+    // Not BSAC's Advanced Diver (DM): an "Advanced" diver is usually AOW.
+    expect(ranker.ofLevel('Advanced')).toBe(2)
+    expect(ranker.ofLevel('Advanced Open Water')).toBe(2)
+    expect(ranker.ofLevel('Open Water')).toBe(1)
+    expect(ranker.ofLevel('Club')).toBe(1)
+  })
+
   it('has no rank for a level it cannot place, or none at all', () => {
     expect(ranker.ofLevel('PE40')).toBeNull()
     expect(ranker.ofLevel('')).toBeNull()

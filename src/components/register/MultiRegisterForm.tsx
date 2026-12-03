@@ -332,19 +332,23 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
   // Logged dives aren't asked here, so the count on file is what's compared,
   // as the server does.
   const [prereqCtx, setPrereqCtx] = useState<PrereqContext | null>(null)
+  // The load failed: every diving row asks for the acknowledgment, rather than
+  // leave the diver facing a 422 with nothing to tick.
+  const [prereqLoadFailed, setPrereqLoadFailed] = useState(false)
   const [prereqAck, setPrereqAck] = useState(false)
   useEffect(() => {
     if (cart.length === 0) return
     let cancelled = false
     fetchPrereqContext(cart.map(ev => ev.id))
       .then(ctx => { if (!cancelled) setPrereqCtx(ctx) })
-      .catch(() => { /* no warning; the server still refuses an unacknowledged shortfall */ })
+      .catch(() => { if (!cancelled) setPrereqLoadFailed(true) })
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rideEventKey])
   const NO_SHORTFALL: PrereqShortfall = { cert: false, dives: false, nitrox: false }
+  const ownDive = (ev: AppEvent) => (forDiverByEvent[ev.id] ?? null) === null && participantOf(ev) === DIVER
   const shortfallFor = (ev: AppEvent): PrereqShortfall => {
-    if (!prereqCtx || (forDiverByEvent[ev.id] ?? null) !== null || participantOf(ev) !== DIVER) return NO_SHORTFALL
+    if (!prereqCtx || !ownDive(ev)) return NO_SHORTFALL
     const showNitroxAddon = ev.nitrox_required && !(profile?.nitrox_certified ?? false)
     return prereqShortfall(
       { uncertified, cert_level: certLevel, logged_dives: profile?.logged_dives ?? 0, nitrox_certified: nitroxCertified },
@@ -353,9 +357,10 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
       { nitroxCourse: showNitroxAddon && !!choicesById[ev.id]?.addNitroxCourse },
     )
   }
+  const needsPrereqAck = (ev: AppEvent) => ownDive(ev) && (prereqLoadFailed || hasShortfall(shortfallFor(ev)))
   const shortfalls = cart
+    .filter(needsPrereqAck)
     .map(ev => ({ ev, shortfall: shortfallFor(ev) }))
-    .filter(x => hasShortfall(x.shortfall))
   const prereqBlocked = shortfalls.length > 0 && !prereqAck
 
   // What the shop packs across the whole cart, for the diver filling the form.
@@ -443,7 +448,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
         nitrox_course_addon: showNitroxAddon && c.addNitroxCourse,
         // The diver acknowledged this event's prerequisite shortfall (submit
         // stays disabled until they have).
-        prereq_acked_at: hasShortfall(shortfallFor(ev)) && prereqAck ? new Date().toISOString() : undefined,
+        prereq_acked_at: needsPrereqAck(ev) && prereqAck ? new Date().toISOString() : undefined,
         charges: breakdown?.charges,
         total: breakdown?.total,
         // The cart pays in full; the deposit is recorded as the threshold the
@@ -1000,6 +1005,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
                     <div key={ev.id}>
                       <p className="text-xs font-semibold text-amber-900">{ev.title}</p>
                       <ul className="text-xs text-amber-900 font-medium list-disc pl-4 space-y-0.5">
+                        {prereqLoadFailed && <li>{t.register.prereq.unknown}</li>}
                         {shortfall.cert && <li>{t.register.prereq.certMismatch(req?.certName ?? t.register.prereq.higherCertFallback)}</li>}
                         {shortfall.dives && <li>{t.register.prereq.divesMismatch(parseReqDives(req?.req_dives) ?? 0, profile?.logged_dives ?? 0)}</li>}
                         {shortfall.nitrox && <li>{t.register.prereq.nitroxMismatch}</li>}

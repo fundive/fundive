@@ -653,6 +653,8 @@ export const en = {
       title: 'This event has a prerequisite',
       certMismatch: (cert: string) => `Requires ${cert} or higher, and the certification you've entered doesn't show that level.`,
       nitroxMismatch: 'Requires a nitrox certification, or the nitrox course added to this booking.',
+      unknown: "We couldn't check this event's prerequisites just now. If it requires a certification, logged dives or nitrox you don't have, the shop will ask for proof.",
+      ackOnEarlierStep: "Go back and acknowledge this event's prerequisites before booking.",
       divesMismatch: (req: number, have: number) => `Requires at least ${req} logged dives (you've entered ${have}).`,
       ack: (shop: string) => `I understand this requirement. I'll bring proof on the day, or contact ${shop} first. Without meeting the prerequisite I may be denied participation, with no refund.`,
       higherCertFallback: 'a higher certification',

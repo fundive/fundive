@@ -15,10 +15,12 @@
 //     "PE40" and the admin can see there is a profile to fix. Folding it into
 //     the nearest-looking rung would report a diver as qualified for something
 //     they are not.
-//   - Gate on a guess. The dashboard reads the canonical name; the
-//     registration prerequisite check (src/lib/prerequisites.ts) reads the
-//     PADI rank of the same match, and an unmatched value has no rank, so it
-//     can never count as meeting a requirement.
+//   - Gate on a guess. The registration prerequisite check
+//     (src/lib/prerequisites.ts) ranks a level with buildPadiRanker, which is
+//     stricter than the dashboard's resolver: it trusts only an exact ladder
+//     name or a known abbreviation, gives a looser spelling the lowest rung it
+//     could mean, and gives an unmatched value no rank at all, so a guess
+//     never counts as meeting a requirement.
 
 export interface CertLadderRow {
   id: string
@@ -53,10 +55,13 @@ const SHORTHAND: Record<string, string> = {
  * "Advanced Adventure Diver".
  */
 function key(value: string): string {
-  let k = value.toLowerCase().replace(/[^a-z0-9]/g, '')
-  k = k.replace(/^advance(?!d)/, 'advanced')
-  if (k.endsWith('diver') && k !== 'diver') k = k.slice(0, -'diver'.length)
-  return k
+  const k = strictKey(value)
+  return k.endsWith('diver') && k !== 'diver' ? k.slice(0, -'diver'.length) : k
+}
+
+/** key() without dropping "diver": the spelling as written, near enough. */
+function strictKey(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/^advance(?!d)/, 'advanced')
 }
 
 /**
@@ -148,18 +153,57 @@ export interface PadiRanker {
  * Rank levels through their PADI equivalent, so an SSI "Advanced Open Water
  * Diver" and a NAUI "Advanced Scuba Diver" both meet a PADI AOW requirement.
  * The ladder rows must carry `rank`.
+ *
+ * This decides whether a diver is warned, so where the dashboard's resolver
+ * takes the first row a spelling could mean, this takes the lowest. Only an
+ * exact ladder name or code, or a known abbreviation, is taken at its word.
+ * Anything looser ("Advanced", which is BSAC's Divemaster-equivalent "Advanced
+ * Diver" with the "Diver" dropped, but which a diver usually means as AOW) gets
+ * the lowest rank of every rung whose name it matches or begins. Being
+ * understated costs the diver one acknowledgment; overstating them puts them
+ * on a dive they aren't qualified for.
  */
 export function buildPadiRanker(ladder: readonly CertLadderRow[]): PadiRanker {
   const byId = new Map(ladder.map(row => [row.id, row]))
-  const match = buildPadiMatcher(ladder)
-  const rankOf = (row: CertLadderRow | null | undefined) => (typeof row?.rank === 'number' ? row.rank : null)
+  const byCode = new Map(ladder.map(row => [row.code, row]))
+  const rankOf = (row: CertLadderRow | null | undefined): number | null => {
+    const padi = row?.padi_equivalent_id ? byId.get(row.padi_equivalent_id) : row
+    return typeof padi?.rank === 'number' ? padi.rank : null
+  }
+  const spellings = ladder.flatMap(row => [row.name, row.code].map(text => ({ row, strict: strictKey(text), loose: key(text) })))
+  const lowest = (ranks: Array<number | null>): number | null => {
+    const known = ranks.filter((r): r is number => r != null)
+    return known.length ? Math.min(...known) : null
+  }
+
+  const rankReading = (reading: string): number | null => {
+    const shorthandCode = SHORTHAND[key(reading)]
+    if (shorthandCode) {
+      const r = rankOf(byCode.get(shorthandCode))
+      if (r != null) return r
+    }
+    const strict = strictKey(reading)
+    const exact = lowest(spellings.filter(s => s.strict === strict).map(s => rankOf(s.row)))
+    if (exact != null) return exact
+    const loose = key(reading)
+    if (!loose) return null
+    // Three characters before a prefix counts, so a stray "o" ranks nothing.
+    return lowest(spellings
+      .filter(s => s.loose === loose || (loose.length >= 3 && s.loose.startsWith(loose)))
+      .map(s => rankOf(s.row)))
+  }
+
   return {
-    ofLevel: raw => rankOf(match(raw)),
-    ofId: id => {
-      const row = id ? byId.get(id) : undefined
-      if (!row) return null
-      return rankOf(row.padi_equivalent_id ? byId.get(row.padi_equivalent_id) : row)
+    ofLevel: raw => {
+      const trimmed = (raw ?? '').trim()
+      if (!trimmed) return null
+      for (const reading of readings(trimmed)) {
+        const r = rankReading(reading)
+        if (r != null) return r
+      }
+      return null
     },
+    ofId: id => rankOf(id ? byId.get(id) : undefined),
   }
 }
 

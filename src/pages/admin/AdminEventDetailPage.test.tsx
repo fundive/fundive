@@ -205,11 +205,13 @@ describe('AdminEventDetailPage', () => {
       booking('b1', 'u1'),
       booking('b2', 'u2'),
       booking('b3', 'u3', { nondiver_option: { id: 'nd', label: 'Snorkeler' } }),
+      { ...booking('b4', 'u4'), status: 'cancelled' },
     ]
     const profiles = [
       { id: 'u1', name: 'Ola Openwater', cert_level: 'OW',  nitrox_certified: false, logged_dives: 10, contact_method: null, contact_id: null },
       { id: 'u2', name: 'Ada Advanced',  cert_level: 'AOW', nitrox_certified: true,  logged_dives: 40, contact_method: null, contact_id: null },
       { id: 'u3', name: 'Sam Snorkel',   cert_level: null,  nitrox_certified: false, logged_dives: 0,  contact_method: null, contact_id: null },
+      { id: 'u4', name: 'Cal Cancelled', cert_level: 'OW',  nitrox_certified: false, logged_dives: 10, contact_method: null, contact_id: null },
     ]
     const ladder = [
       { id: 'cl-ow',  code: 'open_water',          name: 'OW',  rank: 1, padi_equivalent_id: 'cl-ow' },
@@ -228,7 +230,8 @@ describe('AdminEventDetailPage', () => {
 
     const flag = await screen.findByText('Check: AOW, nitrox')
     expect(flag).toHaveAttribute('title', expect.stringMatching(/hasn't acknowledged/i))
-    // One flag: the AOW + nitrox diver passes, and the snorkeler isn't diving.
+    // One flag: the AOW + nitrox diver passes, the snorkeler isn't diving, and
+    // the cancelled booking won't be at the counter.
     expect(screen.getAllByText(/^Check:/)).toHaveLength(1)
   })
 

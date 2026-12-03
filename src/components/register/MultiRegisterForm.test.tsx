@@ -225,6 +225,34 @@ describe('MultiRegisterForm parent diver picker', () => {
     expect(typeof details.prereq_acked_at).toBe('string')
   })
 
+  it('asks for the acknowledgment on every diving row when the prerequisites could not be loaded', async () => {
+    from.mockImplementation((table: string) => {
+      if (table === 'cert_levels') return mockQueryBuilder({ data: null, error: { message: 'offline' } })
+      if (table === 'profiles') return mockQueryBuilder({ data: [] })
+      if (table === 'waivers') return mockQueryBuilder({ data: WAIVER_ROWS })
+      if (table === 'payment_methods') return mockQueryBuilder({ data: PAYMENT_METHOD_ROWS })
+      return mockQueryBuilder()
+    })
+    const user = userEvent.setup()
+    render(
+      <MultiRegisterForm
+        events={[sampleEvent('e1', 'Boat dive')]}
+        profile={parentProfile} userId="p1"
+        onClose={() => {}} onAllBooked={() => {}}
+      />
+    )
+    await waitFor(() => expect(from).toHaveBeenCalledWith('cert_levels'))
+    await user.click(screen.getByRole('button', { name: /next/i }))  // 1→2
+    await user.click(screen.getByRole('button', { name: /next/i }))  // 2→3
+    await user.click(screen.getByLabelText(/No, I'll get there myself/i))
+    await user.click(screen.getByRole('button', { name: /next/i }))  // 3→4
+
+    expect(await screen.findByText(/couldn't check this event's prerequisites/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /confirm/i })).toBeDisabled()
+    await user.click(screen.getByLabelText(/i understand this requirement/i))
+    expect(screen.getByRole('button', { name: /confirm/i })).not.toBeDisabled()
+  })
+
   it('books an entirely blank profile, sending the blanks as nulls', async () => {
     setupFrom([])
     const blank: Profile = {
