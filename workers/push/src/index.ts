@@ -28,6 +28,7 @@ import {
   rescheduleNotificationText,
   cancellationNotificationText,
   refundApprovedNotificationText,
+  bookingTransferNotificationText,
   broadcastLinkTargets,
   type Booking,
 } from './pure'
@@ -110,6 +111,9 @@ export default {
     if (url.pathname === '/admin-refund-approved' && req.method === 'POST') {
       return withCors(await handleAdminRefundApproved(req, env), req, env)
     }
+    if (url.pathname === '/admin-booking-transfer' && req.method === 'POST') {
+      return withCors(await handleAdminBookingTransfer(req, env), req, env)
+    }
     return withCors(new Response('not found', { status: 404 }), req, env)
   },
 }
@@ -146,6 +150,81 @@ function withCors(res: Response, req: Request, env: Env): Response {
   return new Response(res.body, { status: res.status, statusText: res.statusText, headers })
 }
 
+type ServiceClient = ReturnType<typeof createClient<Database>>
+
+function serviceClient(env: Env): ServiceClient {
+  return createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false },
+  })
+}
+
+// Admin gate for the /admin-* endpoints: null when the bearer token belongs to
+// an admin, otherwise the response to send back. profiles RLS lets a user read
+// their own row, so the caller's role is read with their own JWT;
+// profiles.role is the source of truth everywhere in the app.
+async function requireAdmin(auth: string, env: Env): Promise<Response | null> {
+  if (!auth.startsWith('Bearer ')) return new Response('unauthorized', { status: 401 })
+  const anonKey = env.SUPABASE_ANON_KEY
+  if (!anonKey) return new Response('SUPABASE_ANON_KEY not configured', { status: 500 })
+  const userClient = createClient<Database>(env.SUPABASE_URL, anonKey, {
+    global: { headers: { Authorization: auth } },
+    auth: { persistSession: false },
+  })
+  // Pass the JWT explicitly: getUser() with no argument returns null in worker
+  // contexts where no session is persisted, even with the Authorization header.
+  const { data: userRes, error: userErr } = await userClient.auth.getUser(auth.slice('Bearer '.length))
+  const userId = userRes?.user?.id
+  if (!userId) {
+    console.error('admin gate: getUser failed', userErr?.message ?? 'no user')
+    return new Response('unauthorized', { status: 401 })
+  }
+  const { data: prof } = await userClient
+    .from('profiles')
+    .select('role')
+    .eq('id', userId)
+    .maybeSingle()
+  if (prof?.role !== 'admin') return new Response('forbidden', { status: 403 })
+  return null
+}
+
+// One diver, one message: the inbox row first, so they have a record even if
+// every push endpoint is gone, then a push to each of their devices (dead
+// endpoints are removed by deliver()).
+async function notifyUser(
+  service: ServiceClient,
+  env: Env,
+  n: { userId: string; title: string; body: string; url: string; kind: string; eventId: string | null; tag: string },
+): Promise<{ sent: number; skipped: number; reason?: string }> {
+  await service.from('notifications').insert({
+    user_id:  n.userId,
+    title:    n.title,
+    body:     n.body,
+    url:      n.url,
+    kind:     n.kind,
+    event_id: n.eventId,
+  })
+
+  const { data: subs } = await service
+    .from('push_subscriptions')
+    .select('user_id, endpoint, p256dh, auth')
+    .eq('user_id', n.userId)
+  if (!subs?.length) return { sent: 0, skipped: 1, reason: 'no-subscription' }
+
+  webpush.setVapidDetails(env.VAPID_SUBJECT, env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY)
+  const payload = JSON.stringify({ title: n.title, body: n.body, tag: n.tag, url: n.url })
+  let sent = 0
+  let skipped = 0
+  for (const sub of subs) {
+    try {
+      await deliver(service, sub, payload)
+      sent++
+    } catch {
+      skipped++
+    }
+  }
+  return { sent, skipped }
+}
+
 // Fires a push to the assignee the moment a duty row is inserted — out-of-band
 // from the daily reminder cron so the admin sees it immediately, not 24h later.
 //
@@ -177,9 +256,7 @@ export async function handleNotifyDuty(req: Request, env: Env): Promise<Response
     .maybeSingle()
   if (!duty) return new Response('not found', { status: 404 })
 
-  const service = createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
-    auth: { persistSession: false },
-  })
+  const service = serviceClient(env)
 
   // Resolve event title (best-effort; no event = standalone duty, push still goes out).
   let eventTitle: string | null = null
@@ -190,101 +267,45 @@ export async function handleNotifyDuty(req: Request, env: Env): Promise<Response
     eventTimeHhmm = toHhmm(data?.start_time)
   }
 
-  const { data: subs } = await service
-    .from('push_subscriptions')
-    .select('endpoint, p256dh, auth')
-    .eq('user_id', duty.assignee_id)
-  if (!subs?.length) return Response.json({ sent: 0, skipped: 1, reason: 'no-subscription' })
-
-  webpush.setVapidDetails(env.VAPID_SUBJECT, env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY)
   const dateSpan = duty.end_date && duty.end_date !== duty.start_date
     ? `${duty.start_date} → ${duty.end_date}`
     : duty.start_date
   const titlePart = eventTitle ? ` for ${eventTitle}` : ''
   const timePart = eventTimeHhmm ? ` · ${eventTimeHhmm}` : ''
-  const dutyTitle = 'New duty assigned'
-  const dutyBody  = `${capitalize(duty.role)}${titlePart} · ${dateSpan}${timePart}`
-  const dutyUrl   = '/admin/duty'
-  const payload = JSON.stringify({
-    title: dutyTitle,
-    body:  dutyBody,
-    tag:   `duty:${duty.id}`,
-    url:   dutyUrl,
-  })
+  return Response.json(await notifyUser(service, env, {
+    userId:  duty.assignee_id,
+    title:   'New duty assigned',
+    body:    `${capitalize(duty.role)}${titlePart} · ${dateSpan}${timePart}`,
+    url:     '/admin/duty',
+    kind:    'duty',
+    eventId: duty.event_id ?? null,
+    tag:     `duty:${duty.id}`,
+  }))
+}
 
-  // Inbox row for the assignee — same content as the push payload. Goes
-  // out before the push fan-out so even if every endpoint 410s the row
-  // is still in the inbox.
-  await service.from('notifications').insert({
-    user_id:  duty.assignee_id,
-    title:    dutyTitle,
-    body:     dutyBody,
-    url:      dutyUrl,
-    kind:     'duty',
-    event_id: duty.event_id ?? null,
-  })
-
-  let sent = 0
-  let skipped = 0
-  for (const s of subs) {
-    try {
-      await webpush.sendNotification(
-        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-        payload,
-        { TTL: 60 * 60 * 24, urgency: 'high' }
-      )
-      sent++
-    } catch (err: unknown) {
-      const status = (err as { statusCode?: number })?.statusCode
-      if (status === 404 || status === 410) {
-        await service.from('push_subscriptions').delete().eq('endpoint', s.endpoint)
-      }
-      skipped++
-    }
-  }
-  return Response.json({ sent, skipped })
+// The display title of an event, best-effort: null when it can't be read.
+async function eventTitleOf(service: ServiceClient, eventId: string | null): Promise<string | null> {
+  if (!eventId) return null
+  const { data } = await service.from('events').select('display_title, admin_title').eq('id', eventId).maybeSingle()
+  return data?.display_title || data?.admin_title || null
 }
 
 // Fires a push + inbox row to the diver the moment an admin approves their
-// refund request. Single recipient, modeled on handleNotifyDuty. The actual
-// money movement is off-app; this only informs the diver the refund is granted.
-//
-// Auth model: the caller passes their admin JWT. profiles RLS lets users read
-// only their own row, so we read the caller's profile and reject non-admins —
-// bookings RLS alone wouldn't (a diver can read their own booking).
+// refund request. The actual money movement is off-app; this only informs the
+// diver the refund is granted. Admin-gated: bookings RLS alone wouldn't stop a
+// diver, who can read their own booking.
 export async function handleAdminRefundApproved(req: Request, env: Env): Promise<Response> {
   const auth = req.headers.get('authorization') ?? ''
   if (!auth.startsWith('Bearer ')) return new Response('unauthorized', { status: 401 })
-  const token = auth.slice('Bearer '.length)
 
   let body: { booking_id?: string }
   try { body = await req.json() } catch { return new Response('bad request', { status: 400 }) }
   const bookingId = (body.booking_id ?? '').trim()
   if (!bookingId) return new Response('missing booking_id', { status: 400 })
 
-  const anonKey = env.SUPABASE_ANON_KEY
-  if (!anonKey) return new Response('SUPABASE_ANON_KEY not configured', { status: 500 })
-
-  const userClient = createClient<Database>(env.SUPABASE_URL, anonKey, {
-    global: { headers: { Authorization: auth } },
-    auth: { persistSession: false },
-  })
-  const { data: userRes, error: userErr } = await userClient.auth.getUser(token)
-  const callerId = userRes?.user?.id
-  if (!callerId) {
-    console.error('admin-refund-approved: getUser failed', userErr?.message ?? 'no user')
-    return new Response('unauthorized', { status: 401 })
-  }
-  const { data: prof } = await userClient
-    .from('profiles')
-    .select('role')
-    .eq('id', callerId)
-    .maybeSingle()
-  if (prof?.role !== 'admin') return new Response('forbidden', { status: 403 })
-
-  const service = createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
-    auth: { persistSession: false },
-  })
+  const denied = await requireAdmin(auth, env)
+  if (denied) return denied
+  const service = serviceClient(env)
   const { data: booking } = await service
     .from('bookings')
     .select('user_id, event_id')
@@ -292,54 +313,65 @@ export async function handleAdminRefundApproved(req: Request, env: Env): Promise
     .maybeSingle()
   if (!booking?.user_id) return new Response('not found', { status: 404 })
 
-  // Resolve event title (best-effort; a booking with no event still notifies).
-  let eventTitle: string | null = null
-  if (booking.event_id) {
-    const { data } = await service.from('events').select('display_title, admin_title').eq('id', booking.event_id).maybeSingle()
-    eventTitle = data?.display_title || data?.admin_title || null
-  }
-
-  const { title, body: text } = refundApprovedNotificationText(eventTitle)
-  const refundUrl = '/payments'
-
-  // Inbox row first, so the diver has a record even if every push endpoint 410s.
-  await service.from('notifications').insert({
-    user_id:  booking.user_id,
+  const { title, body: text } = refundApprovedNotificationText(await eventTitleOf(service, booking.event_id))
+  return Response.json(await notifyUser(service, env, {
+    userId:  booking.user_id,
     title,
-    body:     text,
-    url:      refundUrl,
-    kind:     'refund',
-    event_id: booking.event_id ?? null,
+    body:    text,
+    url:     '/records/payments',
+    kind:    'refund',
+    eventId: booking.event_id ?? null,
+    tag:     `refund:${bookingId}`,
+  }))
+}
+
+// Tells the diver an admin moved their booking to another event
+// (transfer_booking). Called after the move, so the booking already sits on
+// the new event; the client passes the event it came from.
+export async function handleAdminBookingTransfer(req: Request, env: Env): Promise<Response> {
+  const auth = req.headers.get('authorization') ?? ''
+  if (!auth.startsWith('Bearer ')) return new Response('unauthorized', { status: 401 })
+
+  let body: { booking_id?: string; from_event_id?: string }
+  try { body = await req.json() } catch { return new Response('bad request', { status: 400 }) }
+  const bookingId = (body.booking_id ?? '').trim()
+  const fromEventId = (body.from_event_id ?? '').trim() || null
+  if (!bookingId) return new Response('missing booking_id', { status: 400 })
+
+  const denied = await requireAdmin(auth, env)
+  if (denied) return denied
+  const service = serviceClient(env)
+  const { data: booking } = await service
+    .from('bookings')
+    .select('user_id, event_id, status')
+    .eq('id', bookingId)
+    .maybeSingle()
+  if (!booking?.user_id) return new Response('not found', { status: 404 })
+
+  const { data: target } = await service
+    .from('events')
+    .select('kind, start_date, course_days')
+    .eq('id', booking.event_id)
+    .maybeSingle()
+  const toDay = target?.kind === 'course'
+    ? ([...(target.course_days ?? [])].sort()[0] ?? null)
+    : (target?.start_date ?? null)
+
+  const { title, body: text } = bookingTransferNotificationText({
+    fromTitle:  await eventTitleOf(service, fromEventId),
+    toTitle:    await eventTitleOf(service, booking.event_id),
+    toDay,
+    waitlisted: booking.status === 'waitlisted',
   })
-
-  const { data: subs } = await service
-    .from('push_subscriptions')
-    .select('endpoint, p256dh, auth')
-    .eq('user_id', booking.user_id)
-  if (!subs?.length) return Response.json({ sent: 0, skipped: 1, reason: 'no-subscription' })
-
-  webpush.setVapidDetails(env.VAPID_SUBJECT, env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY)
-  const payload = JSON.stringify({ title, body: text, tag: `refund:${bookingId}`, url: refundUrl })
-
-  let sent = 0
-  let skipped = 0
-  for (const s of subs) {
-    try {
-      await webpush.sendNotification(
-        { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-        payload,
-        { TTL: 60 * 60 * 24, urgency: 'high' }
-      )
-      sent++
-    } catch (err: unknown) {
-      const status = (err as { statusCode?: number })?.statusCode
-      if (status === 404 || status === 410) {
-        await service.from('push_subscriptions').delete().eq('endpoint', s.endpoint)
-      }
-      skipped++
-    }
-  }
-  return Response.json({ sent, skipped })
+  return Response.json(await notifyUser(service, env, {
+    userId:  booking.user_id,
+    title,
+    body:    text,
+    url:     '/records/bookings',
+    kind:    'booking_transfer',
+    eventId: booking.event_id,
+    tag:     `transfer:${bookingId}`,
+  }))
 }
 
 function capitalize(s: string): string {
@@ -356,7 +388,6 @@ function capitalize(s: string): string {
 export async function handleAdminBroadcast(req: Request, env: Env): Promise<Response> {
   const auth = req.headers.get('authorization') ?? ''
   if (!auth.startsWith('Bearer ')) return new Response('unauthorized', { status: 401 })
-  const token = auth.slice('Bearer '.length)
 
   let body: { title?: string; body?: string; url?: string }
   try { body = await req.json() } catch { return new Response('bad request', { status: 400 }) }
@@ -376,35 +407,9 @@ export async function handleAdminBroadcast(req: Request, env: Env): Promise<Resp
   const { push: pushUrl, inbox: inboxUrl } = broadcastLinkTargets(body.url)
   if (!title || !text) return new Response('title and body are required', { status: 400 })
 
-  const anonKey = env.SUPABASE_ANON_KEY
-  if (!anonKey) return new Response('SUPABASE_ANON_KEY not configured', { status: 500 })
-
-  // Admin gate: profiles RLS lets users read their own row, so we read
-  // the caller's profile via their JWT and reject anyone whose role isn't
-  // 'admin'. profiles.role is the source of truth elsewhere in the app.
-  const userClient = createClient<Database>(env.SUPABASE_URL, anonKey, {
-    global: { headers: { Authorization: auth } },
-    auth: { persistSession: false },
-  })
-  // Pass the JWT explicitly — getUser() with no arg returns null in worker
-  // contexts where no session is persisted, even when global.headers carries
-  // the Authorization. Explicit form hits /auth/v1/user with the token directly.
-  const { data: userRes, error: userErr } = await userClient.auth.getUser(token)
-  const userId = userRes?.user?.id
-  if (!userId) {
-    console.error('admin-broadcast: getUser failed', userErr?.message ?? 'no user')
-    return new Response('unauthorized', { status: 401 })
-  }
-  const { data: prof } = await userClient
-    .from('profiles')
-    .select('role')
-    .eq('id', userId)
-    .maybeSingle()
-  if (prof?.role !== 'admin') return new Response('forbidden', { status: 403 })
-
-  const service = createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
-    auth: { persistSession: false },
-  })
+  const denied = await requireAdmin(auth, env)
+  if (denied) return denied
+  const service = serviceClient(env)
   const { data: subs } = await service
     .from('push_subscriptions')
     .select('endpoint, p256dh, auth')
@@ -482,7 +487,6 @@ export async function handleAdminBroadcast(req: Request, env: Env): Promise<Resp
 export async function handleAdminEventBroadcast(req: Request, env: Env): Promise<Response> {
   const auth = req.headers.get('authorization') ?? ''
   if (!auth.startsWith('Bearer ')) return new Response('unauthorized', { status: 401 })
-  const token = auth.slice('Bearer '.length)
 
   let body: { event_id?: string; event_type?: EventKind; status?: 'on' | 'cancelled'; body?: string }
   try { body = await req.json() } catch { return new Response('bad request', { status: 400 }) }
@@ -495,27 +499,9 @@ export async function handleAdminEventBroadcast(req: Request, env: Env): Promise
   if (status !== 'on' && status !== 'cancelled')      return new Response('status must be on or cancelled', { status: 400 })
   if (!text)                                          return new Response('body is required', { status: 400 })
 
-  const anonKey = env.SUPABASE_ANON_KEY
-  if (!anonKey) return new Response('SUPABASE_ANON_KEY not configured', { status: 500 })
-
-  // Admin gate via the caller's JWT — same pattern as handleAdminBroadcast.
-  const userClient = createClient<Database>(env.SUPABASE_URL, anonKey, {
-    global: { headers: { Authorization: auth } },
-    auth: { persistSession: false },
-  })
-  const { data: userRes } = await userClient.auth.getUser(token)
-  const userId = userRes?.user?.id
-  if (!userId) return new Response('unauthorized', { status: 401 })
-  const { data: prof } = await userClient
-    .from('profiles')
-    .select('role')
-    .eq('id', userId)
-    .maybeSingle()
-  if (prof?.role !== 'admin') return new Response('forbidden', { status: 403 })
-
-  const service = createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
-    auth: { persistSession: false },
-  })
+  const denied = await requireAdmin(auth, env)
+  if (denied) return denied
+  const service = serviceClient(env)
 
   // Resolve event title.
   let eventTitle = 'Event'
@@ -593,7 +579,6 @@ export async function handleAdminEventBroadcast(req: Request, env: Env): Promise
 export async function handleAdminEventReschedule(req: Request, env: Env): Promise<Response> {
   const auth = req.headers.get('authorization') ?? ''
   if (!auth.startsWith('Bearer ')) return new Response('unauthorized', { status: 401 })
-  const token = auth.slice('Bearer '.length)
 
   let body: { event_id?: string; event_type?: EventKind; from_date?: string; to_date?: string }
   try { body = await req.json() } catch { return new Response('bad request', { status: 400 }) }
@@ -609,27 +594,9 @@ export async function handleAdminEventReschedule(req: Request, env: Env): Promis
   // nothing.
   if (fromDate && toDate && fromDate === toDate)      return Response.json({ sent: 0, skipped: 0, recipients: 0 })
 
-  const anonKey = env.SUPABASE_ANON_KEY
-  if (!anonKey) return new Response('SUPABASE_ANON_KEY not configured', { status: 500 })
-
-  // Admin gate via the caller's JWT — same pattern as handleAdminEventBroadcast.
-  const userClient = createClient<Database>(env.SUPABASE_URL, anonKey, {
-    global: { headers: { Authorization: auth } },
-    auth: { persistSession: false },
-  })
-  const { data: userRes } = await userClient.auth.getUser(token)
-  const userId = userRes?.user?.id
-  if (!userId) return new Response('unauthorized', { status: 401 })
-  const { data: prof } = await userClient
-    .from('profiles')
-    .select('role')
-    .eq('id', userId)
-    .maybeSingle()
-  if (prof?.role !== 'admin') return new Response('forbidden', { status: 403 })
-
-  const service = createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
-    auth: { persistSession: false },
-  })
+  const denied = await requireAdmin(auth, env)
+  if (denied) return denied
+  const service = serviceClient(env)
 
   // Resolve event title.
   let eventTitle = 'Event'
@@ -705,7 +672,6 @@ export async function handleAdminEventReschedule(req: Request, env: Env): Promis
 export async function handleAdminEventCancellation(req: Request, env: Env): Promise<Response> {
   const auth = req.headers.get('authorization') ?? ''
   if (!auth.startsWith('Bearer ')) return new Response('unauthorized', { status: 401 })
-  const token = auth.slice('Bearer '.length)
 
   let body: { event_id?: string; event_type?: EventKind }
   try { body = await req.json() } catch { return new Response('bad request', { status: 400 }) }
@@ -714,26 +680,9 @@ export async function handleAdminEventCancellation(req: Request, env: Env): Prom
   if (!eventId)                                       return new Response('event_id is required', { status: 400 })
   if (!isEventKind(eventType)) return new Response(`event_type must be one of: ${EVENT_KINDS.join(', ')}`, { status: 400 })
 
-  const anonKey = env.SUPABASE_ANON_KEY
-  if (!anonKey) return new Response('SUPABASE_ANON_KEY not configured', { status: 500 })
-
-  const userClient = createClient<Database>(env.SUPABASE_URL, anonKey, {
-    global: { headers: { Authorization: auth } },
-    auth: { persistSession: false },
-  })
-  const { data: userRes } = await userClient.auth.getUser(token)
-  const userId = userRes?.user?.id
-  if (!userId) return new Response('unauthorized', { status: 401 })
-  const { data: prof } = await userClient
-    .from('profiles')
-    .select('role')
-    .eq('id', userId)
-    .maybeSingle()
-  if (prof?.role !== 'admin') return new Response('forbidden', { status: 403 })
-
-  const service = createClient<Database>(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, {
-    auth: { persistSession: false },
-  })
+  const denied = await requireAdmin(auth, env)
+  if (denied) return denied
+  const service = serviceClient(env)
 
   let eventTitle = 'Event'
   {

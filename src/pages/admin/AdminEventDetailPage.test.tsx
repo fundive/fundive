@@ -647,6 +647,45 @@ describe('AdminEventDetailPage', () => {
     expect(paymentInsert).not.toHaveBeenCalled()
   })
 
+  it('offers to move a live booking to another event, but not a course continuation', async () => {
+    fetchEventsForBookings.mockResolvedValue(new Map([
+      ['dive_x', { id: 'dive_x', type: 'dive', title: 'Kenting', start_time: new Date().toISOString(), end_time: null, currency: 'TWD' }],
+    ]))
+    const bookings = [
+      {
+        id: 'b1', user_id: 'u1', status: 'confirmed', created_at: '2026-04-20',
+        event_id: 'dive_x', notes: null, refund_requested_at: null, details: { total: 4900 },
+      },
+      {
+        id: 'b2', user_id: 'u2', status: 'confirmed', created_at: '2026-04-21',
+        event_id: 'dive_x', notes: null, refund_requested_at: null, details: { total: 0 },
+        continues_booking_id: 'b-elsewhere',
+      },
+    ]
+    const profiles = [
+      { id: 'u1', name: 'Ada Lovelace' },
+      { id: 'u2', name: 'Grace Hopper' },
+    ]
+    from.mockImplementation((table: string) =>
+      mockQueryBuilder({ data: table === 'bookings' ? bookings : table === 'profiles' ? profiles : [] }))
+    rpc.mockImplementation((fn: string) =>
+      Promise.resolve(fn === 'booking_transfer_targets'
+        ? { data: [{ id: 'dive_y', kind: 'dive', title: 'Kenting', first_day: '2026-05-17', last_day: '2026-05-17', start_time: null, full: false }], error: null }
+        : { data: [], error: null }))
+
+    const user = userEvent.setup()
+    renderAt('/admin/events/dive_x')
+
+    await user.click(await screen.findByRole('button', { expanded: false, name: /Grace Hopper/ }))
+    expect(screen.queryByRole('button', { name: 'Move to another event' })).not.toBeInTheDocument()
+
+    await user.click(await screen.findByRole('button', { expanded: false, name: /Ada Lovelace/ }))
+    await user.click(screen.getByRole('button', { name: 'Move to another event' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Move this booking' })
+    expect(await within(dialog).findByText('Sun, May 17')).toBeInTheDocument()
+    expect(rpc).toHaveBeenCalledWith('booking_transfer_targets', { p_booking: 'b1' })
+  })
+
   it('emails a waitlisted diver when the admin promotes them to confirmed', async () => {
     fetchEventsForBookings.mockResolvedValue(new Map([
       ['dive_x', { id: 'dive_x', type: 'dive', title: 'Kenting', start_time: new Date().toISOString(), end_time: null, currency: 'TWD' }],

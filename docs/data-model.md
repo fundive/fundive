@@ -48,7 +48,7 @@ memo to either an event or a booking.
 | Table | Key columns | Notes |
 | --- | --- | --- |
 | `profiles` | `id` (= `auth.users.id`), `role` | `role in ('diver','staff','admin')`. Row auto-created by `handle_new_user()` on signup. Personal + cert + sizing + emergency contact + gear-owned + gear sizes + `agreed_to_terms_at`. |
-| `bookings` | `id`, `user_id`, `event_id`, `status`, `details` (jsonb), `refund_requested_at`, `group_id`, `payer_id`, `created_by`, `continues_booking_id`, `attend_days` | `event_id` is NOT NULL (`20261116120000`) → `events(id)` (ON DELETE CASCADE). `details` shape enforced app-side by `BookingDetails` in `src/types/database.ts`. One live booking per (user, event): the partial unique index `bookings_one_active_per_user_idx` skips cancelled rows. Divers cannot change a booking's details, move it to another event, or set any status but `cancelled` after insert — see [Row-Level Security](#row-level-security). `continues_booking_id` / `attend_days` carry a course finished across two scheduled courses (see [events-and-bookings.md](./events-and-bookings.md#one-course-several-scheduled-courses)). |
+| `bookings` | `id`, `user_id`, `event_id`, `status`, `details` (jsonb), `refund_requested_at`, `group_id`, `payer_id`, `created_by`, `continues_booking_id`, `attend_days` | `event_id` is NOT NULL (`20261116120000`) → `events(id)` (ON DELETE CASCADE). `details` shape enforced app-side by `BookingDetails` in `src/types/database.ts`. One live booking per (user, event): the partial unique index `bookings_one_active_per_user_idx` skips cancelled rows. Divers cannot change a booking's details, move it to another event, or set any status but `cancelled` after insert — see [Row-Level Security](#row-level-security). Admins move one with `transfer_booking()` (see [events-and-bookings.md](./events-and-bookings.md#moving-a-booking-to-another-event)). `continues_booking_id` / `attend_days` carry a course finished across two scheduled courses (see [events-and-bookings.md](./events-and-bookings.md#one-course-several-scheduled-courses)). |
 | `payments` | `id`, `user_id`, `booking_id`, `amount`, `status`, `method`, `recorded_by` | Ledger entries, staff-inserted. `status in ('pending','paid','refunded')`. |
 | `diver_notes` | `id`, `profile_id`, `created_by`, `content`, `edited_*` | Per-diver standing facts (allergies, accommodations) — staff/admin can read+insert under their own attribution; admin or own-author can update/delete. `profile_id`/`created_by`/`created_at` frozen by trigger so RLS can't be sidestepped. |
 | `admin_notes` | `id`, `event_id` \| `booking_id`, `created_by`, `tag`, `content`, `resolved_*` | The operational memo table — a note pinned to one event **or** one booking (CHECK `admin_notes_target_present`: exactly one, the last XOR in the schema). Tags: `urgent` / `payment` / `gear` / `logistics` / `cert` / `medical` / `note` / `general`. Resolution flags come as a trio (all null or all set, DB-enforced). Read/insert open to staff+admin (insert requires `created_by = auth.uid()`); update/delete admin-only. See [admin.md](./admin.md#event-memos-admin-notes). |
@@ -489,6 +489,13 @@ Everything after it is a forward migration:
   `bookings`, `event_vehicles` and `event_waivers`, which their
   `*_event_present` checks already enforced. Both are idempotent so an
   adopted database runs them as no-ops.
+- **Moving a booking.** `20261203100000_transfer_booking` adds
+  `transfer_booking()` and `booking_transfer_targets()` (admin-only), the
+  shared rules `event_is_full()` and `events_like_for_like()`, and makes the
+  booking triggers react to a change of `event_id`: both events' titles
+  recount, the seat left behind goes to the old event's waitlist, the ride
+  seat is re-judged, and packing ticks clear. See
+  [events-and-bookings.md](./events-and-bookings.md#moving-a-booking-to-another-event).
 
 ## `BookingDetails` JSONB shape
 

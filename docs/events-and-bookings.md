@@ -544,3 +544,67 @@ packed for, on the first two. A `NULL` `attend_days` always answers
 Capacity is deliberately unchanged: a continuing student occupies a real
 seat on the second course and counts toward it like any other
 registrant.
+
+## Moving a booking to another event
+
+A diver booked on Saturday's boat dive asks for Sunday's; a student moves
+from this month's Open Water to next month's. An admin opens the booking
+on the event page and picks **Move to another event**
+(`TransferBookingModal`). The booking row itself moves: it keeps its id, so
+its payments, credits, amendments, discounts, notes and audit trail come
+with it, and nothing is cancelled or re-registered. Migration
+`20261203100000_transfer_booking.sql` holds the rules.
+
+**Like-for-like only.** The money moves untouched, so it has to still be
+right on the other event. `events_like_for_like()` requires the same kind,
+the same course for a course (its `admin_title`, the course category), and
+the same columns the booking's charges were built from: price tier
+(`price`), `dive_days`, `gear_included` and `has_transport`. The dialog
+lists only the events `booking_transfer_targets()` returns: like-for-like,
+not cancelled, not yet started in the shop's timezone, and not one the
+diver already has a live booking on, soonest first. A shop that wants to
+move someone to a differently priced event cancels and registers them
+again, so the diver agrees to the new price.
+
+**`transfer_booking()`** (admin-only) re-checks all of that and refuses a
+cancelled booking and a booking in a course-continuation pair. A pair's
+days and money are tied to both of its courses, so the continuation has to
+be unpicked first; the button is hidden on a continuation. The RPC then
+sets the status:
+
+| Booking was | Event it moves to | Becomes |
+| --- | --- | --- |
+| any | full (`event_is_full()`: the fully-booked switch, or confirmed bookings at capacity) | `waitlisted` |
+| `waitlisted` | has room | `pending`, as accepting a waitlist offer does |
+| `pending` / `confirmed` | has room | unchanged |
+
+`event_is_full()` is the same rule a new registration meets
+(`set_waitlisted_when_event_full` now calls it). `attend_days` is cleared,
+since it listed days of the old course.
+
+**What leaving an event sets off** lives in the booking triggers, so any
+change of `event_id` gets it, not only the RPC:
+
+- both events' capacity-suffixed titles recount
+  (`trg_bookings_refresh_title`);
+- a pending waitlist offer the booking held expires, and the seat it held,
+  or the seat its offer was holding open, goes to the next person on the
+  old event's waitlist (`handle_booking_cancellation`, which also covers a
+  cancellation; a diver who cancelled while holding an offer used to leave
+  that seat unoffered);
+- the ride seat is re-judged against the new event's vans
+  (`trg_bookings_set_ride_waitlist`);
+- packing ticks are cleared, because they were for the old event's days.
+
+Things that deliberately stay as they are: rooms and add-ons on the
+booking, even if the new event doesn't list them (they are priced by id,
+not through the event); signed waivers (an annual waiver still covers the
+diver, but a `per_event` waiver must be signed again for the new event,
+and the roster's waiver badge says so); and the booking's group, since a
+group can span events.
+
+The diver is told in the app: `transferBooking()` (`src/lib/booking-transfer.ts`)
+posts to the push worker's `/admin-booking-transfer` after the move, which
+writes an inbox row and sends a push naming both events, the new date, and
+the waitlist when that's where the booking landed. See
+[push-notifications.md](./push-notifications.md#booking-moved-push-admin-booking-transfer).

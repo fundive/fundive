@@ -110,6 +110,7 @@ the full list. Representative slices:
 | `event-capacity.test.ts` / `event-cascade-delete.test.ts`  | Confirmed-head counting; what a deleted event takes with it |
 | `event-series.test.ts`                                     | Recurrence batches and re-anchoring |
 | `course-continuation.test.ts`                              | `create_course_continuation()`: the rules for finishing a course on a later one |
+| `transfer-booking.test.ts`                                 | `transfer_booking()` / `booking_transfer_targets()`: like-for-like rules, waitlisting onto a full event, and what leaving an event sets off |
 | `memos.test.ts`                                            | `admin_notes` target XOR + resolved-trio CHECK |
 | `duties.test.ts`                                           | Duty assignee trigger (must be staff or admin) |
 | `dive-site-catalog.test.ts` / `cert-levels-rls.test.ts`    | Reference data: the dive-site catalog's add / verify / merge RPCs; cert levels read-open, write-admin |

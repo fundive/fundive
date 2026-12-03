@@ -1,10 +1,7 @@
 import { eachDayOfInterval, format } from 'date-fns'
 import { supabase } from './supabase'
+import { postToPushWorker } from './push-worker'
 import type { Duty, DutyRole } from '../types/database'
-
-// URL of the push worker's /notify-duty endpoint. Same host as /run, just
-// a different pathname. Falls back to '' in dev so the call is a no-op.
-const PUSH_WORKER_URL = (import.meta.env.VITE_PUSH_WORKER_URL as string | undefined) ?? ''
 
 export interface CreateDutyInput {
   assignee_id: string
@@ -35,17 +32,7 @@ export async function createDutyWithNotify(
 // POST to the push worker. Surfaced as its own fn so tests can mock it and
 // the create path above can fire-and-forget.
 export async function notifyDutyAssigned(dutyId: string): Promise<void> {
-  if (!PUSH_WORKER_URL) return
-  const { data: { session } } = await supabase.auth.getSession()
-  if (!session) return
-  await fetch(`${PUSH_WORKER_URL.replace(/\/$/, '')}/notify-duty`, {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${session.access_token}`,
-    },
-    body: JSON.stringify({ duty_id: dutyId }),
-  })
+  await postToPushWorker('/notify-duty', { duty_id: dutyId })
 }
 
 // Map of events.id → set of YYYY-MM-DD day-strings the

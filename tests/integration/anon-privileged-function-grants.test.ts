@@ -22,6 +22,9 @@ const SIGNED_IN_ONLY: Array<[string, Record<string, unknown>]> = [
     'create_course_continuation',
     { p_source_booking: NO_ROW, p_event_id: NO_ROW, p_days: [], p_source_days: [], p_charge_label: 'x' },
   ],
+  ['transfer_booking', { p_booking: NO_ROW, p_event_id: NO_ROW }],
+  ['booking_transfer_targets', { p_booking: NO_ROW }],
+  ['event_is_full', { p_event_id: NO_ROW }],
 ]
 
 describe('privileged SECURITY DEFINER functions refuse anon', () => {

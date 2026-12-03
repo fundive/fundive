@@ -10,6 +10,7 @@ import {
   rescheduleNotificationText,
   cancellationNotificationText,
   refundApprovedNotificationText,
+  bookingTransferNotificationText,
   type Booking,
   type EventRow,
 } from './pure'
@@ -58,6 +59,26 @@ describe('refundApprovedNotificationText', () => {
     expect(title).toBe('Refund approved')
     expect(body).not.toContain('for ')
     expect(body).toMatch(/approved/i)
+  })
+})
+
+describe('bookingTransferNotificationText', () => {
+  it('names both events and the new day', () => {
+    const { title, body } = bookingTransferNotificationText({
+      fromTitle: 'Boat dive', toTitle: 'Boat dive', toDay: '2026-05-18', waitlisted: false,
+    })
+    expect(title).toBe('Booking moved')
+    expect(body).toBe('Your booking moved from Boat dive to Boat dive on Mon, May 18. Contact the shop if you have any questions.')
+  })
+  it('says when the booking landed on the waitlist', () => {
+    const { body } = bookingTransferNotificationText({
+      fromTitle: 'Open Water', toTitle: 'Open Water', toDay: '2026-06-06', waitlisted: true,
+    })
+    expect(body).toContain('That event is full, so you are on its waitlist.')
+  })
+  it('still reads when the events cannot be resolved', () => {
+    const { body } = bookingTransferNotificationText({ fromTitle: null, toTitle: null, toDay: null, waitlisted: false })
+    expect(body).toBe('Your booking moved to another event. Contact the shop if you have any questions.')
   })
 })
 

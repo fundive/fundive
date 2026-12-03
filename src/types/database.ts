@@ -291,6 +291,27 @@ export interface Database {
         }
         Returns: string
       }
+      // Defined in 20261203100000_transfer_booking.sql; security-definer,
+      // admin-only. Moves a booking to a like-for-like event and returns the
+      // status it landed in ('waitlisted' when that event is full).
+      transfer_booking: {
+        Args: { p_booking: string; p_event_id: string }
+        Returns: 'pending' | 'confirmed' | 'waitlisted'
+      }
+      // Same migration. The events transfer_booking would accept for this
+      // booking, soonest first; `full` means it would land on the waitlist.
+      booking_transfer_targets: {
+        Args: { p_booking: string }
+        Returns: {
+          id:         string
+          kind:       'dive' | 'course' | 'adventure'
+          title:      string | null
+          first_day:  string
+          last_day:   string
+          start_time: string | null
+          full:       boolean
+        }[]
+      }
       // Defined in 20260514010000_event_capacity.sql; security-definer.
       // Returns one row per event with at least one confirmed booking.
       // Lets divers see real aggregate capacity numbers past their RLS.

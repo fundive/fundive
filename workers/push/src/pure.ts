@@ -146,6 +146,29 @@ export function refundApprovedNotificationText(eventTitle: string | null): { tit
 }
 
 /**
+ * Push/inbox copy telling a diver an admin moved their booking to another
+ * event. Names both events and the new date; says so when the event it moved
+ * to was full and the booking is now on its waitlist. Pure so it's testable
+ * without the worker runtime.
+ */
+export function bookingTransferNotificationText(input: {
+  fromTitle: string | null
+  toTitle:   string | null
+  /** The new event's first day, 'YYYY-MM-DD'. */
+  toDay:     string | null
+  waitlisted: boolean
+}): { title: string; body: string } {
+  const from = input.fromTitle ? ` from ${input.fromTitle}` : ''
+  const to = input.toTitle ?? 'another event'
+  const on = input.toDay ? ` on ${formatDayLabel(input.toDay)}` : ''
+  const waitlist = input.waitlisted ? ' That event is full, so you are on its waitlist.' : ''
+  return {
+    title: 'Booking moved',
+    body: `Your booking moved${from} to ${to}${on}.${waitlist} Contact the shop if you have any questions.`,
+  }
+}
+
+/**
  * Splits one optional admin-supplied link into the two places it has to go.
  *
  * The service worker refuses to navigate to anything that isn't a same-origin
