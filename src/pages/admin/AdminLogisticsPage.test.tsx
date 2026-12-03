@@ -26,7 +26,18 @@ const { from, rpc, fetchEventsInRange, fetchUpcomingEventDays, useAuthMock } = v
 }))
 
 vi.mock('../../lib/supabase', () => ({
-  supabase: { from: (...a: unknown[]) => from(...a), rpc: (...a: unknown[]) => rpc(...a) },
+  supabase: {
+    from: (...a: unknown[]) => from(...a),
+    rpc: (...a: unknown[]) => rpc(...a),
+    storage: { from: (bucket: string) => storageFrom(bucket) },
+  },
+}))
+// Card photos: every path signs to a URL naming its bucket and path.
+const storageFrom = vi.fn((bucket: string) => ({
+  createSignedUrls: (paths: string[]) => Promise.resolve({
+    data: paths.map(p => ({ path: p, signedUrl: `https://signed/${bucket}/${p}`, error: null })),
+    error: null,
+  }),
 }))
 
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => useAuthMock() }))
@@ -617,6 +628,27 @@ describe('AdminLogisticsPage — people', () => {
     expect(within(group).getByText(/guide/)).toBeInTheDocument()
   })
 
+  // A second check by eye, on the boat: each diver's card beside their name.
+  it("shows each diver's card photo on their name, the nitrox card on a nitrox dive", async () => {
+    const user = userEvent.setup()
+    fetchEventsInRange.mockResolvedValue([{ ...diveEvent, nitrox_required: true }])
+    mockDay({ profileRows: [
+      { id: 'u1', name: 'Ada', gear_owned: [], cert_level: 'AOW', cert_card_path: 'u1/card.jpg', nitrox_card_path: 'u1/nx.jpg' },
+      { id: 'u2', name: 'Bo',  gear_owned: [], cert_level: 'OW',  cert_card_path: null,          nitrox_card_path: null },
+    ] })
+    renderPage()
+    const people = await openSection(user, /^people/i)
+
+    const ada = within(people).getByText('Ada').closest('span.inline-flex') as HTMLElement
+    expect(await within(ada).findByRole('img', { name: 'Certification card of Ada' }))
+      .toHaveAttribute('src', 'https://signed/cert-cards/u1/card.jpg')
+    expect(within(ada).getByRole('img', { name: 'Nitrox card of Ada' }))
+      .toHaveAttribute('src', 'https://signed/nitrox-cards/u1/nx.jpg')
+    const bo = within(people).getByText('Bo').closest('span.inline-flex') as HTMLElement
+    expect(within(bo).getByText('No card photo')).toBeInTheDocument()
+    expect(within(bo).getByText('No nitrox card')).toBeInTheDocument()
+  })
+
   it('puts a Profile button beside seated and waitlisted names', async () => {
     const user = userEvent.setup()
     mockDay({
@@ -821,6 +853,21 @@ describe('AdminLogisticsPage with no signal', () => {
     const status = screen.getByRole('status')
     expect(status).toHaveTextContent(/no connection/i)
     expect(status).toHaveTextContent(/Aug 15/)
+  })
+
+  // The stored copy keeps no photo paths, so it can't tell a missing card
+  // from one it simply doesn't hold: it shows none rather than flag everyone.
+  it('shows no card photos or flags off the device', async () => {
+    storageFrom.mockClear()
+    const user = userEvent.setup()
+    renderOffline(offlineCtx({ online: false, snapshot: snapshotWith({ [todayKey]: {
+      ...storedBoard,
+      profiles: profiles.map(p => ({ ...p, cert_level: 'AOW', cert_card_path: null })) as unknown as DayBoardData['profiles'],
+    } }) }))
+    const people = await openSection(user, /^people/i)
+    expect(within(people).getByText('Ada')).toBeInTheDocument()
+    expect(within(people).queryByText('No card photo')).not.toBeInTheDocument()
+    expect(storageFrom).not.toHaveBeenCalled()
   })
 
   it('never touches the network when the browser reports no connection', async () => {

@@ -2029,6 +2029,15 @@ export const ja: Messages = {
         accounts: 'この用途のためだけに作った Cloudflare・Supabase・GitHub のアカウントは、最後に閉じます。上の手順にはサインインが必要です。',
       },
     },
+    // イベントページと物流ボードに表示するダイバーの認定カードのサムネイル。
+    cardPhotos: {
+      kind: { cert: '認定カード', nitrox: 'ナイトロックス認定カード', deep: 'ディープ認定カード' },
+      short: { cert: '認定', nitrox: 'ナイトロックス', deep: 'ディープ' },
+      missing: { cert: 'カード写真なし', nitrox: 'ナイトロックスカードなし', deep: 'ディープカードなし' },
+      unavailable: '写真を表示できません',
+      alt: (card: string, name: string) => `${name}の${card}`,
+      open: (card: string, name: string) => `${name}の${card}：原寸で開く`,
+    },
     pricing: {
       title: 'ナイトロックス・器材の料金',
       intro: '次の予約から適用され、再デプロイは不要です。空欄の場合はグレーで表示された既定値が使われます。',

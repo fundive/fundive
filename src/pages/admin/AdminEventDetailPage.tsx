@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { siteConfig } from '../../config/site'
 import { PageLoading } from '../../components/ui/Spinner'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -45,6 +45,10 @@ import type { WaiverDef } from '../../config/waivers'
 import { prereqShortfall, hasShortfall, parseReqDives } from '../../lib/prerequisites'
 import { fetchPrereqContext, type PrereqContext } from '../../lib/event-prereqs'
 import { fetchShopPricing } from '../../lib/shop-pricing'
+import { cardsToCheck, type CardToCheck } from '../../lib/card-photos'
+import { bookingIsDiver } from '../../lib/participants'
+import { useCardPhotoUrls } from '../../hooks/useCardPhotoUrls'
+import { CardThumbs } from '../../components/admin/CardThumbs'
 import { ShareEventButton } from '../../components/ShareEventButton'
 import { AddToGoogleCalendarButton } from '../../components/AddToGoogleCalendarButton'
 import type { AppEvent, Booking, BookingAmendment, BookingDetails, BookingDiscount, Credit, Discount, DiverNote, Payment, PaymentMethod, Profile, EventKind } from '../../types/database'
@@ -310,10 +314,9 @@ export function AdminEventDetailPage() {
   }, [eventId, refreshKey])
 
   // What each registrant's profile doesn't show of the event's prerequisites,
-  // listed for the roster badge. Includes bookings made on the diver's behalf,
-  // which the registration gate doesn't stop: the counter is where those get
-  // checked. A non-diver option has none to meet, and a cancelled booking
-  // won't be at the counter.
+  // listed for the roster badge, whether or not the booking acknowledged it:
+  // the counter is where those get checked. A non-diver option has none to
+  // meet, and a canceled booking won't be at the counter.
   const prereqShortOf = (r: Registrant): string[] => {
     const req = prereqCtx?.byEvent.get(r.booking.event_id)
     if (!prereqCtx || !req || r.booking.status === 'cancelled' || r.booking.details?.nondiver_option) return []
@@ -325,6 +328,20 @@ export function AdminEventDetailPage() {
       ...(s.nitrox ? [ed.prereqNitrox] : []),
     ]
   }
+
+  // Each registrant's card photos (src/lib/card-photos.ts), signed in one go:
+  // the same second check by eye as the badge above, for whoever is diving.
+  const cardsByBooking = useMemo(() => {
+    const m = new Map<string, CardToCheck[]>()
+    if (!event) return m
+    for (const r of registrants) {
+      if (r.booking.status === 'cancelled' || !bookingIsDiver(event, r.booking)) continue
+      m.set(r.booking.id, cardsToCheck(r.profile, event, r.booking.details))
+    }
+    return m
+  }, [event, registrants])
+  const allCards = useMemo(() => [...cardsByBooking.values()].flat(), [cardsByBooking])
+  const cardPhotos = useCardPhotoUrls(allCards)
 
   // Mark every waiver a registrant is currently missing as signed on paper,
   // in person. Records each on the diver's behalf (admin-gated RPC) using their
@@ -597,6 +614,9 @@ export function AdminEventDetailPage() {
       r={r}
       waiverMissing={missingByDiver[r.booking.user_id] ?? []}
       prereqShort={prereqShortOf(r)}
+      cards={cardsByBooking.get(r.booking.id) ?? NO_CARDS}
+      cardUrls={cardPhotos.urls}
+      cardsPending={cardPhotos.pending}
       actorName={(actorId: string | null) => actorLabel(actorNames, actorId, t.admin.actor)}
       waiverState={waiverState}
       addonNames={addonNames}
@@ -1423,11 +1443,17 @@ function registrantBalance(r: Registrant) {
   return { owed, paid, bal: bookingBalance(owed, paid, r.credit, { cancelled: r.booking.status === 'cancelled' }) }
 }
 
-function RegistrantCard({ r, waiverMissing, prereqShort, waiverState, addonNames, roomNames, currency, actorName, onStatusChange, onApproveRefund, onRejectRefund, onEdit, onTransfer, onAddAmendment, discountCatalog, onRequestDiscount, onDecideDiscount, onRecordPayment, onApplyCredit, onVoidPayment, onMarkDepositPaid, onBillToDiver, onRecordGroupPayment, onMarkWaiversInPerson, readOnly }: {
+const NO_CARDS: CardToCheck[] = []
+
+function RegistrantCard({ r, waiverMissing, prereqShort, cards, cardUrls, cardsPending, waiverState, addonNames, roomNames, currency, actorName, onStatusChange, onApproveRefund, onRejectRefund, onEdit, onTransfer, onAddAmendment, discountCatalog, onRequestDiscount, onDecideDiscount, onRecordPayment, onApplyCredit, onVoidPayment, onMarkDepositPaid, onBillToDiver, onRecordGroupPayment, onMarkWaiversInPerson, readOnly }: {
   r: Registrant
   waiverMissing: WaiverDef[]
   /** The event prerequisites this diver's profile doesn't show. */
   prereqShort: string[]
+  /** The card photos to show beside the name (none for a non-diver). */
+  cards: CardToCheck[]
+  cardUrls: Map<string, string>
+  cardsPending: boolean
   waiverState: 'loading' | 'ready' | 'error'
   addonNames: AddonNameMap
   roomNames: RoomNameMap
@@ -1512,6 +1538,13 @@ function RegistrantCard({ r, waiverMissing, prereqShort, waiverState, addonNames
             {expanded ? '▾' : '▸'}
           </span>
         </button>
+        {/* Visible without opening the card: a glance down the roster checks
+            every diver's card against the level the app read. */}
+        {cards.length > 0 && (
+          <span className="shrink-0">
+            <CardThumbs cards={cards} urls={cardUrls} pending={cardsPending} diverName={diverName} size="md" />
+          </span>
+        )}
         <span className="flex-1 min-w-0 text-sm truncate">
           {/* Names stay selectable for copy/paste; clicking one places a
               caret rather than toggling the card (stopPropagation). */}

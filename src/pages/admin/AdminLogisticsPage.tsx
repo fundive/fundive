@@ -33,6 +33,9 @@ import { groupIdByEvent, buildRuns, shareRideWith, rideAlone } from '../../lib/r
 import { amendmentsByBooking } from '../../lib/day-board'
 import { liveOrStored, loadDayBoard, loadDayTransport, type DayBoardSource } from '../../lib/day-board-source'
 import { useAuth } from '../../hooks/useAuth'
+import { useCardPhotoUrls } from '../../hooks/useCardPhotoUrls'
+import { cardsToCheck, type CardToCheck } from '../../lib/card-photos'
+import { CardThumbs } from '../../components/admin/CardThumbs'
 import { useOffline } from '../../hooks/useOffline'
 import { usePackedGear } from '../../hooks/usePackedGear'
 import type { AppEvent, BookingDetails, EventRideGroup, EventVehicle, Profile, Vehicle } from '../../types/database'
@@ -82,16 +85,19 @@ const PIECE_PLAIN = pick(
 
 /**
  * A person's name on the People roster, as plain text to copy, with the
- * Profile button beside it (ProfileButton: none for a row with no profile).
+ * Profile button beside it (ProfileButton: none for a row with no profile)
+ * and, ahead of the name, anything to check about them (`lead`: card photos).
  */
-function PersonChip({ name, profileId, className, children }: {
+function PersonChip({ name, profileId, className, lead, children }: {
   name: string
   profileId: string | null
   className: string
+  lead?: ReactNode
   children?: ReactNode
 }) {
   return (
     <span className={`${className} inline-flex items-center gap-1.5`}>
+      {lead}
       <span className="select-text">{children ?? name}</span>
       <ProfileButton profileId={profileId} name={name} />
     </span>
@@ -416,6 +422,21 @@ export function AdminLogisticsPage() {
   )
   const dayDiverCount = seatedRoster.filter(p => p.isDiver).length
   const dayNonDiverCount = seatedRoster.length - dayDiverCount
+  // Each seated diver's card photos (src/lib/card-photos.ts), beside their name
+  // on the People tab. Signed only while that tab shows a live board: the
+  // offline copy stores no photo paths, and has no network to sign with.
+  const showCards = section === 'people' && boardSource === 'live'
+  const cardsByBooking = useMemo(() => {
+    const m = new Map<string, CardToCheck[]>()
+    for (const g of groups ?? []) {
+      for (const r of partitionByWaitlist(g.rows).seated) {
+        if (bookingIsDiver(g.event, r.booking)) m.set(r.booking.id, cardsToCheck(r.profile, g.event, r.booking.details))
+      }
+    }
+    return m
+  }, [groups])
+  const allCards = useMemo(() => [...cardsByBooking.values()].flat(), [cardsByBooking])
+  const cardPhotos = useCardPhotoUrls(allCards, showCards, reconnects)
   // Divers who still owe — for the whole-day summary and each event's list.
   const currency = (groups ?? [])[0]?.event.currency ?? siteConfig.locale.currency
   const dueRowsFor = (rows: DiverGearRow[]) => rows.flatMap(r => {
@@ -726,8 +747,12 @@ export function AdminLogisticsPage() {
                 const chip = (r: DiverGearRow, className: string) => {
                   const name = personName(r.profile?.name) || tp.noProfile
                   const option = nondiverLabel(r.booking)
+                  const cards = showCards ? cardsByBooking.get(r.booking.id) ?? [] : []
                   return (
-                    <PersonChip key={r.booking.id} name={name} profileId={r.profile?.id ?? null} className={className}>
+                    <PersonChip key={r.booking.id} name={name} profileId={r.profile?.id ?? null} className={className}
+                      lead={cards.length > 0
+                        ? <CardThumbs cards={cards} urls={cardPhotos.urls} pending={cardPhotos.pending} diverName={name} />
+                        : undefined}>
                       {option ? <>{name}<span className="opacity-75"> · {option}</span></> : undefined}
                     </PersonChip>
                   )

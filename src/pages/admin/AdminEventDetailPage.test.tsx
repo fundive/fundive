@@ -18,7 +18,15 @@ vi.mock('../../lib/supabase', () => ({
     from: (...a: unknown[]) => from(...a),
     rpc: (...a: unknown[]) => rpc(...a),
     functions: { invoke: (...a: unknown[]) => invoke(...a) },
+    storage: { from: (bucket: string) => storageFrom(bucket) },
   },
+}))
+// Card photos: every path signs to a URL naming its bucket and path.
+const storageFrom = vi.fn((bucket: string) => ({
+  createSignedUrls: (paths: string[]) => Promise.resolve({
+    data: paths.map(p => ({ path: p, signedUrl: `https://signed/${bucket}/${p}`, error: null })),
+    error: null,
+  }),
 }))
 
 const toastSuccess = vi.fn()
@@ -188,6 +196,41 @@ describe('AdminEventDetailPage', () => {
     // whole reason the row needs a dedicated toggle.
     await user.click(screen.getByText('Ada Lovelace'))
     expect(screen.getByText(/PADI AOW/)).toBeInTheDocument()
+  })
+
+  // A second check by eye on the certification the app read from what the
+  // diver typed: their card beside the name, without opening the row.
+  it("shows each diver's card photo beside their name, and flags a missing one", async () => {
+    fetchEventsForBookings.mockResolvedValue(new Map([
+      ['dive_x', { id: 'dive_x', type: 'dive', title: 'Boat dive', start_time: new Date().toISOString(), end_time: null, currency: 'TWD', nitrox_required: false }],
+    ]))
+    const booking = (id: string, user_id: string, details: Record<string, unknown> = {}) => ({
+      id, user_id, status: 'confirmed', created_at: '2026-04-20',
+      event_id: 'dive_x', notes: null, refund_requested_at: null,
+      details: { gear: { rent: false }, ...details },
+    })
+    const bookings = [
+      booking('b1', 'u1'),
+      booking('b2', 'u2'),
+      booking('b3', 'u3', { nondiver_option: { id: 'nd', label: 'Snorkeler' } }),
+    ]
+    const profiles = [
+      { id: 'u1', name: 'Ola Openwater', cert_level: 'OW',  uncertified: false, cert_card_path: 'u1/card.jpg', contact_method: null, contact_id: null },
+      { id: 'u2', name: 'Ada Advanced',  cert_level: 'AOW', uncertified: false, cert_card_path: null,          contact_method: null, contact_id: null },
+      { id: 'u3', name: 'Sam Snorkel',   cert_level: 'OW',  uncertified: false, cert_card_path: 'u3/card.jpg', contact_method: null, contact_id: null },
+    ]
+    from.mockImplementation((table: string) => {
+      if (table === 'bookings') return mockQueryBuilder({ data: bookings })
+      if (table === 'profiles') return mockQueryBuilder({ data: profiles })
+      return mockQueryBuilder({ data: [] })
+    })
+    renderAt('/admin/events/dive_x')
+
+    const photo = await screen.findByRole('img', { name: 'Certification card of Ola Openwater' })
+    expect(photo).toHaveAttribute('src', 'https://signed/cert-cards/u1/card.jpg')
+    expect(screen.getByText('No card photo')).toBeInTheDocument()
+    // The snorkeler isn't diving, so carries no card to check.
+    expect(screen.getAllByRole('img')).toHaveLength(1)
   })
 
   // The incident: an Open Water diver without nitrox on an AOW + nitrox boat
