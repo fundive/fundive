@@ -3,76 +3,14 @@ import type { ShopPricing } from './pricing'
 import { surchargeRateFor, type PaymentMethodDetails } from './payment-method-format'
 import type { AppEvent, BookingDetails, PaymentMethod } from '../types/database'
 import { t } from '../i18n'
+import { buildChargeLines, chargesTotal, type BuildChargesInput, type ChargeLine } from './charge-lines'
 
-export type ChargeKind =
-  | 'base'
-  | 'gear'
-  | 'room'
-  | 'addon'
-  | 'transport'
-  | 'nitrox_course'
-  | 'surcharge'
-  | 'adjustment'
+export type { ChargeKind, ChargeLine, BuildChargesInput } from './charge-lines'
+export { chargesTotal } from './charge-lines'
 
-/** One line of a booking's itemized charge breakdown. Snapshotted into
- *  bookings.details.charges at registration so later catalog price changes
- *  can't retroactively alter what a diver was charged. */
-export interface ChargeLine {
-  kind: ChargeKind
-  label: string
-  amount: number
-}
-
-export interface BuildChargesInput {
-  base: number
-  /** The non-diver option this person registered under, if any. Its name
-   *  labels the base line, so the breakdown says what the fee was for. */
-  nondiverLabel?: string | null
-  /** Per-item gear lines; `amount` is the item's price already multiplied by
-   *  the number of dive days. */
-  gear?: Array<{ item: string; amount: number }>
-  /** Dive-day count, only used to suffix gear labels (" (x3 days)"). */
-  gearDays?: number
-  room?: { label: string; amount: number } | null
-  addons?: Array<{ label: string; amount: number }>
-  transport?: number
-  nitroxCourse?: number
-  surcharge?: { label: string; amount: number } | null
-}
-
-/**
- * Assemble the ordered charge lines from already-resolved amounts. The single
- * source of truth for line order and labels — fed both by the register forms
- * (snapshot) and by resolveCharges (display-time recompute for old bookings).
- * Base is always shown; every other line is dropped when it's zero/empty.
- */
+/** The charge lines, labelled in the app's language. See ./charge-lines.ts. */
 export function buildCharges(input: BuildChargesInput): ChargeLine[] {
-  const baseLabel = input.nondiverLabel ? t.chargeLines.nondiverBase(input.nondiverLabel) : t.chargeLines.base
-  const lines: ChargeLine[] = [{ kind: 'base', label: baseLabel, amount: input.base }]
-  const daySuffix = input.gearDays && input.gearDays > 1 ? ` (x${input.gearDays} days)` : ''
-  for (const g of input.gear ?? []) {
-    if (g.amount > 0) lines.push({ kind: 'gear', label: `Gear: ${g.item}${daySuffix}`, amount: g.amount })
-  }
-  if (input.room && input.room.amount > 0) {
-    lines.push({ kind: 'room', label: `Room: ${input.room.label}`, amount: input.room.amount })
-  }
-  for (const a of input.addons ?? []) {
-    if (a.amount > 0) lines.push({ kind: 'addon', label: `Add-on: ${a.label}`, amount: a.amount })
-  }
-  if (input.transport && input.transport > 0) {
-    lines.push({ kind: 'transport', label: t.chargeLines.transport, amount: input.transport })
-  }
-  if (input.nitroxCourse && input.nitroxCourse > 0) {
-    lines.push({ kind: 'nitrox_course', label: t.chargeLines.nitroxCourse, amount: input.nitroxCourse })
-  }
-  if (input.surcharge && input.surcharge.amount > 0) {
-    lines.push({ kind: 'surcharge', label: input.surcharge.label, amount: input.surcharge.amount })
-  }
-  return lines
-}
-
-export function chargesTotal(lines: ChargeLine[]): number {
-  return lines.reduce((s, l) => s + l.amount, 0)
+  return buildChargeLines(input, t.chargeLines)
 }
 
 /** The line item for a method's surcharge, or null when it carries none. Every
@@ -103,8 +41,8 @@ export interface ResolveChargesInput {
   /** payment_methods.key -> the row, for the surcharge line's rate and label.
    *  Absent (or a key the shop has since deleted) means no surcharge line. */
   paymentMethods?: Map<string, PaymentMethod>
-  /** Gear and nitrox course prices. Only for old bookings; defaults to the
-   *  config's, and the adjustment line ties the result to the recorded total. */
+  /** The shop's current gear and nitrox course prices (fetchShopPricing). Only
+   *  for old bookings, like the maps above; the config's when omitted. */
   pricing?: ShopPricing
 }
 

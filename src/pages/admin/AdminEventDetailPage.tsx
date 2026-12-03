@@ -44,6 +44,7 @@ import { missingWaivers, fetchEventWaiverOverrides, fetchSignaturesForDivers, fe
 import type { WaiverDef } from '../../config/waivers'
 import { prereqShortfall, hasShortfall, parseReqDives } from '../../lib/prerequisites'
 import { fetchPrereqContext, type PrereqContext } from '../../lib/event-prereqs'
+import { fetchShopPricing } from '../../lib/shop-pricing'
 import { ShareEventButton } from '../../components/ShareEventButton'
 import { AddToGoogleCalendarButton } from '../../components/AddToGoogleCalendarButton'
 import type { AppEvent, Booking, BookingAmendment, BookingDetails, BookingDiscount, Credit, Discount, DiverNote, Payment, PaymentMethod, Profile, EventKind } from '../../types/database'
@@ -220,7 +221,7 @@ export function AdminEventDetailPage() {
       const methodKeys = [...new Set(bookings
         .map(b => (b.details as BookingDetails).payment_method)
         .filter((k): k is string => !!k))]
-      const [addonRes, roomRes, methodRes] = await Promise.all([
+      const [addonRes, roomRes, methodRes, pricing] = await Promise.all([
         addonIds.length
           ? supabase.from('addons').select('id, display_title, admin_title, price').in('id', addonIds)
           : Promise.resolve({ data: [] as { id: string; display_title: string | null; admin_title: string | null; price: number | null }[] }),
@@ -230,6 +231,7 @@ export function AdminEventDetailPage() {
         methodKeys.length
           ? supabase.from('payment_methods').select('*').in('key', methodKeys)
           : Promise.resolve({ data: [] as PaymentMethod[] }),
+        fetchShopPricing(),
       ])
       if (cancelled) return
       const addonNameMap = new Map((addonRes.data ?? []).map(a => [a.id, a.display_title || a.admin_title || a.id]))
@@ -250,7 +252,7 @@ export function AdminEventDetailPage() {
         amendments: amendmentsByBooking.get(b.id) ?? [],
         discounts: discountsByBooking.get(b.id) ?? [],
         diverNotes: diverNotesByUser.get(b.user_id) ?? [],
-        charges: resolveCharges({ details: b.details as BookingDetails, event: ev, roomPrices, addonPrices, paymentMethods }),
+        charges: resolveCharges({ details: b.details as BookingDetails, event: ev, roomPrices, addonPrices, paymentMethods, pricing }),
         credit: openCreditForBooking(credits, b.id),
         feeKept: cancellationKept(netPaid(paymentsByBooking.get(b.id) ?? []), returnedCredits, b.id),
         spendable: credits

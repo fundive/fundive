@@ -28,7 +28,7 @@ import { missingWaivers, fetchEventWaiverOverrides, fetchDiverSignatures, fetchW
 import { WaiverSignDialog } from '../waivers/WaiverSignDialog'
 import type { WaiverDef } from '../../config/waivers'
 import { uploadCertCard } from '../../lib/cert-card'
-import { prereqShortfall, parseReqDives, type PrereqShortfall } from '../../lib/prerequisites'
+import { prereqShortfall, hasShortfall, parseReqDives, NO_SHORTFALL, type DiverQualifications, type PrereqShortfall } from '../../lib/prerequisites'
 import { fetchPrereqContext, type PrereqContext } from '../../lib/event-prereqs'
 import { uploadNitroxCard } from '../../lib/nitrox-card'
 import { uploadDeepCard } from '../../lib/deep-card'
@@ -720,9 +720,12 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   // count, nitrox), judged by the same rule create-registration applies
   // (src/lib/prerequisites.ts) against what the diver has entered on this form.
   // Where they fall short we warn and let them acknowledge (bring proof) rather
-  // than hard-block; the server refuses the booking without that stamp. Only a
-  // diver registering themselves is asked, and only when diving: a snorkeler
-  // on a boat dive needs no AOW.
+  // than hard-block; the server refuses the booking without that stamp. Every
+  // diver on the booking is judged: the primary against what this form says,
+  // each extra diver a parent picked against their own profile. Whoever is
+  // booking acknowledges for all of them, an admin or a parent included. Only
+  // divers are held to it (a snorkeler on a boat dive needs no AOW), and an
+  // admin editing an existing booking isn't registering anyone.
   const [prereqCtx, setPrereqCtx] = useState<PrereqContext | null>(null)
   // The load failed: the diver is asked to acknowledge whatever the event
   // requires, rather than meet a 422 from the server with nothing to tick.
@@ -730,20 +733,39 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   const [prereqAck, setPrereqAck] = useState(false)
   const [nitroxAck, setNitroxAck] = useState(false)
   const eventPrereqs = prereqCtx?.byEvent.get(event.id) ?? null
-  const shortfall: PrereqShortfall = (!isOnBehalfOf && participant === DIVER && prereqCtx)
-    ? prereqShortfall(
-        { uncertified, cert_level: certLevel, logged_dives: loggedDives, nitrox_certified: nitroxCertified },
-        eventPrereqs,
-        prereqCtx.ladder,
-        { nitroxCourse: showNitroxAddon && addNitroxCourse },
-      )
-    : { cert: false, dives: false, nitrox: false }
+  // Every extra diver shares the lead's details, the nitrox course included.
+  const nitroxCourseTaken = showNitroxAddon && addNitroxCourse
+  const judge = (diving: boolean, diver: DiverQualifications): PrereqShortfall =>
+    (!isEdit && diving && prereqCtx)
+      ? prereqShortfall(diver, eventPrereqs, prereqCtx.ladder, { nitroxCourse: nitroxCourseTaken })
+      : NO_SHORTFALL
+  const shortfall = judge(participant === DIVER,
+    { uncertified, cert_level: certLevel, logged_dives: loggedDives, nitrox_certified: nitroxCertified })
+  const others = additionalTargets.map(tg => ({
+    target: tg,
+    diving: participantFor(tg.id) === DIVER,
+    shortfall: judge(participantFor(tg.id) === DIVER, tg),
+  }))
+  // A failed load asks every diver's booker to acknowledge whatever applies.
+  const prereqUnknown = !isEdit && prereqLoadFailed && (participant === DIVER || others.some(o => o.diving))
   // Certification and logged dives are settled on step 2, beside the answers
   // they compare; nitrox on step 3, beside the course that can meet it.
-  const prereqUnknown = !isOnBehalfOf && participant === DIVER && prereqLoadFailed
-  const prereqMismatch = prereqUnknown || shortfall.cert || shortfall.dives
+  const prereqMismatch = prereqUnknown || [shortfall, ...others.map(o => o.shortfall)].some(s => s.cert || s.dives)
+  const nitroxMismatch = [shortfall, ...others.map(o => o.shortfall)].some(s => s.nitrox)
+  // Whose shortfalls to name: just the diver's own when they book themselves alone.
+  const namedShortfalls = [
+    { id: 'primary', name: fullName.trim() || profile?.name || '', shortfall, dives: loggedDives },
+    ...others.map(o => ({ id: o.target.id, name: o.target.name ?? '', shortfall: o.shortfall, dives: o.target.logged_dives ?? 0 })),
+  ].filter(x => hasShortfall(x.shortfall))
+  // Booking for someone else: each line says whose it is, and the booker
+  // acknowledges for them.
+  const forOthers = isOnBehalfOf || others.length > 0
+  const whose = (name: string, line: string) => forOthers && name ? t.register.prereq.forDiver(name, line) : line
+  const prereqAckLabel = forOthers
+    ? t.register.prereq.ackForOthers(siteConfig.identity.shortName)
+    : t.register.prereq.ack(siteConfig.identity.shortName)
   const prereqBlocked = prereqMismatch && !prereqAck
-  const nitroxPrereqBlocked = shortfall.nitrox && !nitroxAck
+  const nitroxPrereqBlocked = nitroxMismatch && !nitroxAck
   // Also held at Confirm: a draft resumed on step 4, or prerequisites that
   // loaded after the diver passed steps 2 and 3, skip the Next gates.
   const prereqAcksMissing = prereqBlocked || nitroxPrereqBlocked
@@ -807,7 +829,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
       savedAt: Date.now(),
       step,
       fullName, dob, nationality, gender, idNumber,
-      contactMethod, contactId, certAgency, certLevel, uncertified, loggedDives,
+      contactMethod, contactId, certAgency, certLevel, uncertified, certCardAck, loggedDives,
       nitroxCertified, deepCertified, emergencyName, emergencyPhone,
       guestEmail, guestAgreedTerms,
       gearChoice, gearHelpNote, editedGearItems,
@@ -821,7 +843,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
     return () => clearTimeout(t)
   }, [
     draftKey, step, fullName, dob, nationality, gender, idNumber,
-    contactMethod, contactId, certAgency, certLevel, uncertified, loggedDives,
+    contactMethod, contactId, certAgency, certLevel, uncertified, certCardAck, loggedDives,
     nitroxCertified, deepCertified, emergencyName, emergencyPhone,
     guestEmail, guestAgreedTerms, gearChoice, gearHelpNote, editedGearItems,
     shoeSize, heightCm, weightKg, roomId, roomNotes, addonIds,
@@ -846,6 +868,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
     setCertAgency(d.certAgency)
     setCertLevel(d.certLevel)
     setUncertified(d.uncertified)
+    setCertCardAck(d.certCardAck)
     setLoggedDives(d.loggedDives)
     setNitroxCertified(d.nitroxCertified)
     setDeepCertified(d.deepCertified)
@@ -975,15 +998,15 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   }, [event.id, event.has_transport])
 
   // Load the event's prerequisites and the ladder that ranks the diver's level.
-  // Best-effort: on failure no warning shows, and the server still enforces.
+  // On failure the booker is asked to acknowledge anyway (prereqUnknown).
   useEffect(() => {
-    if (isOnBehalfOf) return
+    if (isEdit) return
     let cancelled = false
     fetchPrereqContext([event.id])
       .then(ctx => { if (!cancelled) setPrereqCtx(ctx) })
       .catch(() => { if (!cancelled) setPrereqLoadFailed(true) })
     return () => { cancelled = true }
-  }, [event.id, isOnBehalfOf])
+  }, [event.id, isEdit])
 
   // Waivers the diver still needs for this event. Only computed for a diver
   // registering themselves (the e-signature is signed as auth.uid(), so it
@@ -1340,7 +1363,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
         : initialDetails?.cert_card_ack_at,
       // Diver ticked the acknowledgment for every event prerequisite they
       // don't currently meet (Confirm is disabled until they have).
-      prereq_acked_at: (prereqMismatch || shortfall.nitrox) && !prereqAcksMissing
+      prereq_acked_at: (prereqUnknown || hasShortfall(shortfall)) && !prereqAcksMissing
         ? new Date().toISOString()
         : initialDetails?.prereq_acked_at,
     }
@@ -1358,6 +1381,12 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
       total: m.total,
       pay_deposit_only: m.hasDeposit ? payDepositOnly : false,
       deposit: m.hasDeposit ? m.depositNow : undefined,
+      // This diver's own shortfall, acknowledged by whoever is booking.
+      prereq_acked_at: (() => {
+        const o = others.find(x => x.target.id === m.target.id)
+        const needs = !!o && ((prereqUnknown && o.diving) || hasShortfall(o.shortfall))
+        return needs && !prereqAcksMissing ? new Date().toISOString() : undefined
+      })(),
     })
 
     if (existingBooking) {
@@ -2032,8 +2061,10 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
                 <p className="text-xs font-semibold text-amber-900">{t.register.prereq.title}</p>
                 <ul className="text-xs text-amber-900 font-medium list-disc pl-4 space-y-0.5">
                   {prereqUnknown && <li>{t.register.prereq.unknown}</li>}
-                  {shortfall.cert && <li>{t.register.prereq.certMismatch(eventPrereqs?.certName ?? t.register.prereq.higherCertFallback)}</li>}
-                  {shortfall.dives && <li>{t.register.prereq.divesMismatch(parseReqDives(eventPrereqs?.req_dives) ?? 0, loggedDives)}</li>}
+                  {namedShortfalls.map(x => [
+                    x.shortfall.cert && <li key={`${x.id}-cert`}>{whose(x.name, t.register.prereq.certMismatch(eventPrereqs?.certName ?? t.register.prereq.higherCertFallback))}</li>,
+                    x.shortfall.dives && <li key={`${x.id}-dives`}>{whose(x.name, t.register.prereq.divesMismatch(parseReqDives(eventPrereqs?.req_dives) ?? 0, x.dives))}</li>,
+                  ])}
                 </ul>
                 <label className="flex items-start gap-2 text-xs text-amber-900 font-medium border-t border-amber-300 pt-2">
                   <input
@@ -2042,9 +2073,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
                     onChange={e => setPrereqAck(e.target.checked)}
                     className="accent-brand-900 mt-0.5"
                   />
-                  <span>
-                    {t.register.prereq.ack(siteConfig.identity.shortName)}
-                  </span>
+                  <span>{prereqAckLabel}</span>
                 </label>
               </div>
             )}
@@ -2325,10 +2354,12 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
             </label>
           )}
 
-          {shortfall.nitrox && (
+          {nitroxMismatch && (
             <div className="bg-amber-50 border border-amber-300 rounded-lg p-3 space-y-2">
               <p className="text-xs font-semibold text-amber-900">{t.register.prereq.title}</p>
-              <p className="text-xs text-amber-900 font-medium">{t.register.prereq.nitroxMismatch}</p>
+              {namedShortfalls.filter(x => x.shortfall.nitrox).map(x => (
+                <p key={x.id} className="text-xs text-amber-900 font-medium">{whose(x.name, t.register.prereq.nitroxMismatch)}</p>
+              ))}
               <label className="flex items-start gap-2 text-xs text-amber-900 font-medium border-t border-amber-300 pt-2">
                 <input
                   type="checkbox"
@@ -2336,7 +2367,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
                   onChange={e => setNitroxAck(e.target.checked)}
                   className="accent-brand-900 mt-0.5"
                 />
-                <span>{t.register.prereq.ack(siteConfig.identity.shortName)}</span>
+                <span>{prereqAckLabel}</span>
               </label>
             </div>
           )}
@@ -2352,6 +2383,13 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
           {prereqAcksMissing && (
             <p className="text-xs bg-amber-50 border border-amber-300 rounded-lg p-2 text-amber-900 font-medium">
               {t.register.prereq.ackOnEarlierStep}
+            </p>
+          )}
+          {/* A draft resumed here restores the bring-your-card agreement but
+              not a picked photo, which can't be drafted. */}
+          {certPhotoBlocked && (
+            <p className="text-xs bg-amber-50 border border-amber-300 rounded-lg p-2 text-amber-900 font-medium">
+              {t.register.cert.cardOnEarlierStep}
             </p>
           )}
 
@@ -2633,7 +2671,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
             {t.register.next}
           </button>
         ) : (
-          <button onClick={submit} disabled={saving || pastBlocked || prereqAcksMissing || (!isOnBehalfOf && !!cancelPolicy && !policyAcked) || (isGuest && guestAccountIncomplete)}
+          <button onClick={submit} disabled={saving || pastBlocked || prereqAcksMissing || certPhotoBlocked || (!isOnBehalfOf && !!cancelPolicy && !policyAcked) || (isGuest && guestAccountIncomplete)}
             className="bg-brand-900 hover:bg-brand-950 disabled:opacity-60 disabled:cursor-wait text-white text-sm font-semibold py-2 px-4 rounded-lg inline-flex items-center gap-2">
             {saving && (
               <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" aria-hidden="true" />

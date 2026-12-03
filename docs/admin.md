@@ -80,8 +80,9 @@ All routes are also wrapped by `ProtectedRoute` — see
   "Check: AOW, nitrox" on an Open Water diver booked onto an
   AOW + nitrox boat dive. It shows whether or not the diver
   acknowledged the shortfall; hover for which. A booking made on the
-  diver's behalf never asked them to acknowledge it, so this is where
-  staff catch those. Verify the card or logbook at the counter. The
+  diver's behalf was acknowledged by whoever booked it (an admin or a
+  parent), not the diver, and every level is self-reported, so this is
+  where staff catch those. Verify the card or logbook at the counter. The
   rule is the one registration uses; see
   [events-and-bookings.md § Registration resilience & eligibility](./events-and-bookings.md#registration-resilience-eligibility).
 - **Per-registrant actions:**

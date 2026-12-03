@@ -24,7 +24,7 @@ import { MeasureRow } from './MeasureRow'
 import { numOrNullStr } from '../../lib/units'
 import { INPUT_REGISTER, pick } from '../../styles/tokens'
 import { ShoeSizeField } from '../ShoeSizeField'
-import { prereqShortfall, hasShortfall, parseReqDives, type PrereqShortfall } from '../../lib/prerequisites'
+import { prereqShortfall, hasShortfall, parseReqDives, NO_SHORTFALL, type PrereqShortfall } from '../../lib/prerequisites'
 import { fetchPrereqContext, type PrereqContext } from '../../lib/event-prereqs'
 import type { WaiverDef } from '../../config/waivers'
 import type { AppEvent, Booking, BookingDetails, Database, NondiverOption, PaymentMethod, Profile } from '../../types/database'
@@ -333,12 +333,12 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
 
   // Each event's prerequisites (certification, logged dives, nitrox), judged by
   // the rule create-registration applies (src/lib/prerequisites.ts). Settled on
-  // step 4, once the nitrox course choices are made: the diver acknowledges
-  // every shortfall in one tick, and the server refuses a booking that falls
-  // short without it. Only the diver's own diving bookings are held to it, as
-  // in the single-event form; a booking for a linked child goes on-behalf.
-  // Logged dives aren't asked here, so the count on file is what's compared,
-  // as the server does.
+  // step 4, once the nitrox course choices are made: whoever is booking
+  // acknowledges every shortfall in one tick, and the server refuses a booking
+  // that falls short without it. Every diving row is held to it: the booker's
+  // own against what this form says, a linked child's against the child's
+  // profile, as the server reads it. Logged dives aren't asked here, so the
+  // count on file is what's compared, as the server does.
   const [prereqCtx, setPrereqCtx] = useState<PrereqContext | null>(null)
   // The load failed: every diving row asks for the acknowledgment, rather than
   // leave the diver facing a 422 with nothing to tick.
@@ -353,19 +353,26 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rideEventKey])
-  const NO_SHORTFALL: PrereqShortfall = { cert: false, dives: false, nitrox: false }
-  const ownDive = (ev: AppEvent) => (forDiverByEvent[ev.id] ?? null) === null && participantOf(ev) === DIVER
+  const diving = (ev: AppEvent) => participantOf(ev) === DIVER
+  /** The linked child a row is booked for, or null for the booker's own. */
+  const childFor = (ev: AppEvent) => {
+    const id = forDiverByEvent[ev.id] ?? null
+    return id ? childById.get(id) ?? null : null
+  }
   const shortfallFor = (ev: AppEvent): PrereqShortfall => {
-    if (!prereqCtx || !ownDive(ev)) return NO_SHORTFALL
-    const showNitroxAddon = ev.nitrox_required && !(profile?.nitrox_certified ?? false)
+    if (!prereqCtx || !diving(ev)) return NO_SHORTFALL
+    const child = childFor(ev)
+    // As eventBreakdowns offers it: the course is offered to whoever isn't certified.
+    const showNitroxAddon = ev.nitrox_required && !((child ?? profile)?.nitrox_certified ?? false)
     return prereqShortfall(
-      { uncertified, cert_level: certLevel, logged_dives: profile?.logged_dives ?? 0, nitrox_certified: nitroxCertified },
+      child ?? { uncertified, cert_level: certLevel, logged_dives: profile?.logged_dives ?? 0, nitrox_certified: nitroxCertified },
       prereqCtx.byEvent.get(ev.id) ?? null,
       prereqCtx.ladder,
       { nitroxCourse: showNitroxAddon && !!choicesById[ev.id]?.addNitroxCourse },
     )
   }
-  const needsPrereqAck = (ev: AppEvent) => ownDive(ev) && (prereqLoadFailed || hasShortfall(shortfallFor(ev)))
+  const needsPrereqAck = (ev: AppEvent) => diving(ev) && (prereqLoadFailed || hasShortfall(shortfallFor(ev)))
+  const bookingForOthers = cart.some(ev => childFor(ev) !== null)
   const shortfalls = cart
     .filter(needsPrereqAck)
     .map(ev => ({ ev, shortfall: shortfallFor(ev) }))
@@ -1009,13 +1016,16 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
                 <p className="text-xs font-semibold text-amber-900">{t.register.prereq.title}</p>
                 {shortfalls.map(({ ev, shortfall }) => {
                   const req = prereqCtx?.byEvent.get(ev.id)
+                  const child = childFor(ev)
                   return (
                     <div key={ev.id}>
-                      <p className="text-xs font-semibold text-amber-900">{ev.title}</p>
+                      <p className="text-xs font-semibold text-amber-900">
+                        {child?.name ? t.register.prereq.forDiver(child.name, ev.title) : ev.title}
+                      </p>
                       <ul className="text-xs text-amber-900 font-medium list-disc pl-4 space-y-0.5">
                         {prereqLoadFailed && <li>{t.register.prereq.unknown}</li>}
                         {shortfall.cert && <li>{t.register.prereq.certMismatch(req?.certName ?? t.register.prereq.higherCertFallback)}</li>}
-                        {shortfall.dives && <li>{t.register.prereq.divesMismatch(parseReqDives(req?.req_dives) ?? 0, profile?.logged_dives ?? 0)}</li>}
+                        {shortfall.dives && <li>{t.register.prereq.divesMismatch(parseReqDives(req?.req_dives) ?? 0, (child ?? profile)?.logged_dives ?? 0)}</li>}
                         {shortfall.nitrox && <li>{t.register.prereq.nitroxMismatch}</li>}
                       </ul>
                     </div>
@@ -1028,7 +1038,11 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
                     onChange={e => setPrereqAck(e.target.checked)}
                     className="accent-brand-900 mt-0.5"
                   />
-                  <span>{t.register.prereq.ack(siteConfig.identity.shortName)}</span>
+                  <span>
+                    {bookingForOthers
+                      ? t.register.prereq.ackForOthers(siteConfig.identity.shortName)
+                      : t.register.prereq.ack(siteConfig.identity.shortName)}
+                  </span>
                 </label>
               </div>
             )}

@@ -552,7 +552,7 @@ interface BookingDetails {
   charges?: ChargeLine[]            // itemized snapshot — see below
   cancellation_policy_acked_at?: string  // gate for submit when policy attached
   cert_card_ack_at?: string         // cert-card photo deferred, terms accepted
-  prereq_acked_at?: string          // unmet prerequisite acknowledged
+  prereq_acked_at?: string          // unmet prerequisite acknowledged (by the diver, or by whoever booked them)
 }
 ```
 
@@ -576,11 +576,14 @@ edits to `notes`/`details` don't reset the diver's prior ack.
 
 **`charges` (`ChargeLine[]`)** — the itemized breakdown behind `total`
 (base, per-item gear, room, each add-on, transport, nitrox course, card
-surcharge), each `{ kind, label, amount }`. Built once by `buildCharges()`
-in `src/lib/booking-charges.ts` at registration and rendered from the
+surcharge), each `{ kind, label, amount }`. Built once at registration by
+`create-registration`, through the pure `buildChargeLines()` in
+`src/lib/charge-lines.ts`, from the catalog rows it priced the booking with
+(the client's lines are discarded), and rendered from the
 snapshot everywhere: the PDF/email, the diver's Bookings/Payments pages,
 and the admin event + per-diver views (via the shared `<ChargeBreakdown>`
 and `BookingPaymentsBlock`). Bookings created before this field existed
 have no snapshot; `resolveCharges()` reconstructs their lines from the
-stored selections using *current* catalog prices (so the figures can
-drift) — it never mutates stored rows.
+stored selections using *current* catalog prices, gear and nitrox course
+prices included from `shop_pricing` (so the figures can drift) — it never
+mutates stored rows.

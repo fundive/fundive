@@ -80,7 +80,7 @@ interface MockOpts {
   /** The nondiver_options row the posted id resolves to. */
   nondiverOption?: { id: string; label: string; price: number; deposit_amount: number | null; active: boolean } | null
   /** The addons rows the posted add_ons resolve to. */
-  addons?: Array<{ price: number | null; kind: string; deposit_amount: number | null }>
+  addons?: Array<{ id: string; price: number | null; kind: string; deposit_amount: number | null; display_title?: string | null; admin_title?: string | null }>
   /** The shop_pricing row: the shop's own nitrox and gear prices. */
   shopPricing?: { nitrox_course_fee: number | null; nitrox_course_deposit: number | null; gear_prices: Record<string, number> }
 }
@@ -612,7 +612,22 @@ describe('handleRegistration — eligibility gate', () => {
     expect(forged.status).toBe(422)
   })
 
-  it('skips the gate for on-behalf-of bookings (admin can register an uncertified, undeclared diver)', async () => {
+  // Booking on someone's behalf used to skip the gate entirely, so an admin or
+  // a parent could put an Open Water diver on an AOW dive without a word.
+  it("holds an on-behalf booking to the booked diver's prerequisites, acknowledged by the booker", async () => {
+    const owOnAow = { callerRole: 'admin', profileCertLevel: 'OW', prereqCertId: 'cl-aow' } as const
+    const blocked = await handleRegistration(postJson({
+      ...goodBody, target_user_id: 'some-target-uid', details: {},
+    }, { Authorization: 'Bearer admin-jwt' }), makeDeps(owOnAow).deps)
+    expect(blocked.status).toBe(422)
+
+    const acked = await handleRegistration(postJson({
+      ...goodBody, target_user_id: 'some-target-uid', details: { prereq_acked_at: '2026-07-05T00:00:00Z' },
+    }, { Authorization: 'Bearer admin-jwt' }), makeDeps(owOnAow).deps)
+    expect(acked.status).toBe(200)
+  })
+
+  it('lets an admin book an undeclared diver onto an event that asks for nothing', async () => {
     const { deps } = makeDeps({ callerRole: 'admin', profileCertLevel: null, profileUncertified: false })
     const res = await handleRegistration(postJson({
       ...goodBody,
@@ -894,21 +909,33 @@ describe('handleRegistration — email behavior', () => {
     }
   })
 
-  it('forwards the itemized charge snapshot into the PDF payload', async () => {
-    const { deps } = makeDeps()
-    const charges = [
-      { kind: 'base', label: 'Base', amount: 2800 },
-      { kind: 'gear', label: 'Gear: BCD', amount: 400 },
-    ]
+  // The breakdown is rebuilt from catalog prices, never taken from the request:
+  // a form quoting stale prices would otherwise freeze lines that don't add up
+  // to the total billed.
+  it('freezes charge lines built from the catalog, and forwards them to the PDF', async () => {
+    const { deps, captured } = makeDeps({
+      eventPriceId: 'p1', priceStartingAt: 2800, eventDiveDays: 2,
+      addons: [{ id: 'cam', price: 300, kind: 'gear', deposit_amount: null, display_title: 'Camera' }],
+      shopPricing: { nitrox_course_fee: null, nitrox_course_deposit: null, gear_prices: { BCD: 40 } },
+    })
+    const forged = [{ kind: 'base', label: 'Base', amount: 1 }]
     await handleRegistration(postJson({
       ...goodBody,
       email:    'g@example.com',
       password: 'hunter2hunter2',
       turnstile_token: 'tk',
-      details:  { charges, total: 3200 },
+      details:  { charges: forged, total: 1, gear: { rent: true, items: ['BCD'] }, add_ons: ['cam'] },
     }), deps)
+    const expected = [
+      { kind: 'base',  label: 'Base',                amount: 2800 },
+      { kind: 'gear',  label: 'Gear: BCD (x2 days)', amount: 80 },
+      { kind: 'addon', label: 'Add-on: Camera',      amount: 300 },
+    ]
+    const details = captured.bookingInsert[0].details as { charges: unknown; total: number }
+    expect(details.charges).toEqual(expected)
+    expect(details.total).toBe(2800 + 80 + 300)
     const buildPdf = deps.buildPdfBase64 as unknown as { mock: { calls: Array<[{ charges: unknown }]> } }
-    expect(buildPdf.mock.calls[0][0].charges).toEqual(charges)
+    expect(buildPdf.mock.calls[0][0].charges).toEqual(expected)
   })
 
   it('forwards the applied account credit into the PDF payload', async () => {
@@ -1124,9 +1151,9 @@ describe('handleRegistration — email behavior', () => {
     const { deps, captured } = makeDeps({
       eventPriceId: 'p1', priceStartingAt: 10000, priceDeposit: 3000,
       addons: [
-        { price: 8000, kind: 'course', deposit_amount: 2500 },   // Deep specialty: its eLearning
-        { price: 4000, kind: 'course', deposit_amount: null },   // a course with no set deposit: all of it
-        { price: 300,  kind: 'gear',   deposit_amount: 300 },    // a camera rental adds nothing
+        { id: 'deep',    price: 8000, kind: 'course', deposit_amount: 2500 },   // Deep specialty: its eLearning
+        { id: 'course2', price: 4000, kind: 'course', deposit_amount: null },   // a course with no set deposit: all of it
+        { id: 'cam',     price: 300,  kind: 'gear',   deposit_amount: 300 },    // a camera rental adds nothing
       ],
     })
     await handleRegistration(postJson({

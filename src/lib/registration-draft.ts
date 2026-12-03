@@ -24,6 +24,9 @@ export interface RegistrationDraft {
   certAgency: string
   certLevel: string
   uncertified: boolean
+  /** Agreed to bring the physical card instead of uploading a photo. A picked
+   *  photo is a File and can't be drafted, so it isn't restored. */
+  certCardAck: boolean
   loggedDives: number
   nitroxCertified: boolean
   deepCertified: boolean
@@ -177,6 +180,7 @@ function normalizeDraft(v: Partial<RegistrationDraft>): RegistrationDraft {
     certAgency: str(v.certAgency),
     certLevel: str(v.certLevel),
     uncertified: bool(v.uncertified),
+    certCardAck: bool(v.certCardAck),
     loggedDives: typeof v.loggedDives === 'number' && Number.isFinite(v.loggedDives) ? v.loggedDives : 0,
     nitroxCertified: bool(v.nitroxCertified),
     deepCertified: bool(v.deepCertified),

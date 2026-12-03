@@ -1,4 +1,7 @@
 import { supabase } from './supabase'
+import { fetchShopPricing } from './shop-pricing'
+import { CONFIG_PRICING } from './pricing-defaults'
+import type { ShopPricing } from './pricing'
 import type { BookingDetails, PaymentMethod } from '../types/database'
 
 export interface ChargeCatalog {
@@ -6,13 +9,15 @@ export interface ChargeCatalog {
   addonPrices: Map<string, { label: string; amount: number }>
   /** key -> the shop's payment method, for the surcharge line. */
   paymentMethods: Map<string, PaymentMethod>
+  /** The shop's current gear and nitrox course prices. */
+  pricing: ShopPricing
 }
 
 interface RoomRow { id: string; display_title: string | null; admin_title: string | null; added_price: number | null }
 interface AddonRow { id: string; display_title: string | null; admin_title: string | null; price: number | null }
 
 /**
- * Fetch current room / add-on prices and payment methods for the ids referenced
+ * Fetch current room / add-on / gear / nitrox prices and payment methods for the ids referenced
  * by a batch of booking details. Only needed to recompute an itemized breakdown for bookings
  * created before details.charges was snapshotted (see resolveCharges); newer
  * bookings carry their own frozen lines and ignore these maps. Returns empty
@@ -26,7 +31,10 @@ export async function fetchChargeCatalog(
 
   const methodKeys = [...new Set(detailsList.map(d => d?.payment_method).filter((x): x is string => !!x))]
 
-  const [roomRes, addonRes, methodRes] = await Promise.all([
+  // Only a booking with no frozen lines is priced from the catalog at all.
+  const needsPricing = detailsList.some(d => d && !d.charges?.length)
+
+  const [roomRes, addonRes, methodRes, pricing] = await Promise.all([
     roomIds.length
       ? supabase.from('rooms').select('id, display_title, admin_title, added_price').in('id', roomIds)
       : Promise.resolve({ data: [] as RoomRow[] }),
@@ -36,6 +44,7 @@ export async function fetchChargeCatalog(
     methodKeys.length
       ? supabase.from('payment_methods').select('*').in('key', methodKeys)
       : Promise.resolve({ data: [] as PaymentMethod[] }),
+    needsPricing ? fetchShopPricing() : Promise.resolve(CONFIG_PRICING),
   ])
 
   const roomPrices = new Map(
@@ -47,5 +56,5 @@ export async function fetchChargeCatalog(
   const paymentMethods = new Map(
     ((methodRes.data ?? []) as PaymentMethod[]).map(m => [m.key, m]),
   )
-  return { roomPrices, addonPrices, paymentMethods }
+  return { roomPrices, addonPrices, paymentMethods, pricing }
 }

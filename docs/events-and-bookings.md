@@ -158,7 +158,7 @@ The prerequisite rule itself is one function, `prereqShortfall` in
 `src/lib/prerequisites.ts`, read by both forms, by the server and by the
 roster, so they can't disagree about who meets what.
 The on-behalf-of paths (admin, parent) relax the first three further
-still.
+still; the prerequisite acknowledgment they keep, given by whoever books.
 
 ### Gear sizes
 
@@ -311,11 +311,14 @@ price and says so: ticking a discount records a request an admin still has
 to approve, and until they do it changes no figure the diver is shown or
 the booking stores. See [payments.md § Discounts](./payments.md#discounts).
 
-`buildCharges()` in `src/lib/booking-charges.ts` turns these into an
-itemized `ChargeLine[]` that is both shown in the form summary and
-snapshotted onto the booking as `details.charges`, so the breakdown is
-frozen against later price changes (see
-[data-model.md § BookingDetails](./data-model.md#bookingdetails-jsonb-shape)).
+`buildChargeLines()` in `src/lib/charge-lines.ts` turns these into an
+itemized `ChargeLine[]`. The form builds it for its summary
+(`buildCharges()` in `src/lib/booking-charges.ts`); `create-registration`
+builds it again from the catalog rows it priced the booking with, and
+that copy is the one snapshotted onto the booking as `details.charges`.
+The lines therefore always add up to the stored `total`, whatever the
+request said, and the breakdown is frozen against later price changes
+(see [data-model.md § BookingDetails](./data-model.md#bookingdetails-jsonb-shape)).
 
 ### What gets written
 
@@ -456,7 +459,9 @@ server-side so nothing slips through.
   asks.
 
   A diver who names a level without a card on file must likewise accept
-  the bring-your-card terms (`details.cert_card_ack_at`).
+  the bring-your-card terms (`details.cert_card_ack_at`). The saved draft
+  keeps that agreement, but not a picked photo (a file can't be drafted),
+  so a draft resumed on step 4 without either holds Confirm and says why.
   `create-registration` runs the same rule before inserting, through
   `supabase/functions/_shared/registration-eligibility.ts` (pure
   `eligibilityError`). It answers **HTTP 422** and rolls back if a
@@ -465,9 +470,20 @@ server-side so nothing slips through.
   can't skip it by naming an option the event doesn't offer.
 
   Bookings made on someone's behalf (`target_user_id`: admin or parent)
-  bypass the gate, since the diver isn't the one filling in the form.
+  are held to the same rule, judged against the booked diver: the form's
+  answers for the diver it is filled in for, and each further diver a
+  parent picks, or a linked child's cart row, against that diver's own
+  profile. Whoever is booking acknowledges for them, and each line of the
+  warning names whose shortfall it is. Only the booking that falls short
+  carries the stamp. An admin editing an existing booking isn't asked.
   The event roster flags every registrant who falls short, whoever
   booked them; see [admin.md § Event detail](./admin.md#event-detail).
+
+  Prerequisites are judged against what the diver *declares*: a
+  certification level and logged-dive count are self-reported, so the
+  acknowledgment and the roster flag are what stand between a false
+  answer and the boat. The card photo, or the card itself at the counter,
+  is the check.
 - **Resume drafts.** `RegisterForm` autosaves its state to `localStorage` via
   `src/lib/registration-draft.ts` (key prefix `fd_reg_draft_v1`, keyed on
   event + user, 14-day expiry, debounced, skips the first render so it never

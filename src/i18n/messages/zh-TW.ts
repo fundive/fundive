@@ -623,6 +623,7 @@ export const zhTW: Messages = {
       uploadAria: '上傳最高等級證照卡',
       ack: '現在無法上傳嗎？我會在活動當天攜帶實體證照卡。我瞭解若無法提供證照證明，我可能會被拒絕參加且不予退款。',
       onFile: '證照卡已存檔。（如有異動，請至您的個人資料更新。）',
+      cardOnEarlierStep: '請返回前面的步驟上傳證照卡照片，或同意當天攜帶證照卡。',
     },
     nitrox: {
       uploadTitle: '請上傳您的高氧證照卡照片 *',
@@ -641,6 +642,8 @@ export const zhTW: Messages = {
       certMismatch: (cert: string) => `需要 ${cert} 或更高等級的證照，但您填寫的證照無法確認符合此條件。`,
       nitroxMismatch: '需要高氧（Nitrox）證照，或在此報名加購高氧課程。',
       unknown: '目前無法確認此活動的報名條件。若活動要求您尚未具備的證照、潛水次數或高氧資格，店家會請您出示證明。',
+      forDiver: (name: string, line: string) => `${name}：${line}`,
+      ackForOthers: (shop: string) => `我瞭解我所報名潛水員的這些條件。他們會在活動當天出示證明，或由我先與 ${shop} 聯絡。若未達報名條件，潛水員可能會被拒絕參加且不予退款。`,
       ackOnEarlierStep: '報名前，請返回前面的步驟確認此活動的報名條件。',
       divesMismatch: (req: number, have: number) => `至少需要 ${req} 次潛水紀錄（您填寫了 ${have} 次）。`,
       ack: (shop: string) => `我瞭解此項條件。我會在活動當天出示證明，或先與 ${shop} 聯絡。若未達報名條件，我可能會被拒絕參加且不予退款。`,

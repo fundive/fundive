@@ -303,6 +303,48 @@ describe('MultiRegisterForm parent diver picker', () => {
     expect(dobInput).toHaveAttribute('placeholder', 'YYYY-MM-DD')
   })
 
+  // A row booked for a linked child used to skip the prerequisite check.
+  it("judges a child's row against the child's profile, and the parent acknowledges for them", async () => {
+    const owChild: Profile = { ...childProfile, cert_level: 'OW' }
+    from.mockImplementation((table: string) => {
+      if (table === 'profiles') return mockQueryBuilder({ data: [owChild] })
+      if (table === 'events') return mockQueryBuilder({ data: ['e1', 'e2'].map(id => ({ id, prereq_cert_id: 'cl-aow', req_dives: null, nitrox_required: false })) })
+      if (table === 'cert_levels') return mockQueryBuilder({ data: [
+        { id: 'cl-ow',  code: 'open_water',          name: 'OW',  rank: 1, padi_equivalent_id: 'cl-ow' },
+        { id: 'cl-aow', code: 'advanced_open_water', name: 'AOW', rank: 2, padi_equivalent_id: 'cl-aow' },
+      ] })
+      if (table === 'waivers') return mockQueryBuilder({ data: WAIVER_ROWS })
+      if (table === 'payment_methods') return mockQueryBuilder({ data: PAYMENT_METHOD_ROWS })
+      return mockQueryBuilder()
+    })
+    const user = userEvent.setup()
+    render(
+      <MultiRegisterForm
+        events={[sampleEvent('e1', 'Kenting'), sampleEvent('e2', 'Green Island')]}
+        profile={parentProfile} userId="p1"
+        onClose={() => {}} onAllBooked={() => {}}
+      />
+    )
+    await waitFor(() => expect(screen.getByLabelText(/diver for kenting/i)).toBeInTheDocument())
+    await user.selectOptions(screen.getByLabelText(/diver for kenting/i), 'c1')   // the parent (AOW) dives Green Island
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    for (const no of screen.getAllByLabelText(/No, I'll get there myself/i)) await user.click(no)
+    await user.click(screen.getByRole('button', { name: /next/i }))
+
+    expect(screen.getByText(/kid junior: kenting/i)).toBeInTheDocument()
+    expect(screen.queryByText(/green island/i, { selector: 'p.font-semibold' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /confirm/i })).toBeDisabled()
+    await user.click(screen.getByLabelText(/for the divers i'm booking/i))
+    await user.click(screen.getByRole('button', { name: /confirm/i }))
+
+    await waitFor(() => expect(invoke.mock.calls.filter(c => c[0] === 'create-registration')).toHaveLength(2))
+    const bodies = invoke.mock.calls.filter(c => c[0] === 'create-registration')
+      .map(c => (c[1] as { body: { event_id: string; details: { prereq_acked_at?: string } } }).body)
+    expect(typeof bodies.find(b => b.event_id === 'e1')!.details.prereq_acked_at).toBe('string')
+    expect(bodies.find(b => b.event_id === 'e2')!.details.prereq_acked_at).toBeUndefined()
+  })
+
   it('submitting with a child picked sends target_user_id and empty profile_patch for that call', async () => {
     setupFrom([childProfile])
     const user = userEvent.setup()

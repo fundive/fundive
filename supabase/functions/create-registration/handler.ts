@@ -23,6 +23,7 @@ import { CERT_LADDER_COLUMNS, type DiverQualifications, type EventPrereqs } from
 import type { CertLadderRow } from "../../../src/lib/cert-level.ts"
 import { computeBookingMoney } from "../_shared/booking-charges.ts"
 import { addonDeposit } from "../../../src/lib/course-deposit.ts"
+import { buildChargeLines } from "../../../src/lib/charge-lines.ts"
 import { resolveShopPricing, type ShopPricingRow } from "../../../src/lib/pricing.ts"
 import { corsHeaders, safeError } from "../_shared/responses.ts"
 import { clientIp, sha256Hex } from "../_shared/request-identity.ts"
@@ -458,9 +459,11 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
 
     const roomOpt = (d.room as { option_id?: string } | undefined)?.option_id ?? null
     let roomAddedPrice = 0
+    let roomLabel = "Room"
     if (roomOpt) {
-      const { data: r } = await admin.from("rooms").select("added_price").eq("id", roomOpt).maybeSingle()
+      const { data: r } = await admin.from("rooms").select("added_price, display_title, admin_title").eq("id", roomOpt).maybeSingle()
       roomAddedPrice = (r?.added_price as number | null) ?? 0
+      roomLabel = (r?.display_title as string | null) ?? (r?.admin_title as string | null) ?? roomLabel
     }
 
     // A course add-on also raises the deposit (its eLearning is bought up
@@ -468,11 +471,19 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
     const addOnIds = Array.isArray(d.add_ons) ? (d.add_ons as string[]) : []
     let addonsTotal = 0
     let courseDeposit = 0
+    const addonLines: Array<{ label: string; amount: number }> = []
     if (addOnIds.length) {
-      const { data: rows } = await admin.from("addons").select("price, kind, deposit_amount").in("id", addOnIds)
-      for (const a of (rows ?? []) as Array<{ price: number | null; kind: string | null; deposit_amount: number | null }>) {
+      const { data: rows } = await admin.from("addons")
+        .select("id, price, kind, deposit_amount, display_title, admin_title").in("id", addOnIds)
+      type AddonRow = { id: string; price: number | null; kind: string | null; deposit_amount: number | null; display_title: string | null; admin_title: string | null }
+      const byId = new Map(((rows ?? []) as AddonRow[]).map(a => [a.id, a]))
+      // In the order the diver ticked them, as the form lists them.
+      for (const id of addOnIds) {
+        const a = byId.get(id)
+        if (!a) continue
         addonsTotal += a.price ?? 0
         courseDeposit += addonDeposit(a)
+        addonLines.push({ label: a.display_title ?? a.admin_title ?? id, amount: a.price ?? 0 })
       }
     }
     // Gear and nitrox course prices: the shop's own from Manage → Nitrox & gear prices,
@@ -520,25 +531,48 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
     // out of the frozen details and written as booking_discounts rows below,
     // where an admin decides them. Leaving them in details would make the
     // booking claim a second, unapproved version of what it owes.
+    // The itemized lines frozen onto the booking are built here too, from the
+    // same catalog prices, never taken from the request: a form that quoted
+    // stale prices (the shop's failed to load) would otherwise freeze a
+    // breakdown that doesn't add up to the total billed.
+    const days = Math.max(1, (evMoney?.dive_days as number | null) ?? 1)
+    const payingDepositOnly = money.deposit != null && !!d.pay_deposit_only
+    const charges = buildChargeLines({
+      base,
+      nondiverLabel: (d.nondiver_option as { label?: string } | undefined)?.label ?? null,
+      gear: (gear?.rent ? (gear.items ?? []) : []).map(item => ({ item, amount: (pricing.gearPrices[item] ?? 0) * days })),
+      gearDays: days,
+      room: roomOpt ? { label: roomLabel, amount: roomAddedPrice } : null,
+      addons: addonLines,
+      transport: transportPrice > 0 && d.transportation === true ? transportPrice : 0,
+      nitroxCourse: d.nitrox_course_addon ? pricing.nitroxCourseFee : 0,
+      surcharge: chosenMethod && money.total > money.subTotal
+        ? {
+            label: t.chargeLines.surcharge(chosenMethod.label, Number(chosenMethod.surcharge_percent), payingDepositOnly),
+            amount: money.total - money.subTotal,
+          }
+        : null,
+    }, t.chargeLines)
+
     requestedDiscountIds = Array.isArray(d.discount_requests)
       ? [...new Set((d.discount_requests as unknown[]).filter(
           (x): x is string => typeof x === "string" && x.length > 0))].slice(0, 10)
       : []
     delete d.discount_requests
-    body.details = { ...d, total: money.total, deposit: money.deposit }
+    body.details = { ...d, charges, total: money.total, deposit: money.deposit }
   }
 
-  // 1c. Eligibility gate — a diver registering themselves (or via guest) must
-  //     acknowledge any event prerequisite (certification, logged dives,
-  //     nitrox) their own profile doesn't show they meet. Mirrors the form
-  //     warnings so a crafted request can't slip past them. Runs after 1b so a
-  //     non-diver option, which skips diving prerequisites, has already been
-  //     checked against the event rather than taken from the request.
-  //     On-behalf-of bookings (target_user_id) relax the same way the form does.
-  if (!body.target_user_id) {
-    const gate = await checkEligibility(userId)
-    if (gate) return rollback(gate, 422)
-  }
+  // 1c. Eligibility gate — any event prerequisite (certification, logged
+  //     dives, nitrox) the booked diver's profile doesn't show they meet must
+  //     be acknowledged on the booking. Mirrors the form warnings so a crafted
+  //     request can't slip past them. Runs after 1b so a non-diver option, which
+  //     skips diving prerequisites, has already been checked against the event
+  //     rather than taken from the request. A booking made on someone's behalf
+  //     (target_user_id: an admin, or a parent for their child) is held to the
+  //     same rule: userId is the diver being booked, and whoever booked them
+  //     acknowledged for them.
+  const gate = await checkEligibility(userId)
+  if (gate) return rollback(gate, 422)
 
   // 2. Booking insert — pre-check for active booking; partial unique
   //    index is the race safety net.

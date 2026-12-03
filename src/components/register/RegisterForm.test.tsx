@@ -2090,6 +2090,46 @@ describe('RegisterForm', () => {
       expect(screen.getByRole('button', { name: /continue/i })).toBeDisabled()
     })
 
+    // Booking for a child used to skip the prerequisite check entirely.
+    it("warns the parent about a child's shortfall, and stamps only that child's booking", async () => {
+      const owChild: Profile = { ...childProfile, cert_level: 'OW', cert_card_path: 'child-1/c.jpg' }
+      from.mockImplementation((table: string) => {
+        if (table === 'payment_methods') return mockQueryBuilder({ data: PAYMENT_METHOD_ROWS })
+        if (table === 'profiles') return mockQueryBuilder({ data: [owChild] })
+        if (table === 'events') return mockQueryBuilder({ data: [{ id: sampleEvent.id, prereq_cert_id: 'cl-aow', req_dives: null, nitrox_required: false }] })
+        if (table === 'cert_levels') return mockQueryBuilder({ data: [
+          { id: 'cl-ow',  code: 'open_water',          name: 'OW',  rank: 1, padi_equivalent_id: 'cl-ow' },
+          { id: 'cl-aow', code: 'advanced_open_water', name: 'AOW', rank: 2, padi_equivalent_id: 'cl-aow' },
+        ] })
+        return mockQueryBuilder()
+      })
+      const user = userEvent.setup()
+      render(
+        <RegisterForm event={sampleEvent} profile={{ ...sampleProfile, cert_level: 'AOW' }} userId="u1"
+          onClose={() => {}} onBooked={() => {}} />
+      )
+      await waitFor(() => expect(screen.getByText(/who is this booking for/i)).toBeInTheDocument())
+      await user.click(screen.getByRole('checkbox', { name: /bee junior/i }))   // myself + child
+      await user.click(screen.getByRole('button', { name: /continue/i }))
+      await user.click(screen.getByRole('button', { name: /next/i }))          // 1 → 2
+
+      expect(await screen.findByText(/bee junior: requires AOW or higher/i)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /next/i })).toBeDisabled()
+      await user.click(screen.getByLabelText(/for the divers i'm booking/i))
+      await user.click(screen.getByRole('button', { name: /next/i }))          // 2 → 3
+      await user.click(screen.getByLabelText(/no, i don't need a ride/i))
+      for (const own of screen.getAllByLabelText(/i have all the required gear/i)) await user.click(own)
+      await user.click(screen.getByRole('button', { name: /next/i }))          // 3 → 4
+      await user.click(screen.getByRole('button', { name: /confirm booking/i }))
+
+      await waitFor(() => expect(invoke.mock.calls.filter(c => c[0] === 'create-registration')).toHaveLength(2))
+      const bodies = invoke.mock.calls.filter(c => c[0] === 'create-registration').map(c => (c[1] as { body: { target_user_id?: string; details: { prereq_acked_at?: string } } }).body)
+      const child = bodies.find(b => b.target_user_id === 'child-1')!
+      const lead  = bodies.find(b => !b.target_user_id)!
+      expect(typeof child.details.prereq_acked_at).toBe('string')
+      expect(lead.details.prereq_acked_at).toBeUndefined()
+    })
+
     it('does NOT show the picker when no children are linked', async () => {
       setupFromWithChildren([])
       render(
@@ -2495,7 +2535,7 @@ describe('RegisterForm resume draft', () => {
       savedAt: Date.now(), step: 2,
       fullName: 'Restored Diver', dob: '', nationality: 'Testland',
       gender: 'other', idNumber: '', contactMethod: 'line', contactId: 'restored-id',
-      certAgency: '', certLevel: '', uncertified: false, loggedDives: 7,
+      certAgency: '', certLevel: '', uncertified: false, certCardAck: false, loggedDives: 7,
       nitroxCertified: false, deepCertified: false,
       emergencyName: '', emergencyPhone: '', guestEmail: '', guestAgreedTerms: false,
       gearChoice: null, gearHelpNote: '', editedGearItems: null,
@@ -2545,6 +2585,33 @@ describe('RegisterForm resume draft', () => {
     await user.click(await screen.findByRole('button', { name: /^resume$/i }))
     expect(await screen.findByText(/go back and acknowledge/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /confirm booking/i })).toBeDisabled()
+  })
+
+  // A picked card photo can't be drafted, so a draft resumed on step 4 with a
+  // level and no card on file holds Confirm unless the diver agreed to bring it.
+  it('restores the bring-your-card agreement from a draft, and holds Confirm without it', async () => {
+    const noCard: Profile = { ...sampleProfile, cert_card_path: null }
+    const resumeAt4 = async (certCardAck: boolean) => {
+      seedDraft({ step: 4, certLevel: 'AOW', certCardAck, needsTransport: false, gearChoice: 'none' })
+      setupFrom()
+      const user = userEvent.setup()
+      const view = render(
+        <MemoryRouter>
+          <RegisterFormBody event={sampleEvent} profile={noCard} userId="u1" onSubmitSuccess={() => {}} />
+        </MemoryRouter>
+      )
+      await user.click(await screen.findByRole('button', { name: /^resume$/i }))
+      return view
+    }
+
+    const held = await resumeAt4(false)
+    expect(await screen.findByText(/add a photo of your certification card, or agree to bring/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /confirm booking/i })).toBeDisabled()
+    held.unmount()
+
+    await resumeAt4(true)
+    await screen.findByRole('button', { name: /confirm booking/i })
+    expect(screen.queryByText(/add a photo of your certification card, or agree to bring/i)).not.toBeInTheDocument()
   })
 
   it('clears the draft and hides the banner on Start fresh', async () => {
@@ -2891,7 +2958,7 @@ describe('RegisterForm guest captcha freshness', () => {
       savedAt: Date.now(), step: 4,
       fullName: 'Returning Diver', dob: '', nationality: '',
       gender: '', idNumber: '', contactMethod: '', contactId: '',
-      certAgency: '', certLevel: '', uncertified: false, loggedDives: 0,
+      certAgency: '', certLevel: '', uncertified: false, certCardAck: false, loggedDives: 0,
       nitroxCertified: false, deepCertified: false,
       emergencyName: '', emergencyPhone: '',
       guestEmail: 'back@diver.test', guestAgreedTerms: true,

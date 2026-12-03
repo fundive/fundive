@@ -636,6 +636,7 @@ export const en = {
       uploadAria: 'Upload highest certification card',
       ack: "Can't upload now? I'll bring my physical certification card on the day of the event. I understand that without proof of certification I may be denied participation, with no refund.",
       onFile: "Certification card on file. (Update it from your profile if it's changed.)",
+      cardOnEarlierStep: 'Go back to the previous steps to add a photo of your certification card, or agree to bring the card.',
     },
     nitrox: {
       uploadTitle: 'Upload a photo of your nitrox certification card *',
@@ -654,6 +655,8 @@ export const en = {
       certMismatch: (cert: string) => `Requires ${cert} or higher, and the certification you've entered doesn't show that level.`,
       nitroxMismatch: 'Requires a nitrox certification, or the nitrox course added to this booking.',
       unknown: "We couldn't check this event's prerequisites just now. If it requires a certification, logged dives or nitrox you don't have, the shop will ask for proof.",
+      forDiver: (name: string, line: string) => `${name}: ${line}`,
+      ackForOthers: (shop: string) => `I understand these requirements for the divers I'm booking. They'll bring proof on the day, or I'll contact ${shop} beforehand. A diver who doesn't meet them may be turned away without a refund.`,
       ackOnEarlierStep: "Go back and acknowledge this event's prerequisites before booking.",
       divesMismatch: (req: number, have: number) => `Requires at least ${req} logged dives (you've entered ${have}).`,
       ack: (shop: string) => `I understand this requirement. I'll bring proof on the day, or contact ${shop} first. Without meeting the prerequisite I may be denied participation, with no refund.`,
