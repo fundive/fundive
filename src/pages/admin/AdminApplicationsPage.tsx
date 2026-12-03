@@ -10,6 +10,7 @@ import { profileGapLabels } from '../../lib/profile-completeness'
 import {
   CARD_ELEVATED, BTN_PRIMARY, BTN_DANGER, TEXT_MUTED, INPUT,
 } from '../../styles/tokens'
+import { ProfileButton } from '../../components/admin/ProfileButton'
 import { t } from '../../i18n'
 
 const ap = t.admin.applications
@@ -237,6 +238,8 @@ function AccountCard({
 
       {expanded && (
         <div className="px-4 pb-4 space-y-4 text-sm">
+          {/* Beside, not inside, the card's button: a link cannot sit in a button. */}
+          <ProfileButton profileId={profile.id} name={personName(profile.name) || ap.noNameYet} />
           <ApplicantSummary profile={profile} />
           <FirstBooking booking={extras?.booking ?? null} />
 

@@ -18,6 +18,7 @@ import { fetchActorNames, actorLabel, type ActorNames } from '../../lib/actor-na
 import { Spinner } from '../../components/ui/Spinner'
 import { CARD_ELEVATED, BTN_PRIMARY, BTN_GHOST, BTN_XS_PRIMARY, BTN_XS_GHOST, TEXT_MUTED, TEXT_WARNING } from '../../styles/tokens'
 import { siteConfig } from '../../config/site'
+import { ProfileButton } from '../../components/admin/ProfileButton'
 import { t } from '../../i18n'
 import type { Booking } from '../../types/database'
 
@@ -43,6 +44,7 @@ const rf = t.admin.refunds
 
 interface RefundRow {
   bookingId: string
+  userId: string | null
   diverName: string
   eventTitle: string
   paid: number
@@ -89,6 +91,7 @@ async function loadRefundRequests(): Promise<RefundRow[]> {
     const event = eventMap.get(b.event_id) ?? null
     return {
       bookingId: b.id,
+      userId: b.user_id,
       diverName: nameById.get(b.user_id ?? '') || rf.colDiver,
       eventTitle: event?.title ?? rf.eventFallback,
       paid: paidByBooking.get(b.id) ?? 0,
@@ -280,7 +283,10 @@ export function AdminRefundsPage() {
           {rows.map(r => (
             <li key={r.bookingId} className={`${CARD_ELEVATED} p-4 flex items-center justify-between gap-3`}>
               <div className="min-w-0 flex-1">
-                <div className="font-semibold text-brand-950 truncate">{r.diverName}</div>
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="font-semibold text-brand-950 truncate">{r.diverName}</div>
+                  <ProfileButton profileId={r.userId} name={r.diverName} />
+                </div>
                 <div className={`text-xs ${TEXT_MUTED} truncate`}>{r.eventTitle}</div>
                 <div className={`text-xs ${TEXT_MUTED} mt-0.5`}>
                   {rf.colPaid}: <span className="tabular-nums text-brand-900 font-medium">{money(r.paid, r.currency)}</span>
@@ -325,7 +331,10 @@ export function AdminRefundsPage() {
           {holding.map(r => (
             <li key={r.bookingId} className={`${CARD_ELEVATED} p-4 flex items-center justify-between gap-3`}>
               <div className="min-w-0 flex-1">
-                <div className="font-semibold text-brand-950 truncate">{r.diverName}</div>
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="font-semibold text-brand-950 truncate">{r.diverName}</div>
+                  <ProfileButton profileId={r.userId} name={r.diverName} />
+                </div>
                 <div className={`text-xs ${TEXT_MUTED} truncate`}>{r.eventTitle}</div>
                 <div className={`text-xs ${TEXT_MUTED} mt-0.5`}>
                   {rf.colHolding}: <span className={`tabular-nums ${TEXT_WARNING} font-semibold`}>{money(r.amount, r.currency)}</span>
@@ -381,7 +390,10 @@ export function AdminRefundsPage() {
           <ul className="space-y-3">
             {overRefunded.map(r => (
               <li key={r.bookingId} className={`${CARD_ELEVATED} p-4`}>
-                <div className="font-semibold text-brand-950 truncate">{r.diverName}</div>
+                <div className="flex items-center gap-2 min-w-0">
+                  <div className="font-semibold text-brand-950 truncate">{r.diverName}</div>
+                  <ProfileButton profileId={r.userId} name={r.diverName} />
+                </div>
                 <div className={`text-xs ${TEXT_MUTED} truncate`}>{r.eventTitle}</div>
                 <div className={`text-xs ${TEXT_MUTED} mt-0.5`}>
                   {rf.colReceived}: <span className="tabular-nums">{money(r.netPaid, r.currency)}</span>

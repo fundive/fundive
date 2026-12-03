@@ -364,16 +364,17 @@ describe('AdminLogisticsPage — gear checklist', () => {
     expect(screen.queryByRole('radio', { name: /by item/i })).not.toBeInTheDocument()
   })
 
-  it('links each guest card to their People profile for admins only', async () => {
+  it("gives each guest card a Profile button for admins only, and leaves the name plain", async () => {
     const { unmount } = renderPage()
     await loaded()
-    expect(screen.getByRole('link', { name: 'Ada' })).toHaveAttribute('href', '/admin/users?diver=u1')
+    expect(screen.getByRole('link', { name: "Open Ada's profile" })).toHaveAttribute('href', '/admin/users?diver=u1')
+    expect(screen.queryByRole('link', { name: 'Ada' })).not.toBeInTheDocument()
     unmount()
 
     useAuthMock.mockReturnValue({ profile: { id: 's-1', role: 'staff' } })
     renderPage()
     await loaded()
-    expect(screen.queryByRole('link', { name: 'Ada' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: /profile/i })).not.toBeInTheDocument()
   })
 
   it('sends the event title to the event page and the Edit button to the editor', async () => {
@@ -616,7 +617,7 @@ describe('AdminLogisticsPage — people', () => {
     expect(within(group).getByText(/guide/)).toBeInTheDocument()
   })
 
-  it('links seated and waitlisted names to the directory for admins', async () => {
+  it('puts a Profile button beside seated and waitlisted names for admins', async () => {
     const user = userEvent.setup()
     mockDay({
       bookingRows: [...bookings, { id: 'b3', user_id: 'u3', event_id: 'e1', status: 'waitlisted', details: {} }],
@@ -624,12 +625,12 @@ describe('AdminLogisticsPage — people', () => {
     })
     renderPage()
     const people = await openSection(user, /^people/i)
-    expect(within(people).getByRole('link', { name: /view Ada's profile/i })).toHaveAttribute('href', '/admin/users?diver=u1')
+    expect(within(people).getByRole('link', { name: /open Ada's profile/i })).toHaveAttribute('href', '/admin/users?diver=u1')
     const waitlist = within(people).getByRole('group', { name: /^waitlist$/i })
-    expect(within(waitlist).getByRole('link', { name: /view Eve's profile/i })).toHaveAttribute('href', '/admin/users?diver=u3')
+    expect(within(waitlist).getByRole('link', { name: /open Eve's profile/i })).toHaveAttribute('href', '/admin/users?diver=u3')
   })
 
-  it('leaves names plain for staff, and for a booking with no profile', async () => {
+  it('gives no Profile button to staff, or for a booking with no profile', async () => {
     const user = userEvent.setup()
     useAuthMock.mockReturnValue({ profile: { id: 's-1', role: 'staff' } })
     mockDay({ profileRows: [profiles[0]] })
@@ -637,6 +638,7 @@ describe('AdminLogisticsPage — people', () => {
     const people = await openSection(user, /^people/i)
     expect(within(people).getByText('Ada').closest('a')).toBeNull()
     expect(within(people).getByText('(no profile)').closest('a')).toBeNull()
+    expect(within(people).queryByRole('link', { name: /profile/i })).not.toBeInTheDocument()
   })
 })
 

@@ -8,6 +8,7 @@ import {
   type AdminScheduledTripRegistration,
 } from '../../lib/scheduled-trip-registrations'
 import type { RegistrationStatus } from '../../types/database'
+import { ProfileButton } from './ProfileButton'
 import { t } from '../../i18n'
 import { BTN_XS_GHOST } from '../../styles/tokens'
 
@@ -113,7 +114,10 @@ function RegistrationCard({ reg, onSetStatus }: {
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-medium text-brand-900 text-sm truncate">{reg.trip_title ?? ar.tripFallback}</p>
-          <p className="text-xs text-brand-900/80 truncate">{diverLabel}</p>
+          <p className="text-xs text-brand-900/80 truncate">
+            {diverLabel}
+            <ProfileButton profileId={reg.diver?.id} name={diverLabel} className="ml-1.5" />
+          </p>
         </div>
         <StatusBadge status={reg.status} />
       </div>

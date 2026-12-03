@@ -7,6 +7,9 @@ import { guestPieces } from '../../lib/pack-list'
 import { gearPieceKey } from '../../lib/gear-packed'
 import type { Booking, Profile } from '../../types/database'
 
+// Signed in as an admin, who gets the Profile button beside a diver's name.
+vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ profile: { id: 'me', role: 'admin' } }) }))
+
 vi.mock('../../lib/supabase', () => ({ supabase: { from: () => ({}), rpc: vi.fn() } }))
 vi.mock('./AdminNotes', () => ({ AdminNotes: () => null }))
 

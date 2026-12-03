@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { nondiverLabel } from '../../lib/participants'
 import { personName } from '../../lib/names'
 import { gearPackList } from '../../lib/gear'
 import { shoeAsJp } from '../../lib/shoe-size'
 import { packProgress, type PackPiece } from '../../lib/pack-list'
 import { AdminNotes } from './AdminNotes'
+import { ProfileButton } from './ProfileButton'
 import { GearSizeEditor } from './GearSizeEditor'
 import type { DiverGearRow } from './DiverGearCard'
 import type { GearModelWithSizes } from '../../lib/gear-sizing'
@@ -51,15 +51,13 @@ const DRAWER = pick('border-surface-300', 'border-white/15')
  * list shrinks as the van fills and what is left to do stays at eye level.
  */
 export function GuestPackCard({
-  row, pieces, packed, onToggle, onSetAll, linkToProfile = false, gearModels, onProfilePatched,
+  row, pieces, packed, onToggle, onSetAll, gearModels, onProfilePatched,
 }: {
   row: DiverGearRow
   pieces: PackPiece[]
   packed: Set<string>
   onToggle: (key: string) => void
   onSetAll: (keys: string[], value: boolean) => void
-  // The People card is admin-only, so the caller decides whether to link.
-  linkToProfile?: boolean
   gearModels?: GearModelWithSizes[]
   onProfilePatched: (diverId: string, patch: Partial<Profile>) => void
 }) {
@@ -103,10 +101,9 @@ export function GuestPackCard({
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-base font-semibold text-brand-900 break-words">
-              {linkToProfile && profile ? (
-                <Link to={`/admin/users?diver=${profile.id}`} className="hover:underline">{name}</Link>
-              ) : name}
+              {name}
             </h3>
+            <ProfileButton profileId={profile?.id} name={name} />
             {nondiver && (
               // Orange is the board's non-diver colour: a snorkeler can still
               // rent fins, but nobody should pack them a regulator.

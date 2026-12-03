@@ -2234,6 +2234,12 @@ export const en = {
     charts: {
       noData: 'No data in range.',
     },
+    // The Profile button beside a diver's name on admin screens: the name stays
+    // plain text to copy, and the button opens the diver's card in Users.
+    profileLink: {
+      label: 'Profile',
+      aria: (name: string) => `Open ${name}'s profile`,
+    },
     groups: {
       paymentsDue: 'Payments due',
       onDutyStaff: 'On-duty staff',
@@ -2653,8 +2659,6 @@ export const en = {
       nondiverTag: (label: string) => `Non-diver · ${label}`,
       nonDiverHint: 'On the roster, not scuba diving — EFR/CPR students, BBQ guests, and anyone who registered as a non-diver (a snorkeler, a boat passenger).',
       noScubaBadge: 'No scuba',
-      // Every name on the board's People section opens that person's directory card.
-      viewProfile: (name: string) => `View ${name}'s profile`,
       // `where` is already localised: the "Tomorrow" tab label, or a date key.
       nextEventDay: (where: string) => `Next: ${where} →`,
       stillOwe: (n: number, currency: string, amount: string) =>

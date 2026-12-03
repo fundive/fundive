@@ -2200,6 +2200,10 @@ export const ja: Messages = {
     charts: {
       noData: 'この期間のデータはありません。',
     },
+    profileLink: {
+      label: 'プロフィール',
+      aria: (name: string) => `${name}のプロフィールを開く`,
+    },
     groups: {
       paymentsDue: '未収の支払い',
       onDutyStaff: '当番スタッフ',
@@ -2606,7 +2610,6 @@ export const ja: Messages = {
       nondiverTag: (label: string) => `ノンダイバー · ${label}`,
       nonDiverHint: '名簿にはいるがスクーバダイビングをしない人 — EFR/CPR 受講者、BBQ 参加者、ノンダイバーとして申し込んだ人（スノーケル、ボート同乗など）。',
       noScubaBadge: 'スクーバなし',
-      viewProfile: (name: string) => `${name}のプロフィールを表示`,
       nextEventDay: (where: string) => `次: ${where} →`,
       stillOwe: (n: number, currency: string, amount: string) =>
         `${n} 名が未払い · 未収 ${currency} ${amount}`,

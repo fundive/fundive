@@ -6,6 +6,9 @@ import { AdminAuditsPage } from './AdminAuditsPage'
 import { siteConfig } from '../../config/site'
 import type { DiverAuditTrail } from '../../lib/audit-trail'
 
+// Signed in as an admin, who gets the Profile button beside a diver's name.
+vi.mock('../../hooks/useAuth', () => ({ useAuth: () => ({ profile: { id: 'me', role: 'admin' } }) }))
+
 const { from, fetchDiverAuditTrail } = vi.hoisted(() => ({
   from: vi.fn(),
   fetchDiverAuditTrail: vi.fn(),

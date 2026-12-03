@@ -1,4 +1,5 @@
 import { t } from '../../i18n'
+import { ProfileButton } from './ProfileButton'
 import { TEXT_DANGER, TEXT_PROXY, pick } from '../../styles/tokens'
 
 const gr = t.admin.groups
@@ -6,6 +7,8 @@ const gr = t.admin.groups
 export interface PaymentDueRow {
   bookingId: string
   name: string
+  /** The diver's profile, for the admin's Profile button; null for none. */
+  profileId: string | null
   /** Outstanding amount, in the shop currency. */
   amount: number
   /** Lead booker responsible for this balance, when the diver is covered. */
@@ -32,6 +35,7 @@ export function PaymentsDueGroup({ rows, currency }: { rows: PaymentDueRow[]; cu
           <li key={r.bookingId} className="flex items-baseline justify-between gap-3">
             <span className="text-sm text-brand-900 font-medium min-w-0">
               {r.name}
+              <ProfileButton profileId={r.profileId} name={r.name} className="ml-2" />
               {r.payerName && (
                 <span className={`text-xs ${TEXT_PROXY} font-semibold`}> · paid by {r.payerName}</span>
               )}

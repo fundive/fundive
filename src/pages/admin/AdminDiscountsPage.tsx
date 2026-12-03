@@ -15,6 +15,7 @@ import {
   CARD_ELEVATED, BTN_PRIMARY, BTN_GHOST, BTN_XS_GHOST, BTN_XS_DANGER, TEXT_MUTED, PAGE_BODY,
 } from '../../styles/tokens'
 import type { Discount, DiscountInsert } from '../../types/database'
+import { ProfileButton } from '../../components/admin/ProfileButton'
 import { t } from '../../i18n'
 
 const dc = t.admin.discounts
@@ -138,7 +139,10 @@ export function AdminDiscountsPage() {
             // flex child with min-w-0 will happily render one letter per line.
             <li key={r.id} className={`${CARD_ELEVATED} p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between`}>
               <div className="min-w-0 flex-1">
-                <div className="font-semibold text-brand-950 break-words">{r.diverName}</div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <div className="font-semibold text-brand-950 break-words">{r.diverName}</div>
+                  <ProfileButton profileId={r.userId} name={r.diverName} />
+                </div>
                 <div className={`text-xs ${TEXT_MUTED} break-words`}>{r.eventTitle}</div>
                 <div className={`text-xs ${TEXT_MUTED} mt-0.5`}>
                   {r.discount.label}
