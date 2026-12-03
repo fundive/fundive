@@ -743,8 +743,10 @@ export const en = {
       remainderDueBeforeTrip: 'now, remainder due before the trip.',
       // A course on the booking raises the deposit by its eLearning, which the
       // shop buys before the diver arrives.
-      courseDeposit: (amount: string, perPerson: boolean) =>
-        `Includes ${amount}${perPerson ? ' per person' : ''} for course eLearning, which we buy in advance.`,
+      pricesUnavailable: "Couldn't load the shop's current prices, so the total above may not be what you're charged. Check your connection and try again.",
+      pricesRetry: 'Try again',
+      courseDeposit: (amount: string) =>
+        `Includes ${amount} for course eLearning, which we buy in advance.`,
       payDepositAsap1: 'Pay deposit',
       asap: 'ASAP',
       payDepositAsap2: 'to hold your spot. Pay the remaining balance by',
@@ -2065,6 +2067,8 @@ export const en = {
       gearHeading: (cur: string) => `Gear rental, per item per day (${cur})`,
       gearIntro: 'Which items you rent is set when the app is deployed; their prices are yours to change here.',
       notAPrice: 'Prices must be numbers of 0 or more.',
+      loadFailed: "Couldn't load the current prices, so they can't be edited now. Saving a blank form would erase them.",
+      retry: 'Try again',
       save: 'Save prices',
       saving: 'Saving…',
       saved: 'Prices saved. They apply to the next booking.',

@@ -64,7 +64,9 @@ type Step = 1 | 2 | 3 | 4
 export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooked }: Props) {
   const [step, setStep] = useState<Step>(1)
   // The shop's gear and nitrox course prices, as create-registration bills them.
-  const { pricing: shopPricing } = useShopPricing()
+  // Confirm waits for the shop's prices: the server bills those, not the
+  // config's this form shows until they land (or if the read fails).
+  const { pricing: shopPricing, loading: pricingLoading, failed: pricingFailed, refresh: retryPricing } = useShopPricing()
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
   // Per-event indexed list of submission outcomes — populated after the
@@ -279,7 +281,8 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
         ? (childById.get(targetForDiverId) ?? profile)
         : profile
       const showNitroxAddon = ev.nitrox_required && !(targetProfile?.nitrox_certified ?? false)
-      const nitroxFee = showNitroxAddon && c.addNitroxCourse ? shopPricing.nitroxCourseFee : 0
+      const nitroxCourse = showNitroxAddon && !!c.addNitroxCourse
+      const nitroxFee = nitroxCourse ? shopPricing.nitroxCourseFee : 0
       const subTotal = base + gearCost + transportCost + nitroxFee
       const surchargeCost = Math.round(subTotal * surcharge)
       const total = subTotal + surchargeCost
@@ -299,7 +302,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
       // The nitrox course raises the deposit by its eLearning, as
       // create-registration computes it (src/lib/course-deposit.ts).
       const depositAmount = pricing.depositAmount > 0
-        ? Math.min(pricing.depositAmount + (nitroxFee > 0 ? shopPricing.nitroxCourseDeposit : 0), subTotal)
+        ? Math.min(pricing.depositAmount + (nitroxCourse ? shopPricing.nitroxCourseDeposit : 0), subTotal)
         : 0
       return { base, gearCost, transportCost, nitroxFee, surchargeCost, total, charges, nondiver, depositAmount }
     })
@@ -388,7 +391,9 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
     return c?.rentGear ? c.gearItems : []
   })
   const askShoe = needsShoeSize(packedForSelf) && !profile?.shoe_size
-  const submitBlocked = cart.length === 0 || hasBlockedPast || prereqBlocked
+  // Still loading: nothing would ask for an acknowledgment the server requires.
+  const prereqPending = cart.length > 0 && !prereqCtx && !prereqLoadFailed
+  const submitBlocked = cart.length === 0 || hasBlockedPast || prereqBlocked || prereqPending || pricingLoading || pricingFailed
 
   async function submit() {
     setSaving(true)
@@ -1044,6 +1049,15 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
                       : t.register.prereq.ack(siteConfig.identity.shortName)}
                   </span>
                 </label>
+              </div>
+            )}
+
+            {pricingFailed && (
+              <div role="alert" className="text-xs bg-amber-50 border border-amber-300 rounded-lg p-2 text-amber-900 font-medium space-y-1">
+                <p>{t.register.payment.pricesUnavailable}</p>
+                <button type="button" onClick={() => { void retryPricing() }} className="underline font-semibold">
+                  {t.register.payment.pricesRetry}
+                </button>
               </div>
             )}
 

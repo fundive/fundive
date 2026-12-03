@@ -27,5 +27,5 @@ import { CONFIG_PRICING } from '../lib/pricing-defaults'
 export function useShopPricing(): ShopPricingValue {
   const ctx = useContext(ShopPricingContext)
   if (ctx) return ctx
-  return { pricing: CONFIG_PRICING, loading: false, refresh: async () => {} }
+  return { pricing: CONFIG_PRICING, loading: false, failed: false, refresh: async () => {} }
 }

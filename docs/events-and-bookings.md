@@ -304,7 +304,20 @@ nothing. The rule is `addonDeposit` in `src/lib/course-deposit.ts` and
 `ShopPricing.nitroxCourseDeposit` in `src/lib/pricing.ts`, read by `create-registration`
 (`computeBookingMoney`, from the catalog, never the request) and by both
 register forms, whose payment step says how much of the deposit is for
-course eLearning.
+course eLearning (after the cap).
+
+The server takes the selection as intent only where the form could have
+offered it: each add-on once, and only those the event offers
+(`event_addons`); the nitrox course only on a `nitrox_required` event, for
+a diver who didn't already hold nitrox. Anything else is dropped rather
+than billed, since a cancellation keeps the deposit. A parent booking
+several divers ticks the course once, and only the ones without nitrox
+take it.
+
+The forms quote the shop's prices from `shop_pricing`, read once per page
+load. Confirm waits for that read, and stays disabled with a retry if it
+fails, so a diver is never shown the config's prices while the server
+bills the shop's.
 
 **A discount is not in that formula.** The form quotes the undiscounted
 price and says so: ticking a discount records a request an admin still has

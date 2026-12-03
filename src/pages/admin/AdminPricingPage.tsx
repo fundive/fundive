@@ -58,23 +58,33 @@ export function AdminPricingPage() {
   const toast = useToast()
   const { refresh } = useShopPricing()
   const [form, setForm] = useState<Form | null>(null)
+  // A failed read shows no form: a blank one saved would erase the prices.
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const [saving, setSaving] = useState(false)
   const currency = siteConfig.locale.currency
 
   useEffect(() => {
-    let cancelled = false
+    let canceled = false
     fetchShopPricingRow().then(row => {
-      if (cancelled) return
+      if (canceled) return
       const gear: Record<string, string> = {}
       for (const item of RENTAL_GEAR_ITEMS) {
         const v = row?.gear_prices?.[item]
         gear[item] = typeof v === 'number' ? String(v) : ''
       }
       setForm({ nitroxFee: blank(row?.nitrox_course_fee), nitroxDeposit: blank(row?.nitrox_course_deposit), gear })
-    })
-    return () => { cancelled = true }
-  }, [])
+    }, () => { if (!canceled) setLoadFailed(true) })
+    return () => { canceled = true }
+  }, [attempt])
 
+  if (loadFailed) return (
+    <div className="max-w-2xl mx-auto space-y-3">
+      <h1 className="text-2xl font-bold text-white">{pp.title}</h1>
+      <p role="alert" className="text-sm text-white/90">{pp.loadFailed}</p>
+      <button type="button" className={BTN} onClick={() => { setLoadFailed(false); setAttempt(n => n + 1) }}>{pp.retry}</button>
+    </div>
+  )
   if (!form) return <p className="text-sm text-white/80">{pp.loading}</p>
 
   const setGear = (item: string, v: string) => setForm({ ...form, gear: { ...form.gear, [item]: v } })

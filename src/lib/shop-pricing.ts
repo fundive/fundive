@@ -20,25 +20,39 @@ import { siteConfig } from '../config/site'
 import { resolveShopPricing, type ShopPricing, type ShopPricingRow } from './pricing'
 
 /**
- * The prices the shop charges: its overrides over the config's.
- *
- * A read that fails returns the config's prices rather than throwing, as
- * fetchShopProfile does: the form still quotes, and create-registration, which
- * reads the row itself, still bills the shop's real prices.
+ * The prices the shop charges: its overrides over the config's. Throws when
+ * the read fails, so a form never quotes the config's prices while
+ * create-registration bills the shop's.
  */
-export async function fetchShopPricing(): Promise<ShopPricing> {
-  const row = await fetchShopPricingRow()
-  return resolveShopPricing(row, siteConfig.business)
+export async function loadShopPricing(): Promise<ShopPricing> {
+  return resolveShopPricing(await fetchShopPricingRow(), siteConfig.business)
 }
 
-/** The row as stored: what the shop overrode, null where it didn't. */
+/**
+ * As loadShopPricing, but a failed read gives the config's prices. Only for
+ * reconstructing an old booking's breakdown on display, where an approximate
+ * line is better than none and nothing is billed from it.
+ */
+export async function fetchShopPricing(): Promise<ShopPricing> {
+  try {
+    return await loadShopPricing()
+  } catch {
+    return resolveShopPricing(null, siteConfig.business)
+  }
+}
+
+/**
+ * The row as stored: what the shop overrode, null where it didn't, or null
+ * when there is no row. Throws when the read fails: a failure must not look
+ * like a shop that set nothing, or saving the blank form would erase its prices.
+ */
 export async function fetchShopPricingRow(): Promise<ShopPricingRow | null> {
   const { data, error } = await supabase
     .from('shop_pricing')
     .select('nitrox_course_fee, nitrox_course_deposit, gear_prices')
     .maybeSingle()
-  if (error || !data) return null
-  return data as ShopPricingRow
+  if (error) throw error
+  return (data as ShopPricingRow | null) ?? null
 }
 
 export async function saveShopPricing(row: ShopPricingRow): Promise<void> {

@@ -72,7 +72,9 @@ begin
   if jsonb_typeof(new.gear_prices) <> 'object'
      or exists (
        select 1 from jsonb_each(new.gear_prices) e
-       where jsonb_typeof(e.value) <> 'number' or (e.value)::numeric < 0
+       -- case, not or: SQL doesn't promise to short-circuit, and a cast of a
+       -- string would raise its own error instead of this one.
+       where case when jsonb_typeof(e.value) = 'number' then (e.value)::numeric < 0 else true end
      )
   then
     raise exception 'gear_prices must map each item to a price of 0 or more'

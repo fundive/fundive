@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { ShopContactContext } from '../../hooks/shop-contact-context'
+import { ShopPricingContext } from '../../hooks/shop-pricing-context'
 import { RegisterForm, RegisterFormBody } from './RegisterForm'
 import { mockQueryBuilder } from '../../../tests/test-utils'
 import {
@@ -2130,6 +2131,38 @@ describe('RegisterForm', () => {
       expect(lead.details.prereq_acked_at).toBeUndefined()
     })
 
+    // Every extra diver used to inherit the lead's nitrox course, so a child
+    // already holding nitrox was billed it (and its deposit) too.
+    it("bills the lead's nitrox course only to divers without nitrox", async () => {
+      const nitroxChild: Profile = { ...childProfile, cert_level: 'AOW', cert_card_path: 'child-1/c.jpg', nitrox_certified: true }
+      setupFromWithChildren([nitroxChild])
+      const user = userEvent.setup()
+      render(
+        <RegisterForm event={sampleEvent} profile={{ ...sampleProfile, nitrox_certified: false }} userId="u1"
+          onClose={() => {}} onBooked={() => {}} />
+      )
+      await waitFor(() => expect(screen.getByText(/who is this booking for/i)).toBeInTheDocument())
+      await user.click(screen.getByRole('checkbox', { name: /bee junior/i }))   // myself + child
+      await user.click(screen.getByRole('button', { name: /continue/i }))
+      await user.click(screen.getByRole('button', { name: /next/i }))
+      await user.click(screen.getByRole('button', { name: /next/i }))
+      await user.click(screen.getByLabelText(/no, i don't need a ride/i))
+      for (const own of screen.getAllByLabelText(/i have all the required gear/i)) await user.click(own)
+      await user.click(screen.getByLabelText(/add nitrox course/i))
+      await user.click(screen.getByRole('button', { name: /next/i }))
+      await user.click(screen.getByRole('button', { name: /confirm booking/i }))
+
+      await waitFor(() => expect(invoke.mock.calls.filter(c => c[0] === 'create-registration')).toHaveLength(2))
+      type Body = { target_user_id?: string; details: BookingDetails }
+      const bodies = invoke.mock.calls.filter(c => c[0] === 'create-registration').map(c => (c[1] as { body: Body }).body)
+      const child = bodies.find(b => b.target_user_id === 'child-1')!
+      const lead  = bodies.find(b => !b.target_user_id)!
+      expect(lead.details.nitrox_course_addon).toBe(true)
+      expect(child.details.nitrox_course_addon).toBe(false)
+      expect(lead.details.charges?.find(c => c.kind === 'nitrox_course')?.amount).toBe(CONFIG_PRICING.nitroxCourseFee)
+      expect(child.details.charges?.some(c => c.kind === 'nitrox_course')).toBe(false)
+    })
+
     it('does NOT show the picker when no children are linked', async () => {
       setupFromWithChildren([])
       render(
@@ -2612,6 +2645,28 @@ describe('RegisterForm resume draft', () => {
     await resumeAt4(true)
     await screen.findByRole('button', { name: /confirm booking/i })
     expect(screen.queryByText(/add a photo of your certification card, or agree to bring/i)).not.toBeInTheDocument()
+  })
+
+  // The server bills the shop's prices; a form that couldn't read them must
+  // not take a booking on the config's.
+  it("holds Confirm when the shop's prices failed to load, and offers a retry", async () => {
+    seedDraft({ step: 4, certLevel: 'AOW', needsTransport: false, gearChoice: 'none' })
+    setupFrom()
+    const refresh = vi.fn().mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <ShopPricingContext.Provider value={{ pricing: CONFIG_PRICING, loading: false, failed: true, refresh }}>
+          <RegisterFormBody event={sampleEvent} profile={sampleProfile} userId="u1" onSubmitSuccess={() => {}} />
+        </ShopPricingContext.Provider>
+      </MemoryRouter>
+    )
+    await user.click(await screen.findByRole('button', { name: /^resume$/i }))
+
+    expect(await screen.findByText(t.register.payment.pricesUnavailable)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /confirm booking/i })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: t.register.payment.pricesRetry }))
+    expect(refresh).toHaveBeenCalled()
   })
 
   it('clears the draft and hides the banner on Start fresh', async () => {

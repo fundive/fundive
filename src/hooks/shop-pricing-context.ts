@@ -25,6 +25,9 @@ export interface ShopPricingValue {
   pricing: ShopPricing
   /** True until the first read lands; the config's prices show meanwhile. */
   loading: boolean
+  /** The last read failed: the prices shown are the config's, which the server
+   *  may not bill. A form mustn't take a booking on them; refresh to retry. */
+  failed: boolean
   /** Re-read after an admin edit at Manage → Nitrox & gear prices. */
   refresh: () => Promise<void>
 }

@@ -81,6 +81,8 @@ interface MockOpts {
   nondiverOption?: { id: string; label: string; price: number; deposit_amount: number | null; active: boolean } | null
   /** The addons rows the posted add_ons resolve to. */
   addons?: Array<{ id: string; price: number | null; kind: string; deposit_amount: number | null; display_title?: string | null; admin_title?: string | null }>
+  /** The add-on ids the event offers (event_addons). Defaults to every row in `addons`. */
+  eventAddonIds?: string[]
   /** The shop_pricing row: the shop's own nitrox and gear prices. */
   shopPricing?: { nitrox_course_fee: number | null; nitrox_course_deposit: number | null; gear_prices: Record<string, number> }
 }
@@ -149,6 +151,8 @@ function makeDeps(opts: MockOpts = {}): { deps: Deps; captured: CapturedWrites }
           }
         case 'addons':
           return opts.addons ?? null
+        case 'event_addons':
+          return (opts.eventAddonIds ?? (opts.addons ?? []).map(a => a.id)).map(addon_id => ({ addon_id }))
         case 'shop_pricing':
           return opts.shopPricing ?? null
         case 'prices':
@@ -1149,7 +1153,7 @@ describe('handleRegistration — email behavior', () => {
   // the deposit by the catalog's figure, never one the request names.
   it('raises the deposit by what course add-ons and the nitrox course add', async () => {
     const { deps, captured } = makeDeps({
-      eventPriceId: 'p1', priceStartingAt: 10000, priceDeposit: 3000,
+      eventNitroxRequired: true, eventPriceId: 'p1', priceStartingAt: 10000, priceDeposit: 3000,
       addons: [
         { id: 'deep',    price: 8000, kind: 'course', deposit_amount: 2500 },   // Deep specialty: its eLearning
         { id: 'course2', price: 4000, kind: 'course', deposit_amount: null },   // a course with no set deposit: all of it
@@ -1172,7 +1176,7 @@ describe('handleRegistration — email behavior', () => {
   // Prices the shop set at Manage → Nitrox & gear prices win over the config's.
   it("bills the shop's own gear and nitrox course prices over the config's", async () => {
     const { deps, captured } = makeDeps({
-      eventPriceId: 'p1', priceStartingAt: 10000, priceDeposit: 3000, eventDiveDays: 2,
+      eventNitroxRequired: true, eventPriceId: 'p1', priceStartingAt: 10000, priceDeposit: 3000, eventDiveDays: 2,
       shopPricing: { nitrox_course_fee: 5000, nitrox_course_deposit: 1200, gear_prices: { BCD: 40 } },
     })
     await handleRegistration(postJson({
@@ -1187,6 +1191,44 @@ describe('handleRegistration — email behavior', () => {
     const regulator = siteConfig.business.gearPrices.Regulator
     expect(details.total).toBe(10000 + (40 + regulator) * 2 + 5000)
     expect(details.deposit).toBe(3000 + 1200)
+  })
+
+  // A repeated id, or another event's add-on, must not reach the bill or the
+  // deposit (which a cancellation keeps).
+  it('bills each add-on once, and only those the event offers', async () => {
+    const { deps, captured } = makeDeps({
+      eventPriceId: 'p1', priceStartingAt: 10000, priceDeposit: 3000,
+      addons: [
+        { id: 'deep',  price: 8000, kind: 'course', deposit_amount: 2500 },
+        { id: 'other', price: 9000, kind: 'course', deposit_amount: 9000 },
+      ],
+      eventAddonIds: ['deep'],
+    })
+    await handleRegistration(postJson({
+      ...goodBody, email: 'g@example.com', password: 'hunter2hunter2', turnstile_token: 'tk',
+      details: { total: 1, deposit: 1, add_ons: ['deep', 'deep', 'other'] },
+    }), deps)
+    const details = captured.bookingInsert[0].details as { total: number; deposit: number; add_ons: string[]; charges: Array<{ kind: string }> }
+    expect(details.add_ons).toEqual(['deep'])
+    expect(details.total).toBe(10000 + 8000)
+    expect(details.deposit).toBe(3000 + 2500)
+    expect(details.charges.filter(c => c.kind === 'addon')).toHaveLength(1)
+  })
+
+  // The forms offer the course only on a nitrox event, to a diver without nitrox.
+  it.each([
+    ['an event that asks for no nitrox', { eventNitroxRequired: false }],
+    ['a diver who already holds nitrox', { eventNitroxRequired: true, profileNitroxCertified: true }],
+  ])('drops the nitrox course on %s', async (_, opts) => {
+    const { deps, captured } = makeDeps({ ...opts, eventPriceId: 'p1', priceStartingAt: 10000, priceDeposit: 3000 })
+    await handleRegistration(postJson({
+      ...goodBody, email: 'g@example.com', password: 'hunter2hunter2', turnstile_token: 'tk',
+      details: { total: 1, deposit: 1, nitrox_course_addon: true },
+    }), deps)
+    const details = captured.bookingInsert[0].details as { total: number; deposit: number; nitrox_course_addon: boolean }
+    expect(details.nitrox_course_addon).toBe(false)
+    expect(details.total).toBe(10000)
+    expect(details.deposit).toBe(3000)
   })
 
   // The surcharge is the shop's published rate for the named method. A request

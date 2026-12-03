@@ -728,8 +728,10 @@ export const zhTW: Messages = {
       settlesOne: ' — 一次結清您的報名。',
       payDepositOnly: '只支付訂金',
       remainderDueBeforeTrip: '，尾款於行程前繳清。',
-      courseDeposit: (amount: string, perPerson: boolean) =>
-        `含${perPerson ? '每人' : ''}課程線上學習（eLearning）費用 ${amount}，我們需事先購買。`,
+      pricesUnavailable: '無法載入店家最新價格，上方總額可能與實際收費不同。請檢查網路連線後重試。',
+      pricesRetry: '重試',
+      courseDeposit: (amount: string) =>
+        `含課程線上學習（eLearning）費用 ${amount}，我們需事先購買。`,
       payDepositAsap1: '支付訂金',
       asap: '盡快',
       payDepositAsap2: '以保留您的名額。請於下列日期前支付尾款',
@@ -2040,6 +2042,8 @@ export const zhTW: Messages = {
       gearHeading: (cur: string) => `裝備租借（每件每日，${cur}）`,
       gearIntro: '出租哪些品項在部署應用程式時決定；價格可在此修改。',
       notAPrice: '價格必須是 0 或以上的數字。',
+      loadFailed: '無法載入目前的價格，暫時無法編輯。以空白表單儲存會清除這些價格。',
+      retry: '重試',
       save: '儲存價格',
       saving: '儲存中…',
       saved: '價格已儲存，將從下一筆報名起套用。',

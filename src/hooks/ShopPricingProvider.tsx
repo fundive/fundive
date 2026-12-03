@@ -17,35 +17,38 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { fetchShopPricing } from '../lib/shop-pricing'
+import { loadShopPricing } from '../lib/shop-pricing'
 import { CONFIG_PRICING } from '../lib/pricing-defaults'
+import type { ShopPricing } from '../lib/pricing'
 import { ShopPricingContext } from './shop-pricing-context'
 
 // One read at the top, as ShopProfileProvider does, and not gating the app on
-// it: until the row lands every form quotes the config's prices, which is what
-// a shop that has changed nothing charges anyway.
+// it: until the row lands every form shows the config's prices, but holds
+// Confirm (loading), and a failed read holds it until a retry succeeds (failed),
+// since create-registration bills the shop's prices, not these.
 
 export function ShopPricingProvider({ children }: { children: ReactNode }) {
   const [pricing, setPricing] = useState(CONFIG_PRICING)
   const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
 
-  const refresh = useCallback(async () => {
-    setPricing(await fetchShopPricing())
-    setLoading(false)
-  }, [])
+  const apply = useCallback((p: ShopPricing) => { setPricing(p); setFailed(false); setLoading(false) }, [])
+  const fail = useCallback(() => { setFailed(true); setLoading(false) }, [])
+
+  // A refresh after an admin save, or a retry from a form.
+  const refresh = useCallback(() => loadShopPricing().then(apply, fail), [apply, fail])
 
   useEffect(() => {
-    let cancelled = false
-    fetchShopPricing().then(p => {
-      if (cancelled) return
-      setPricing(p)
-      setLoading(false)
-    })
-    return () => { cancelled = true }
-  }, [])
+    let canceled = false
+    loadShopPricing().then(
+      p => { if (!canceled) apply(p) },
+      () => { if (!canceled) fail() },
+    )
+    return () => { canceled = true }
+  }, [apply, fail])
 
   return (
-    <ShopPricingContext.Provider value={{ pricing, loading, refresh }}>
+    <ShopPricingContext.Provider value={{ pricing, loading, failed, refresh }}>
       {children}
     </ShopPricingContext.Provider>
   )

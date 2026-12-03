@@ -384,6 +384,12 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
     )
   }
 
+  // Whether the diver held nitrox before this request's patch, as the forms saw
+  // it when deciding whether to offer the nitrox course (1b).
+  const { data: preProfile } = await admin
+    .from("profiles").select("nitrox_certified").eq("id", userId).maybeSingle()
+  const wasNitroxCertified = (preProfile as { nitrox_certified?: boolean } | null)?.nitrox_certified === true
+
   // 1. Profile update — column allowlist (security audit C2).
   const safePatch = sanitizeProfilePatch(body.profile_patch)
   if (createdGuest) safePatch.status = "pending"
@@ -409,7 +415,14 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
   {
     const d = body.details as Record<string, unknown>
     const { data: evMoney } = await admin
-      .from("events").select("price, dive_days, has_transport, gear_included").eq("id", body.event_id).maybeSingle()
+      .from("events").select("price, dive_days, has_transport, gear_included, nitrox_required").eq("id", body.event_id).maybeSingle()
+
+    // The nitrox course only where the forms offer it: on an event that asks for
+    // nitrox, to a diver who hasn't got it. Anything else is dropped, not billed:
+    // the course raises the deposit, which a cancellation keeps.
+    if (d.nitrox_course_addon && !((evMoney as { nitrox_required?: boolean } | null)?.nitrox_required === true && !wasNitroxCertified)) {
+      d.nitrox_course_addon = false
+    }
 
     // An event the shop drives nobody to puts no ride question, so a request
     // that answers one is answering a question that was never asked. Force it
@@ -468,7 +481,20 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
 
     // A course add-on also raises the deposit (its eLearning is bought up
     // front), by the amount the catalog sets, never one the request names.
-    const addOnIds = Array.isArray(d.add_ons) ? (d.add_ons as string[]) : []
+    // Each id once, and only those the event offers (event_addons): a repeated
+    // id would bill it twice, and another event's course add-on would raise a
+    // deposit this booking never offered.
+    const requestedAddOns = Array.isArray(d.add_ons)
+      ? [...new Set((d.add_ons as unknown[]).filter((x): x is string => typeof x === "string" && x.length > 0))]
+      : []
+    let addOnIds: string[] = []
+    if (requestedAddOns.length) {
+      const { data: links } = await admin.from("event_addons")
+        .select("addon_id").eq("event_id", body.event_id).in("addon_id", requestedAddOns)
+      const offered = new Set(((links ?? []) as Array<{ addon_id: string }>).map(l => l.addon_id))
+      addOnIds = requestedAddOns.filter(id => offered.has(id))
+    }
+    if (Array.isArray(d.add_ons)) d.add_ons = addOnIds
     let addonsTotal = 0
     let courseDeposit = 0
     const addonLines: Array<{ label: string; amount: number }> = []

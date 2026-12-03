@@ -76,6 +76,19 @@ describe('AdminPricingPage', () => {
     expect(refresh).toHaveBeenCalled()
   })
 
+  // A blank form saved after a failed read would erase every price the shop set.
+  it('shows no form when the read fails, and retries on request', async () => {
+    fetchShopPricingRow.mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValueOnce({ nitrox_course_fee: 5000, nitrox_course_deposit: null, gear_prices: {} })
+    const user = userEvent.setup()
+    render(<AdminPricingPage />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(pp.loadFailed)
+    expect(screen.queryByRole('button', { name: pp.save })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: pp.retry }))
+    expect(await screen.findByLabelText(pp.nitroxFee(cur))).toHaveValue(5000)
+  })
+
   it('refuses a negative price without saving', async () => {
     fetchShopPricingRow.mockResolvedValue(null)
     const user = userEvent.setup()

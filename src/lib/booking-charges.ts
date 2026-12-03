@@ -8,7 +8,7 @@ import { buildChargeLines, chargesTotal, type BuildChargesInput, type ChargeLine
 export type { ChargeKind, ChargeLine, BuildChargesInput } from './charge-lines'
 export { chargesTotal } from './charge-lines'
 
-/** The charge lines, labelled in the app's language. See ./charge-lines.ts. */
+/** The charge lines, labeled in the app's language. See ./charge-lines.ts. */
 export function buildCharges(input: BuildChargesInput): ChargeLine[] {
   return buildChargeLines(input, t.chargeLines)
 }

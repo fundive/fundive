@@ -727,8 +727,10 @@ export const ja: Messages = {
       settlesOne: ' — あなたの予約を一度に精算します。',
       payDepositOnly: '内金のみ支払う',
       remainderDueBeforeTrip: '、残金は行程前までにお支払いください。',
-      courseDeposit: (amount: string, perPerson: boolean) =>
-        `事前に購入するコースのeラーニング代 ${amount}${perPerson ? '（1名あたり）' : ''} を含みます。`,
+      pricesUnavailable: 'ショップの最新料金を読み込めませんでした。上の合計は実際の請求額と異なる場合があります。接続を確認して再試行してください。',
+      pricesRetry: '再試行',
+      courseDeposit: (amount: string) =>
+        `事前に購入するコースのeラーニング代 ${amount} を含みます。`,
       payDepositAsap1: '内金を',
       asap: 'できるだけ早く',
       payDepositAsap2: 'お支払いいただき、あなたの席を確保してください。残金は次の期日までにお支払いください',
@@ -2039,6 +2041,8 @@ export const ja: Messages = {
       gearHeading: (cur: string) => `器材レンタル（1品・1日あたり、${cur}）`,
       gearIntro: 'レンタルする品目はアプリのデプロイ時に決まります。料金はここで変更できます。',
       notAPrice: '料金は0以上の数値で入力してください。',
+      loadFailed: '現在の料金を読み込めなかったため、今は編集できません。空欄のまま保存すると料金が消去されます。',
+      retry: '再試行',
       save: '料金を保存',
       saving: '保存中…',
       saved: '料金を保存しました。次の予約から適用されます。',
