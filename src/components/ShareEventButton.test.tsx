@@ -34,7 +34,7 @@ describe('ShareEventButton', () => {
     const user = userEvent.setup()
     render(
       <ToastProvider>
-        <ShareEventButton eventId="abc-123" />
+        <ShareEventButton event={{ id: 'abc-123', type: 'dive', title: 'Dive', start_time: '2026-12-14T01:00:00.000Z' }} />
       </ToastProvider>
     )
 
@@ -51,7 +51,7 @@ describe('ShareEventButton', () => {
     const user = userEvent.setup()
     render(
       <ToastProvider>
-        <ShareEventButton eventId="xyz-789" />
+        <ShareEventButton event={{ id: 'xyz-789', type: 'dive', title: 'Dive', start_time: '2026-12-14T01:00:00.000Z' }} />
       </ToastProvider>
     )
 

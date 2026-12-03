@@ -16,7 +16,9 @@ const TEMPLATE_URL = 'https://calendar.google.com/calendar/render'
 const FALLBACK_DURATION_HOURS = 8
 
 export type CalendarLinkEvent = Pick<
-  AppEvent, 'id' | 'type' | 'title' | 'start_time' | 'end_time' | 'start_time_hhmm' | 'details'
+  AppEvent,
+  | 'id' | 'type' | 'title' | 'start_time' | 'end_time' | 'start_time_hhmm' | 'details'
+  | 'first_day' | 'is_trip' | 'is_boat_dive' | 'dive_outing'
 >
 
 /** The shop's calendar day for an instant, as 'YYYY-MM-DD'. The stored
@@ -60,7 +62,7 @@ function spanParam(event: CalendarLinkEvent): string {
 /** Free-text body: the event's own overview, then a link back to it. */
 function descriptionParam(event: CalendarLinkEvent): string {
   const overview = event.details?.description?.trim()
-  return [overview, eventShareUrl(event.id)].filter(Boolean).join('\n\n')
+  return [overview, eventShareUrl(event)].filter(Boolean).join('\n\n')
 }
 
 /**
