@@ -4,6 +4,7 @@
 // Mirrors _shared/trusted-partners.ts.
 
 import { t } from "./i18n.ts"
+import { formatMoney } from "../../../src/lib/money.ts"
 
 export const PACKAGE_NOTES_MAX = 3000
 
@@ -72,7 +73,6 @@ export interface PackageEmailParts {
   currency: string
 }
 
-const money = (n: number, label: string) => `${label} ${Math.round(n).toLocaleString('en-US')}`
 const list = (items: string[], noneLabel: string) => (items.length ? items.join(', ') : noneLabel)
 
 /**
@@ -93,7 +93,7 @@ export function buildPackageRegistrationEmail(
 
   const d = t.emails.packageReg
   const who = diverName.trim() || diverEmail
-  const estimateLine = money(estimateTotal, currency)
+  const estimateLine = formatMoney(Math.round(estimateTotal), currency)
 
   // Partner-facing values: English, always.
   const enAddons = list(addonLabels, 'none')

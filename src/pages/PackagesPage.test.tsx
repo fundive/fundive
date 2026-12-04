@@ -54,7 +54,7 @@ describe('PackagesPage', () => {
     renderPage()
     expect(await screen.findByText('Raja Ampat Liveaboard')).toBeInTheDocument()
     expect(screen.getByText(/In cooperation with Blue Manta Divers/)).toBeInTheDocument()
-    expect(screen.getByText(/from 60,000 TWD/)).toBeInTheDocument()
+    expect(screen.getByText(/from TWD 60,000/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Trusted Partners/ })).toHaveAttribute('href', '/trusted-partners')
   })
 
@@ -62,7 +62,7 @@ describe('PackagesPage', () => {
     fetchMyPackageRegistrations.mockResolvedValue([registration()])
     renderPage()
     expect(await screen.findByText(/You’re registered/)).toBeInTheDocument()
-    expect(screen.getByText(/est\. 55,000 TWD/)).toBeInTheDocument()
+    expect(screen.getByText(/est\. TWD 55,000/)).toBeInTheDocument()
   })
 
   it('ignores a cancelled registration when badging a card', async () => {

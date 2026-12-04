@@ -55,6 +55,7 @@ import type { AppEvent, Booking, BookingAmendment, BookingDetails, BookingDiscou
 import { BTN_SECONDARY, BTN_XS_BASE, BTN_XS_GHOST, ERROR_NOTE_LIGHT, TEXT_CONTINUES, TEXT_DANGER, TEXT_ORIGIN, TEXT_PROXY, TEXT_SUCCESS, TEXT_WARNING, pick } from '../../styles/tokens'
 import { t } from '../../i18n'
 import { ProfileButton } from '../../components/admin/ProfileButton'
+import { formatMoney } from '../../lib/money'
 
 const ed = t.admin.eventDetail
 const us = t.admin.users
@@ -403,7 +404,7 @@ export function AdminEventDetailPage() {
   // new payment rows + any auto-confirmed siblings.
   async function recordGroupPaymentFor(leadId: string, groupId: string | null, amount: number, reference: string) {
     const applied = await recordGroupPayment({ leadId, amount, reference, groupId })
-    if (applied > 0) toast.success(ed.recordedAcrossGroup(applied.toLocaleString()))
+    if (applied > 0) toast.success(ed.recordedAcrossGroup(formatMoney(applied, event?.currency ?? siteConfig.locale.currency)))
     else toast.info(ed.nothingOutstanding)
     setRefreshKey(k => k + 1)
   }
@@ -470,7 +471,7 @@ export function AdminEventDetailPage() {
     setRefreshKey(k => k + 1)
     toast.success(approve
       ? t.admin.discounts.approvedToast(
-          `${event?.currency ?? siteConfig.locale.currency} ${applied.toLocaleString()}`)
+          formatMoney(applied, event?.currency ?? siteConfig.locale.currency))
       : t.admin.discounts.rejectedToast)
   }
 
@@ -500,7 +501,7 @@ export function AdminEventDetailPage() {
     try {
       const applied = await applyCreditToBooking({ bookingId: r.booking.id, amount })
       if (applied > 0) {
-        toast.success(ed.appliedCredit(event?.currency ?? siteConfig.locale.currency, applied.toLocaleString()))
+        toast.success(ed.appliedCredit(formatMoney(applied, event?.currency ?? siteConfig.locale.currency)))
         // Credit-apply settles/splits credit rows and inserts a payment in one
         // round-trip; reload rather than mirror that locally.
         setRefreshKey(k => k + 1)
@@ -551,7 +552,7 @@ export function AdminEventDetailPage() {
         })
         toast.success(ed.eventCancelled)
         if (credited > 0) {
-          toast.success(ed.creditedDivers(credited, event.currency, creditedAmount.toLocaleString()))
+          toast.success(ed.creditedDivers(credited, formatMoney(creditedAmount, event.currency)))
         }
       } else {
         const { error } = await supabase
@@ -655,7 +656,7 @@ export function AdminEventDetailPage() {
             {formatEventSpan(event, { style: 'long' })}
             {' · '}
             <span className="capitalize">{event.type}</span>
-            {event.price != null && ed.fromPrice(event.currency, event.price.toLocaleString())}
+            {event.price != null && ed.fromPrice(formatMoney(event.price, event.currency))}
           </p>
         )}
         <p className={`text-sm ${pick(TEXT_DANGER, 'text-red-600')} mt-2`}>{ed.registrantCount(activeRegistrants.length)}</p>
@@ -1425,7 +1426,7 @@ function ApplyCreditInline({ cap, spendable, currency, onApply }: {
   return (
     <form onSubmit={submit} className="bg-emerald-50 border border-emerald-300 rounded p-2 space-y-1.5">
       <p className="text-xs text-emerald-900">
-        {ed.creditBlurb(currency, spendable.toLocaleString(), cap.toLocaleString())}
+        {ed.creditBlurb(formatMoney(spendable, currency), formatMoney(cap, currency))}
       </p>
       <div className="flex items-center gap-2">
         <span className="text-xs text-emerald-900 font-medium">{currency}</span>
@@ -1993,7 +1994,7 @@ function BalancesView({ registrants, currency }: { registrants: Registrant[]; cu
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-sm font-bold text-brand-900">{ed.tabAmountOwed}</h2>
         <span className={`text-xs font-semibold ${totalDue > 0 ? 'text-red-600' : 'text-brand-900'}`}>
-          {totalDue > 0 ? ed.outstanding(currency, totalDue.toLocaleString()) : ed.allSettled}
+          {totalDue > 0 ? ed.outstanding(formatMoney(totalDue, currency)) : ed.allSettled}
         </span>
       </div>
       {lines.length === 0 ? (
@@ -2010,9 +2011,9 @@ function BalancesView({ registrants, currency }: { registrants: Registrant[]; cu
                 )}
               </span>
               <span className="shrink-0 text-xs font-semibold">
-                {bal.state === 'due' && <span className={pick(TEXT_DANGER, 'text-red-600')}>{ed.dueLine(currency, bal.amount.toLocaleString())}</span>}
+                {bal.state === 'due' && <span className={pick(TEXT_DANGER, 'text-red-600')}>{ed.dueLine(formatMoney(bal.amount, currency))}</span>}
                 {bal.state === 'settled' && <span className="text-brand-900">{t.bookings.settled}</span>}
-                {bal.state === 'credit' && <span className={TEXT_SUCCESS}>{ed.creditLine(currency, bal.amount.toLocaleString())}</span>}
+                {bal.state === 'credit' && <span className={TEXT_SUCCESS}>{ed.creditLine(formatMoney(bal.amount, currency))}</span>}
               </span>
             </li>
           ))}
@@ -2020,7 +2021,7 @@ function BalancesView({ registrants, currency }: { registrants: Registrant[]; cu
       )}
       <div className="flex items-baseline justify-between gap-3 pt-1 border-t border-surface-200 text-sm font-semibold text-brand-900">
         <span>{t.payments.totalPaid}</span>
-        <span>{currency} {totalPaid.toLocaleString()}</span>
+        <span>{formatMoney(totalPaid, currency)}</span>
       </div>
       {!everyoneSettled && (
         <p className="text-xs text-brand-950/70 font-medium italic">{ed.recordOnCards}</p>

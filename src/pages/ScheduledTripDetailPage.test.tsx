@@ -69,7 +69,7 @@ describe('ScheduledTripDetailPage', () => {
     renderAt()
     expect(await screen.findByRole('heading', { name: 'Palau Liveaboard' })).toBeInTheDocument()
     expect(screen.getByText('Seven days of walls and mantas.')).toBeInTheDocument()
-    expect(screen.getByText('from 80,000 TWD')).toBeInTheDocument()
+    expect(screen.getByText('from TWD 80,000')).toBeInTheDocument()
     expect(screen.getByText('Blue Corner drift')).toBeInTheDocument()
   })
 
@@ -88,7 +88,7 @@ describe('ScheduledTripDetailPage', () => {
     renderAt()
 
     expect(await screen.findByRole('heading', { name: /You.re registered/ })).toBeInTheDocument()
-    expect(screen.getByText(/82,000 TWD/)).toBeInTheDocument()
+    expect(screen.getByText(/TWD 82,000/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Register' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Cancel registration' }))

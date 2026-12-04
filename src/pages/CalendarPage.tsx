@@ -17,6 +17,7 @@ import { netPaidByBooking } from '../lib/payments'
 import { t } from '../i18n'
 import type { AppEvent, Booking } from '../types/database'
 import { EVENT_KIND_DOT, EVENT_KIND_LABELS } from '../lib/event-kind-labels'
+import { formatMoney } from '../lib/money'
 
 // Design-variant class map for this page's inline surfaces (the amber
 // multi-select banner, the continue button, and the event-detail modal's
@@ -249,7 +250,7 @@ export function CalendarPage() {
             <div className={`text-sm ${pick(TEXT_BODY, 'text-brand-100/90 font-medium')} space-y-1`}>
               <p>{formatEventSpan(selected, { style: 'long' })}</p>
               {selected.price != null && (
-                <p>💰 {t.calendar.priceFrom(`${selected.currency} ${selected.price.toLocaleString()}`)}</p>
+                <p>💰 {t.calendar.priceFrom(formatMoney(selected.price, selected.currency))}</p>
               )}
               {/* Capacity status is part of selected.title (set by the
                   display_title trigger). No separate badge needed. */}

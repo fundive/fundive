@@ -12,6 +12,7 @@ import type { RegistrationStatus } from '../../types/database'
 import { ProfileButton } from './ProfileButton'
 import { t } from '../../i18n'
 import { BTN_XS_GHOST } from '../../styles/tokens'
+import { formatMoney } from '../../lib/money'
 
 const ar = t.admin.adminRegs
 
@@ -149,8 +150,8 @@ function RegistrationCard({
       </div>
 
       <div className="text-xs text-brand-900/80">
-        {reg.estimated_cost != null && ar.estimated(reg.estimated_cost.toLocaleString(), currency)}
-        {reg.kickback_amount != null && ar.kickbackAmount(reg.kickback_amount.toLocaleString(), currency)}
+        {reg.estimated_cost != null && ar.estimated(formatMoney(reg.estimated_cost, currency))}
+        {reg.kickback_amount != null && ar.kickbackAmount(formatMoney(reg.kickback_amount, currency))}
       </div>
 
       <button type="button" onClick={() => setShowContact(v => !v)} className={BTN_XS_GHOST}>

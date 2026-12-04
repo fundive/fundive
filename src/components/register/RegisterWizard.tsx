@@ -7,6 +7,7 @@ import { siteConfig } from '../../config/site'
 import { t } from '../../i18n'
 import type { PackageTierItem, EOAddon, EORoom } from '../../types/database'
 import { BTN_PRIMARY, BTN_SECONDARY, ERROR_NOTE, ERROR_NOTE_LIGHT, INPUT, INPUT_LABEL, MODAL_BACKDROP, MODAL_PANEL, TEXT_BODY, TEXT_HEADING, TEXT_MUTED, TEXT_SUBTLE, pick } from '../../styles/tokens'
+import { formatMoney } from '../../lib/money'
 
 // Shared registration wizard for the two estimate-and-notify flows: partner-shop
 // Packages (tiers + a diver-picked date range) and the shop's own Scheduled Trips
@@ -170,7 +171,7 @@ export function RegisterWizard(props: Props) {
     }
   }
 
-  const money = (n: number) => `${n.toLocaleString()} ${currency}`
+  const money = (n: number) => formatMoney(n, currency)
 
   return (
     <div className={MODAL_BACKDROP} onClick={onClose}>
@@ -198,7 +199,7 @@ export function RegisterWizard(props: Props) {
                     <input type="radio" name="tier" value={t.id} checked={tierId === t.id} onChange={() => setTierId(t.id)} />
                     <span className={`text-sm ${TEXT_BODY}`}>{t.name}</span>
                   </span>
-                  <span className={`text-sm ${TEXT_HEADING}`}>{t.price.toLocaleString()} {t.currency}</span>
+                  <span className={`text-sm ${TEXT_HEADING}`}>{formatMoney(t.price, t.currency)}</span>
                 </label>
               ))}
               {tiers.length === 0 && <p className={`text-sm ${TEXT_SUBTLE}`}>{t.register.wizard.noTiers}</p>}

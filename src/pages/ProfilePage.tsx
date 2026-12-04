@@ -24,6 +24,7 @@ import { HeightField, WeightField } from '../components/MeasureField'
 import { PasswordInput } from '../components/PasswordInput'
 import { t } from '../i18n'
 import { BTN_DANGER, TEXT_DANGER, pick } from '../styles/tokens'
+import { formatMoney } from '../lib/money'
 
 // Schema intentionally matches what the HTML form emits (strings for text +
 // number inputs, booleans for checkboxes). Numeric/enum coercion happens in
@@ -123,7 +124,7 @@ function CreditBalanceLine({ userId }: { userId: string }) {
   if (balance <= 0) return null
   return (
     <div className="bg-emerald-50 border border-emerald-400 rounded-lg p-3 text-sm text-emerald-900">
-      {t.profile.creditPrefix} <strong>{siteConfig.locale.currency} {balance.toLocaleString()}</strong> {t.profile.creditSuffix}
+      {t.profile.creditPrefix} <strong>{formatMoney(balance, siteConfig.locale.currency)}</strong> {t.profile.creditSuffix}
     </div>
   )
 }

@@ -40,6 +40,7 @@ import { useOffline } from '../../hooks/useOffline'
 import { usePackedGear } from '../../hooks/usePackedGear'
 import type { AppEvent, BookingDetails, EventRideGroup, EventVehicle, Profile, Vehicle } from '../../types/database'
 import { t } from '../../i18n'
+import { formatMoney } from '../../lib/money'
 
 const lg = t.admin.logistics
 const pk = lg.pack
@@ -803,7 +804,7 @@ export function AdminLogisticsPage() {
               <div className="bg-white/70 backdrop-blur-md border border-surface-200 rounded-xl p-4">
                 {dayOutstanding > 0 ? (
                   <p className={`text-sm font-semibold ${TEXT_DANGER}`}>
-                    {lg.stillOwe(dayDue.length, currency, dayOutstanding.toLocaleString())}
+                    {lg.stillOwe(dayDue.length, formatMoney(dayOutstanding, currency))}
                   </p>
                 ) : (
                   <p className="text-sm text-brand-900 font-medium">{lg.allSettled}</p>

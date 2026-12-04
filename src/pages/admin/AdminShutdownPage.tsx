@@ -14,6 +14,7 @@ import { Spinner } from '../../components/ui/Spinner'
 import { PAGE_BODY } from '../../styles/tokens'
 import { t } from '../../i18n'
 import type { Booking, Credit, Payment } from '../../types/database'
+import { formatMoney } from '../../lib/money'
 
 const s = t.admin.shutdown
 
@@ -228,7 +229,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 // the page that would resolve it — a count with nowhere to go is a nag.
 function CheckRow({ check }: { check: ReadinessCheck }) {
   const c = s.checks
-  const money = (n: number) => `${siteConfig.locale.currency} ${n.toLocaleString()}`
+  const money = (n: number) => formatMoney(n, siteConfig.locale.currency)
   const copy: Record<ReadinessCheck['id'], { text: string; to?: string; label?: string }> = {
     backup: {
       text: check.level === 'ok'

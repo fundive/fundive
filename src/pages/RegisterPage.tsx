@@ -15,6 +15,7 @@ import type { AppEvent, Booking } from '../types/database'
 import { t } from '../i18n'
 import { EVENT_KIND_DOT, EVENT_KIND_LABELS } from '../lib/event-kind-labels'
 import { TEXT_DANGER, pick } from '../styles/tokens'
+import { formatMoney } from '../lib/money'
 
 const rp = t.registerPage
 
@@ -156,7 +157,7 @@ function EventHeader({ event }: { event: AppEvent }) {
         {formatEventSpan(event, { style: 'long' })}
       </p>
       {event.price != null && (
-        <p className="text-sm text-brand-900">{rp.fromPrice(event.currency, event.price.toLocaleString())}</p>
+        <p className="text-sm text-brand-900">{rp.fromPrice(formatMoney(event.price, event.currency))}</p>
       )}
     </div>
   )
@@ -293,7 +294,7 @@ function EventPickerStep() {
                   </div>
                   {ev.price != null && (
                     <div className="text-right shrink-0 text-xs text-brand-900">
-                      {rp.fromPrice(ev.currency, ev.price.toLocaleString())}
+                      {rp.fromPrice(formatMoney(ev.price, ev.currency))}
                     </div>
                   )}
                 </div>

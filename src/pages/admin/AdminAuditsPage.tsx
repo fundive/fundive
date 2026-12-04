@@ -23,6 +23,7 @@ import {
 import { ProfileButton } from '../../components/admin/ProfileButton'
 import { t } from '../../i18n'
 import type { Booking, Profile } from '../../types/database'
+import { formatMoney } from '../../lib/money'
 
 const au = t.admin.audits
 
@@ -45,10 +46,7 @@ const LINK_MUTED = pick('text-brand-800 hover:underline', 'text-reef-300/80 hove
 // Neutral row ink; the elements already set their own weight.
 const BODY_TONE = pick(TEXT_BODY, 'text-brand-50/90')
 
-function money(n: number, cur: string): string {
-  const sign = n < 0 ? '-' : ''
-  return `${sign}${cur} ${Math.abs(Math.round(n)).toLocaleString()}`
-}
+const money = (n: number, cur: string) => formatMoney(Math.round(n), cur)
 
 // Per-kind label + color tone. Labels are localized; tones read on both themes.
 const KIND_META: Record<AuditKind, { label: string; tone: string }> = {

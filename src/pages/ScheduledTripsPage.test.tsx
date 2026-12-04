@@ -39,7 +39,7 @@ describe('ScheduledTripsPage', () => {
 
     const link = await screen.findByRole('link', { name: /Palau Liveaboard/ })
     expect(link).toHaveAttribute('href', '/scheduled-trips/s1')
-    expect(screen.getByText(/from 80,000 TWD/)).toBeInTheDocument()
+    expect(screen.getByText(/from TWD 80,000/)).toBeInTheDocument()
     expect(screen.getByText('Tap to register')).toBeInTheDocument()
   })
 
@@ -48,7 +48,7 @@ describe('ScheduledTripsPage', () => {
     render(<MemoryRouter><ScheduledTripsPage /></MemoryRouter>)
 
     expect(await screen.findByText(/You.re registered/)).toBeInTheDocument()
-    expect(screen.getByText(/est\. 82,000 TWD/)).toBeInTheDocument()
+    expect(screen.getByText(/est\. TWD 82,000/)).toBeInTheDocument()
   })
 
   it('does not badge a trip whose registration is cancelled', async () => {

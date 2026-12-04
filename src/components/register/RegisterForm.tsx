@@ -49,6 +49,7 @@ import {
   type RegistrationDraft,
 } from '../../lib/registration-draft'
 import type { AppEvent, Booking, BookingDetails, CancellationPolicy, Database, Discount, EOAddon, EORoom, NondiverOption, PaymentMethod as PaymentMethodRow, Profile } from '../../types/database'
+import { formatMoney } from '../../lib/money'
 
 type ProfileUpdate = Database['public']['Tables']['profiles']['Update']
 
@@ -1671,7 +1672,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
         </header>
         {creditApplied > 0 && (
           <p className="text-sm font-semibold text-emerald-800 bg-emerald-50 border border-emerald-400 rounded-lg p-3">
-            {t.register.done.creditApplied(event.currency, creditApplied.toLocaleString())}
+            {t.register.done.creditApplied(formatMoney(creditApplied, event.currency))}
           </p>
         )}
         {creditFailed && (
@@ -1752,7 +1753,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
       {step === 1 && (
         <section className="space-y-3">
           {event.price != null && (
-            <p className="text-sm text-brand-950 font-medium">{t.register.fromPrice(event.currency, event.price.toLocaleString())}</p>
+            <p className="text-sm text-brand-950 font-medium">{t.register.fromPrice(formatMoney(event.price, event.currency))}</p>
           )}
           {nondiverOptions.length > 0 && (
             <div className="space-y-3">
@@ -2329,7 +2330,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
               <span className="flex-1">
                 <span className="block">{t.register.transport.yesSolo}</span>
                 {!transportIncluded && transportSurcharge > 0 && (
-                  <span className="block text-xs text-brand-950 font-medium">{t.register.transport.surcharge(transportSurcharge.toLocaleString(), event.currency)}</span>
+                  <span className="block text-xs text-brand-950 font-medium">{t.register.transport.surcharge(formatMoney(transportSurcharge, event.currency))}</span>
                 )}
                 {transportIncluded && rideAllowed && (
                   <span className="block text-xs text-brand-950 font-medium">{t.register.transport.included}</span>
@@ -2486,7 +2487,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
               <div className="border-t border-surface-200 pt-1 mt-1 space-y-0.5">
                 <div className={`flex justify-between ${pick('text-emerald-700', 'text-emerald-300')}`}>
                   <span>{t.register.payment.accountCredit}</span>
-                  <span>{t.register.payment.minus(event.currency, creditDeducted.toLocaleString())}</span>
+                  <span>{t.register.payment.minus(formatMoney(creditDeducted, event.currency))}</span>
                 </div>
                 <Row label={t.register.payment.youllPayAfterCredit} value={totalAfterCredit} currency={event.currency} bold />
               </div>
@@ -2525,8 +2526,8 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
                   <span className={`block font-semibold ${pick('text-emerald-900', 'text-brand-900')}`}>
                     {creditTargets.length === 1
                       ? (creditTargets[0].name
-                          ? t.register.payment.useCreditFor(creditTargets[0].name, event.currency, creditTargets[0].amount.toLocaleString())
-                          : t.register.payment.useCredit(event.currency, creditTargets[0].amount.toLocaleString()))
+                          ? t.register.payment.useCreditFor(creditTargets[0].name, formatMoney(creditTargets[0].amount, event.currency))
+                          : t.register.payment.useCredit(formatMoney(creditTargets[0].amount, event.currency)))
                       : t.register.payment.useCreditGroup}
                   </span>
                   <span className={`block text-xs ${pick('text-emerald-900/80', 'text-brand-900/80')}`}>
@@ -2539,7 +2540,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
                   {creditTargets.map(ct => (
                     <li key={ct.id} className="flex justify-between gap-3">
                       <span>{ct.name ?? t.register.payment.creditYou}</span>
-                      <span className={pick('text-emerald-800', 'text-emerald-300')}>{t.register.payment.minus(event.currency, ct.amount.toLocaleString())}</span>
+                      <span className={pick('text-emerald-800', 'text-emerald-300')}>{t.register.payment.minus(formatMoney(ct.amount, event.currency))}</span>
                     </li>
                   ))}
                 </ul>
@@ -2555,7 +2556,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
                 <span className="flex-1">
                   <span className="block">{t.register.payment.payFull}</span>
                   <span className="block text-xs text-brand-950 font-medium">
-                    {event.currency} {(showGroupTotals ? groupFullNow : fullNowAfterCredit).toLocaleString()}
+                    {formatMoney(showGroupTotals ? groupFullNow : fullNowAfterCredit, event.currency)}
                     {showGroupTotals ? t.register.payment.settlesAll(groupCount) : t.register.payment.settlesOne}
                   </span>
                 </span>
@@ -2565,11 +2566,11 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
                 <span className="flex-1">
                   <span className="block">{t.register.payment.payDepositOnly}</span>
                   <span className="block text-xs text-brand-950 font-medium">
-                    {event.currency} {(showGroupTotals ? groupDepositNow : depositNowAfterCredit).toLocaleString()} {t.register.payment.remainderDueBeforeTrip}
+                    {formatMoney(showGroupTotals ? groupDepositNow : depositNowAfterCredit, event.currency)} {t.register.payment.remainderDueBeforeTrip}
                   </span>
                   {courseDepositShown > 0 && (
                     <span className="block text-xs text-brand-950 font-medium">
-                      {t.register.payment.courseDeposit(`${event.currency} ${courseDepositShown.toLocaleString()}`)}
+                      {t.register.payment.courseDeposit(formatMoney(courseDepositShown, event.currency))}
                     </span>
                   )}
                 </span>
@@ -2585,12 +2586,12 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
               <div className="border-t border-surface-200 pt-1 mt-1 space-y-0.5">
                 <p>
                   {t.register.payment.payDepositAsap1} <strong>{t.register.payment.asap}</strong>:{' '}
-                  <strong>{event.currency} {(showGroupTotals ? groupDepositNow : depositNowAfterCredit).toLocaleString()}</strong>
+                  <strong>{formatMoney(showGroupTotals ? groupDepositNow : depositNowAfterCredit, event.currency)}</strong>
                   {showGroupTotals && t.register.payment.wholeGroup(groupCount)}
                 </p>
                 <p>
                   {t.register.payment.payRemainingBy} {formatDeadline(fullPaymentDeadline)}:{' '}
-                  <strong>{event.currency} {(showGroupTotals ? groupRemainder : remainderAfterCredit).toLocaleString()}</strong>
+                  <strong>{formatMoney(showGroupTotals ? groupRemainder : remainderAfterCredit, event.currency)}</strong>
                 </p>
               </div>
             )}
@@ -2724,7 +2725,7 @@ function Row({ label, value, currency, bold = false }: { label: string; value: n
   return (
     <div className={`flex justify-between ${bold ? 'font-bold text-brand-900' : ''}`}>
       <span>{label}</span>
-      <span>{currency} {value.toLocaleString()}</span>
+      <span>{formatMoney(value, currency)}</span>
     </div>
   )
 }

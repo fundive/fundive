@@ -11,6 +11,7 @@
 import { t } from '../i18n'
 import { depositDue as depositAmountDue } from './booking-balance'
 import type { EventKind } from '../types/database'
+import { formatMoney } from './money'
 
 export type ReminderKind =
   | 'event_7d' | 'event_1d'
@@ -111,7 +112,7 @@ export function selectReminders(today: string, inputs: ReminderInput[]): Reminde
         out.push({
           userId: r.userId, eventId: r.eventId, eventType: r.eventType, kind: payKind,
           title: `${label} due — ${r.eventTitle}`,
-          body:  `${r.currency} ${amount.toLocaleString()} · event ${whenLabel(days)}${timeSuffix}`,
+          body:  `${formatMoney(amount, r.currency)} · event ${whenLabel(days)}${timeSuffix}`,
           url:   '/records/payments',
         })
       }

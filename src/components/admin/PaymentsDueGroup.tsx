@@ -1,6 +1,7 @@
 import { t } from '../../i18n'
 import { ProfileButton } from './ProfileButton'
 import { TEXT_DANGER, TEXT_PROXY, pick } from '../../styles/tokens'
+import { formatMoney } from '../../lib/money'
 
 const gr = t.admin.groups
 
@@ -28,7 +29,7 @@ export function PaymentsDueGroup({ rows, currency }: { rows: PaymentDueRow[]; cu
     <div role="group" aria-label={gr.paymentsDue} className="bg-white/70 backdrop-blur-md border border-red-300 rounded-xl p-4 space-y-2">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className={`text-sm font-bold ${TEXT_DANGER}`}>{gr.paymentsDue}</h2>
-        <span className={`text-xs font-semibold ${pick(TEXT_DANGER, 'text-red-600')}`}>{currency} {total.toLocaleString()} outstanding</span>
+        <span className={`text-xs font-semibold ${pick(TEXT_DANGER, 'text-red-600')}`}>{formatMoney(total, currency)} outstanding</span>
       </div>
       <ul className="space-y-1">
         {rows.map(r => (
@@ -41,7 +42,7 @@ export function PaymentsDueGroup({ rows, currency }: { rows: PaymentDueRow[]; cu
               )}
             </span>
             <span className={`shrink-0 text-xs font-semibold ${pick(TEXT_DANGER, 'text-red-600')}`}>
-              {currency} {r.amount.toLocaleString()} due
+              {formatMoney(r.amount, currency)} due
             </span>
           </li>
         ))}

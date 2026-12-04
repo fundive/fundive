@@ -16,7 +16,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { siteConfig } from '../config/site'
+import { formatMoney } from './money'
 
 /** A whole amount in the shop currency: "NTD 12,500". */
 export const formatDashboardMoney = (n: number) =>
-  `${siteConfig.locale.currency} ${Math.round(n).toLocaleString()}`
+  formatMoney(Math.round(n), siteConfig.locale.currency)

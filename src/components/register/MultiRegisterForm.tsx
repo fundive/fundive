@@ -28,6 +28,7 @@ import { prereqShortfall, hasShortfall, parseReqDives, NO_SHORTFALL, type Prereq
 import { fetchPrereqContext, type PrereqContext } from '../../lib/event-prereqs'
 import type { WaiverDef } from '../../config/waivers'
 import type { AppEvent, Booking, BookingDetails, Database, NondiverOption, PaymentMethod, Profile } from '../../types/database'
+import { formatMoney } from '../../lib/money'
 
 type ProfileUpdate = Database['public']['Tables']['profiles']['Update']
 
@@ -609,7 +610,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
                       </p>
                       {ev.price != null && (
                         <p className="text-xs text-brand-950 font-medium">
-                          {t.register.fromPrice(ev.currency, ev.price.toLocaleString())}
+                          {t.register.fromPrice(formatMoney(ev.price, ev.currency))}
                         </p>
                       )}
                     </div>
@@ -856,7 +857,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
                         <span className="flex-1">
                           {t.register.multi.transportYes}
                           {!transportIncluded && transportSurcharge > 0 && (
-                            <span className="block text-xs text-brand-950 font-medium">{t.register.transport.surcharge(transportSurcharge.toLocaleString(), ev.currency)}</span>
+                            <span className="block text-xs text-brand-950 font-medium">{t.register.transport.surcharge(formatMoney(transportSurcharge, ev.currency))}</span>
                           )}
                           {transportIncluded && rideAllowed && (
                             <span className="block text-xs text-brand-950 font-medium">{t.register.transport.included}</span>
@@ -970,7 +971,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
                   <div key={ev.id} className="space-y-0.5">
                     <div className="flex justify-between font-semibold text-brand-900">
                       <span className="truncate pr-2">{ev.title}</span>
-                      <span className="shrink-0">{ev.currency} {b?.total.toLocaleString() ?? '0'}</span>
+                      <span className="shrink-0">{formatMoney(b?.total ?? 0, ev.currency)}</span>
                     </div>
                     {b && (
                       <div className="pl-3 space-y-0.5 text-xs text-brand-900/80">
@@ -984,7 +985,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
               })}
               <div className="border-t border-surface-200 pt-1 mt-1 flex justify-between font-bold text-brand-900">
                 <span>{t.register.multi.grandTotal}</span>
-                <span>{cart[0]?.currency ?? siteConfig.locale.currency} {grandTotal.toLocaleString()}</span>
+                <span>{formatMoney(grandTotal, cart[0]?.currency ?? siteConfig.locale.currency)}</span>
               </div>
             </div>
 
@@ -1152,7 +1153,7 @@ function Row({ label, value, currency }: { label: string; value: number; currenc
   return (
     <div className="flex justify-between">
       <span>{label}</span>
-      <span>{currency} {value.toLocaleString()}</span>
+      <span>{formatMoney(value, currency)}</span>
     </div>
   )
 }
