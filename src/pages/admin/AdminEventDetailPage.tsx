@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { siteConfig } from '../../config/site'
 import { PageLoading } from '../../components/ui/Spinner'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -138,6 +138,7 @@ export function AdminEventDetailPage() {
   const [deleteInFlight, setDeleteInFlight] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [view, setView] = useState<'registrants' | 'transportation' | 'balances'>('registrants')
+  const sectionsRef = useRef<HTMLElement>(null)
   // Names for the admins behind each money row. Fetched separately from the
   // registrant profiles: whoever recorded a payment or cancelled a booking is
   // usually staff, and staff are not registrants.
@@ -667,13 +668,13 @@ export function AdminEventDetailPage() {
 
       {event && id && (
         <>
-          <div className="flex flex-wrap items-center justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-center gap-2">
             {isAdmin && (
               <>
                 <button
                   type="button"
                   onClick={() => setAddDiverOpen(true)}
-                  className="text-xs bg-emerald-900/60 hover:bg-emerald-900 text-white px-3 py-1 rounded-lg"
+                  className={`${CHIP} bg-emerald-700 hover:bg-emerald-800`}
                 >
                   {ed.addDiver}
                 </button>
@@ -683,21 +684,21 @@ export function AdminEventDetailPage() {
                   <button
                     type="button"
                     onClick={() => setContinuationOpen(true)}
-                    className="text-xs bg-emerald-900/60 hover:bg-emerald-900 text-white px-3 py-1 rounded-lg"
+                    className={`${CHIP} bg-teal-700 hover:bg-teal-800`}
                   >
                     {t.admin.continuation.action}
                   </button>
                 )}
                 <Link
                   to={`/admin/events/${id}/edit`}
-                  className="text-xs bg-brand-900/60 hover:bg-brand-900 text-white px-3 py-1 rounded-lg"
+                  className={`${CHIP} bg-indigo-700 hover:bg-indigo-800`}
                 >
                   {t.admin.catalog.edit}
                 </Link>
                 <button
                   type="button"
                   onClick={() => { setCancelError(null); setCancelModalOpen(true) }}
-                  className="text-xs bg-red-900/60 hover:bg-red-900 text-white px-3 py-1 rounded-lg"
+                  className={`${CHIP} bg-red-800 hover:bg-red-900`}
                 >
                   {event?.cancelled_at ? ed.restoreEvent : ed.cancelEvent}
                 </button>
@@ -705,7 +706,7 @@ export function AdminEventDetailPage() {
                   <button
                     type="button"
                     onClick={() => { setDeleteError(null); setDeleteModalOpen(true) }}
-                    className="text-xs bg-red-700 hover:bg-red-800 text-white px-3 py-1 rounded-lg"
+                    className={`${CHIP} bg-rose-600 hover:bg-rose-700`}
                   >
                     {ed.deleteEvent}
                   </button>
@@ -713,14 +714,14 @@ export function AdminEventDetailPage() {
                 <button
                   type="button"
                   onClick={() => setNotifyModalOpen(true)}
-                  className="text-xs bg-amber-700/80 hover:bg-amber-700 text-white px-3 py-1 rounded-lg"
+                  className={`${CHIP} bg-amber-700 hover:bg-amber-800`}
                 >
                   {ed.notifyDivers}
                 </button>
                 <button
                   type="button"
                   onClick={() => setExportModalOpen(true)}
-                  className="text-xs bg-surface-700/80 hover:bg-surface-700 text-white px-3 py-1 rounded-lg"
+                  className={`${CHIP} bg-violet-700 hover:bg-violet-800`}
                 >
                   {ed.exportDiverInfo}
                 </button>
@@ -728,16 +729,34 @@ export function AdminEventDetailPage() {
             )}
             <Link
               to={`/admin/events/${id}/gear-map`}
-              className="text-xs bg-surface-900/50 hover:bg-surface-900 text-surface-200 px-3 py-1 rounded-lg"
+              className={`${CHIP} bg-cyan-700 hover:bg-cyan-800`}
             >
               {ed.gearMap}
             </Link>
+            {/* Opens the transport panel below rather than another page, so the
+                registrant list it edits stays loaded. Available before anyone
+                registers: an admin assigns cars on a fresh event (the
+                registration ride-gate depends on cars being assigned first). */}
+            <button
+              type="button"
+              aria-pressed={view === 'transportation'}
+              onClick={() => {
+                const next = view === 'transportation' ? 'registrants' : 'transportation'
+                setView(next)
+                if (next === 'transportation') {
+                  requestAnimationFrame(() => sectionsRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }))
+                }
+              }}
+              className={`${CHIP} bg-lime-700 hover:bg-lime-800 ${view === 'transportation' ? 'ring-2 ring-white' : ''}`}
+            >
+              {t.bookings.breakdown.transportation}
+            </button>
             {event && (
               <>
-                <ShareEventButton event={event} className="text-xs bg-surface-700/80 hover:bg-surface-700 text-white px-3 py-1 rounded-lg" />
+                <ShareEventButton event={event} className={`${CHIP} bg-fuchsia-700 hover:bg-fuchsia-800`} />
                 <AddToGoogleCalendarButton
                   event={event}
-                  className="inline-flex items-center justify-center text-xs bg-surface-700/80 hover:bg-surface-700 text-white px-3 py-1 rounded-lg"
+                  className={`inline-flex items-center justify-center ${CHIP} bg-slate-600 hover:bg-slate-700`}
                 />
               </>
             )}
@@ -760,15 +779,10 @@ export function AdminEventDetailPage() {
 
       {event && (
         <>
-          {/* Tabs are available even before anyone registers — an admin needs
-              to assign cars and set transport info on a fresh event (the
-              registration ride-gate depends on cars being assigned first). */}
-          <nav role="tablist" aria-label={ed.sectionsAria} className="flex gap-2">
+          {/* Transportation is a chip in the action row above, not a tab. */}
+          <nav ref={sectionsRef} role="tablist" aria-label={ed.sectionsAria} className="flex gap-2 scroll-mt-4">
             <TabButton active={view === 'registrants'} onClick={() => setView('registrants')}>
               {ed.tabRegistrants(activeRegistrants.length)}
-            </TabButton>
-            <TabButton active={view === 'transportation'} onClick={() => setView('transportation')}>
-              {t.bookings.breakdown.transportation}
             </TabButton>
             <TabButton active={view === 'balances'} onClick={() => setView('balances')}>
               {ed.tabAmountOwed}
@@ -1943,6 +1957,9 @@ function renderDetails(d: BookingDetails, names: { addonNames: AddonNameMap; roo
 function methodEmoji(m: NonNullable<Profile['contact_method']>) {
   return m === 'whatsapp' ? '🟢' : m === 'line' ? '🟩' : m === 'phone' ? '📞' : '✉️'
 }
+
+/** The action chips above the event sections; each chip adds its own color. */
+const CHIP = 'text-xs text-white px-3 py-1 rounded-lg'
 
 function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (

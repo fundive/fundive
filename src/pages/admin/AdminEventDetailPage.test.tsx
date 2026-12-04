@@ -1147,7 +1147,7 @@ describe('AdminEventDetailPage', () => {
     })
   })
 
-  it('shows the section tabs even with no registrants, so an admin can set up transport before anyone books', async () => {
+  it('shows the section tabs and Transportation chip even with no registrants, so an admin can set up transport before anyone books', async () => {
     fetchEventsForBookings.mockResolvedValue(new Map([
       ['dive_empty', { id: 'dive_empty', type: 'dive', title: 'Fresh Dive', start_time: new Date().toISOString(), end_time: null, currency: 'TWD' }],
     ]))
@@ -1159,16 +1159,16 @@ describe('AdminEventDetailPage', () => {
     const user = userEvent.setup()
     renderAt('/admin/events/dive_empty')
 
-    // The tab row is present despite zero registrants.
-    expect(await screen.findByRole('tab', { name: /^transportation$/i })).toBeInTheDocument()
+    // The Transportation chip is present despite zero registrants.
+    expect(await screen.findByRole('button', { name: /^transportation$/i })).toBeInTheDocument()
     expect(screen.getByText(/no one has registered for this event yet/i)).toBeInTheDocument()
 
     // Transportation is reachable and renders its (empty) ride-choice panel.
-    await user.click(screen.getByRole('tab', { name: /^transportation$/i }))
+    await user.click(screen.getByRole('button', { name: /^transportation$/i }))
     expect(await screen.findByRole('group', { name: /ride choices/i })).toBeInTheDocument()
   })
 
-  it('Transportation tab lets an admin set each diver\'s ride choice and excludes cancelled bookings', async () => {
+  it('Transportation chip lets an admin set each diver\'s ride choice and excludes cancelled bookings', async () => {
     fetchEventsForBookings.mockResolvedValue(new Map([
       ['dive_x', { id: 'dive_x', type: 'dive', title: 'Kenting', start_time: new Date().toISOString(), end_time: null, currency: 'TWD' }],
     ]))
@@ -1208,7 +1208,7 @@ describe('AdminEventDetailPage', () => {
     renderAt('/admin/events/dive_x')
 
     await screen.findByText('Ada Lovelace')
-    await user.click(screen.getByRole('tab', { name: /^transportation$/i }))
+    await user.click(screen.getByRole('button', { name: /^transportation$/i }))
 
     // Admin sees an editable "Ride choices" list with every active diver and
     // their current choice reflected on the segmented control.
