@@ -2110,7 +2110,7 @@ export const en = {
       buildHeading: 'Currency and language',
       buildIntro: 'These two are built into the app rather than read while it runs, so a change here takes effect the next time the app is deployed.',
       currency: 'Currency',
-      currencyHint: 'What divers see on prices, written the way your customers write it, e.g. USD or NTD.',
+      currencyHint: 'What divers see on prices, written the way your customers write it, e.g. USD or NTD. Payment reminders use a change at once; the app, after the next deploy.',
       language: 'App language',
       driftHeading: 'Not applied yet',
       driftBody: 'Saved. This build is still running the values below — deploy the app again and your choice takes effect. Nothing else to change.',

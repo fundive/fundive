@@ -303,32 +303,6 @@ describe('recordPayment', () => {
     })
   })
 
-  it("records a booking's first payment in the shop's configured currency", async () => {
-    const { insert } = setupForRecord({ ...basePaid, id: 'p-new', amount: 2000 })
-    const { recordPayment } = await import('./booking-payments')
-
-    const booking: Pick<Booking, 'id' | 'user_id' | 'status' | 'details'> = {
-      id: 'b1', user_id: 'u1', status: 'pending', details: { deposit: 5000 },
-    }
-    await recordPayment({ booking, existingPayments: [], amount: 2000, note: 'Partial', reference: 'TXN-1', recordedBy: 'admin' })
-    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ currency: siteConfig.locale.currency }))
-  })
-
-  it("records a later payment in the currency of the booking's first one", async () => {
-    const { insert } = setupForRecord({ ...basePaid, id: 'p-new', amount: 2000 })
-    const { recordPayment } = await import('./booking-payments')
-
-    const booking: Pick<Booking, 'id' | 'user_id' | 'status' | 'details'> = {
-      id: 'b1', user_id: 'u1', status: 'pending', details: { deposit: 5000 },
-    }
-    const existingPayments: Payment[] = [
-      { ...basePaid, id: 'p-later', created_at: '2026-05-22T00:00:00Z', currency: 'EUR' },
-      { ...basePaid, id: 'p-first', created_at: '2026-05-20T00:00:00Z', currency: 'JPY' },
-    ]
-    await recordPayment({ booking, existingPayments, amount: 2000, note: 'Balance', reference: 'TXN-2', recordedBy: 'admin' })
-    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ currency: 'JPY' }))
-  })
-
   it('records method null when the booking details carry no payment_method', async () => {
     const { insert } = setupForRecord({ ...basePaid, id: 'p-new', amount: 2000 })
     const { recordPayment } = await import('./booking-payments')

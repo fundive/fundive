@@ -2081,7 +2081,7 @@ export const zhTW: Messages = {
       buildHeading: '幣別與語言',
       buildIntro: '這兩項是編譯進 App 的設定，而非執行時讀取，因此在此變更會於下次部署時生效。',
       currency: '幣別',
-      currencyHint: '潛水員在價格上看到的寫法，依顧客的習慣書寫，例如 USD 或 NTD。',
+      currencyHint: '潛水員在價格上看到的寫法，依顧客的習慣書寫，例如 USD 或 NTD。付款提醒會立即使用新的幣別；App 則於下次部署後生效。',
       language: 'App 語言',
       driftHeading: '尚未生效',
       driftBody: '已儲存。此版本仍使用下列設定——重新部署 App 後即會套用您的選擇，無需其他調整。',

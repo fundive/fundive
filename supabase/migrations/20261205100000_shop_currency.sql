@@ -28,15 +28,20 @@
 --   2. record_group_payment took the column default for a booking's first
 --      payment. It now takes `p_currency`, which the app passes.
 --   3. The cancellation and restore triggers fell back to 'TWD' when a booking
---      had no money rows. They only create rows from money already paid, so
---      the fallback was never reached; it is now the shop profile's currency.
+--      had no money rows.
+--
+-- One rule replaces all of them: a booking's money stays in one currency.
+-- money_row_currency() runs before every payment and credit is inserted. A row
+-- tied to a booking takes the currency of that booking's first money row. A
+-- booking's first row, or a row tied to no booking, keeps the currency its
+-- writer named, else the shop profile's. With none of these the insert fails.
 --
 -- Existing rows keep the currency they were recorded in.
 
 -- The currency an admin set in Manage → Shop profile, or null when the shop
 -- has left it to fundive.config.ts. The database cannot read the config file,
 -- so writes from the app pass the currency themselves; this is the fallback
--- for rows the database creates on its own.
+-- for a row that names none.
 create or replace function public.shop_currency()
 returns text
 language sql
@@ -46,8 +51,54 @@ as $$
   select nullif(btrim(currency), '') from public.shop_profile where singleton
 $$;
 
-revoke all on function public.shop_currency() from public, anon;
-grant execute on function public.shop_currency() to authenticated, service_role;
+revoke all on function public.shop_currency() from public, anon, authenticated;
+grant execute on function public.shop_currency() to service_role;
+
+-- The currency of a booking's first payment or credit: what all of its money
+-- is denominated in. Null for a booking with no money rows yet.
+create or replace function public.booking_currency(p_booking uuid)
+returns text
+language sql
+stable
+set search_path = public
+as $$
+  select currency from (
+    select currency, created_at from public.payments where booking_id = p_booking
+    union all
+    select currency, created_at from public.credits  where booking_id = p_booking
+  ) money order by created_at asc limit 1
+$$;
+
+revoke all on function public.booking_currency(uuid) from public, anon, authenticated;
+grant execute on function public.booking_currency(uuid) to service_role;
+
+-- SECURITY DEFINER so the lookup sees every row of the booking's money, not
+-- only those the writer may read.
+create or replace function public.money_row_currency()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  new.currency := coalesce(
+    case when new.booking_id is not null then public.booking_currency(new.booking_id) end,
+    nullif(btrim(new.currency), ''),
+    public.shop_currency());
+  if new.currency is null then
+    raise exception 'no currency for this % row: name one, or set it in Manage → Shop profile', tg_table_name
+      using errcode = '22023';
+  end if;
+  return new;
+end
+$$;
+
+revoke all on function public.money_row_currency() from public, anon, authenticated;
+
+create or replace trigger payments_currency before insert on public.payments
+  for each row execute function public.money_row_currency();
+create or replace trigger credits_currency before insert on public.credits
+  for each row execute function public.money_row_currency();
 
 alter table public.payments        alter column currency drop default;
 alter table public.credits         alter column currency drop default;
@@ -93,12 +144,12 @@ begin
     return new;
   end if;
 
-  select coalesce(sum(case when status = 'refunded' then -amount else amount end), 0),
-         max(currency)
-    into v_net_paid, v_currency
+  select coalesce(sum(case when status = 'refunded' then -amount else amount end), 0)
+    into v_net_paid
     from public.payments
    where booking_id = new.id
      and status in ('paid', 'refunded');
+  v_currency := public.booking_currency(new.id);
 
   select coalesce(sum(case when status = 'refunded' then -amount else amount end), 0)
     into v_account
@@ -150,7 +201,7 @@ begin
        set cancellation_settled_at   = now(),
            cancellation_settled_note = 'Non-refundable deposit kept under the event''s cancellation policy: '
                                        || to_char(v_keep, 'FM999999990.00')
-                                       || coalesce(' ' || coalesce(v_currency, public.shop_currency()), '')
+                                       || coalesce(' ' || v_currency, '')
      where id = new.id;
   end if;
 
@@ -172,7 +223,7 @@ begin
 
   if v_payer = new.user_id then
     insert into public.credits (user_id, booking_id, amount, currency, reason, status, created_by, source)
-    values (new.user_id, new.id, v_amount, coalesce(v_currency, public.shop_currency()),
+    values (new.user_id, new.id, v_amount, v_currency,
             v_reason, 'open', auth.uid(), v_source);
     return new;
   end if;
@@ -181,14 +232,14 @@ begin
 
   if v_own > 0 then
     insert into public.credits (user_id, booking_id, amount, currency, reason, status, created_by, source)
-    values (new.user_id, new.id, v_own, coalesce(v_currency, public.shop_currency()),
+    values (new.user_id, new.id, v_own, v_currency,
             v_reason || ' (store credit returned to the diver who spent it)',
             'open', auth.uid(), v_source);
   end if;
 
   if v_amount - v_own > 0 then
     insert into public.credits (user_id, booking_id, amount, currency, reason, status, created_by, source)
-    values (v_payer, new.id, v_amount - v_own, coalesce(v_currency, public.shop_currency()),
+    values (v_payer, new.id, v_amount - v_own, v_currency,
             v_reason || ' (returned to the lead booker who paid)',
             'open', auth.uid(), v_source);
   end if;
@@ -277,13 +328,11 @@ begin
   -- it in full.
   v_spent := v_reclaim;
   if v_spent > 0 then
-    select max(currency) into v_currency
-      from public.payments
-     where booking_id = p_booking_id and method = 'account_credit';
+    v_currency := public.booking_currency(p_booking_id);
 
     insert into public.payments (user_id, booking_id, amount, currency, status, method, note, recorded_by)
     values (
-      v_user, p_booking_id, v_spent, coalesce(v_currency, public.shop_currency()),
+      v_user, p_booking_id, v_spent, v_currency,
       'refunded', 'account_credit',
       'Returned credit already spent elsewhere before this booking was restored',
       auth.uid()
@@ -382,13 +431,11 @@ begin
   -- record_group_payment: payments are attributed by booking, not by payer.
   v_spent := v_reclaim;
   if v_spent > 0 then
-    select max(currency) into v_currency
-      from public.payments
-     where booking_id = new.id and method = 'account_credit';
+    v_currency := public.booking_currency(new.id);
 
     insert into public.payments (user_id, booking_id, amount, currency, status, method, note, recorded_by)
     values (
-      new.user_id, new.id, v_spent, coalesce(v_currency, public.shop_currency()),
+      new.user_id, new.id, v_spent, v_currency,
       'refunded', 'account_credit',
       'Returned credit already spent elsewhere before this booking was restored',
       auth.uid()
@@ -505,7 +552,8 @@ begin
   v_apply := least(p_amount, v_due, v_avail);
 
   -- The payment row records money moving out of these credit rows, so it is
-  -- denominated in their currency.
+  -- denominated in their currency, unless the booking already holds money in
+  -- another (money_row_currency).
   select currency into v_currency
     from public.credits
    where user_id = v_booking.user_id
@@ -578,7 +626,7 @@ $function$;
 
 -- A new argument is a new signature, so the old function is dropped rather
 -- than left behind as an overload that still writes without a currency.
-drop function public.record_group_payment(uuid, numeric, text, uuid);
+drop function if exists public.record_group_payment(uuid, numeric, text, uuid);
 
 CREATE OR REPLACE FUNCTION public.record_group_payment(p_lead uuid, p_amount numeric, p_reference text, p_group_id uuid DEFAULT NULL::uuid, p_currency text DEFAULT NULL::text)
  RETURNS numeric
@@ -600,7 +648,6 @@ declare
   v_so_far    numeric;
   v_take      numeric;
   v_method    text;
-  v_currency  text;
   b           record;
 begin
   if v_caller is null then
@@ -679,23 +726,10 @@ begin
     v_take := coalesce((v_alloc ->> b.id::text)::numeric, 0);
     if v_take <= 0 then continue; end if;
     v_method := b.details ->> 'payment_method';
-    -- Inherit whatever currency this booking's money is already denominated
-    -- in. A first payment has nothing to inherit from, so it takes the
-    -- currency the app passed, which is the shop's configured currency, and
-    -- then the shop profile's.
-    select currency into v_currency from (
-      select currency, created_at from public.payments where booking_id = b.id
-      union all
-      select currency, created_at from public.credits  where booking_id = b.id
-    ) prior order by created_at asc limit 1;
-    v_currency := coalesce(v_currency, nullif(btrim(p_currency), ''), public.shop_currency());
-    if v_currency is null then
-      raise exception 'record_group_payment: no currency for booking %; pass p_currency', b.id
-        using errcode = '22023';
-    end if;
-
+    -- p_currency is the app's configured currency, for a booking's first
+    -- payment; money_row_currency keeps a later one in the booking's.
     insert into public.payments (user_id, booking_id, amount, currency, status, method, note, reference, recorded_by)
-    values (b.user_id, b.id, v_take, v_currency, 'paid', v_method, 'Group payment', btrim(p_reference), v_caller);
+    values (b.user_id, b.id, v_take, p_currency, 'paid', v_method, 'Group payment', btrim(p_reference), v_caller);
 
     v_applied := v_applied + v_take;
 

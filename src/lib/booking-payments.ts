@@ -31,13 +31,6 @@ function depositIsMet(
   return effectiveOwed == null ? paid >= deposit : depositCovered(deposit, effectiveOwed, paid)
 }
 
-/** The currency of a booking's first payment, if it has one. */
-function earliestCurrency(payments: Pick<Payment, 'currency' | 'created_at'>[]): string | null {
-  let first: Pick<Payment, 'currency' | 'created_at'> | null = null
-  for (const p of payments) if (!first || p.created_at < first.created_at) first = p
-  return first?.currency ?? null
-}
-
 export async function recordPayment(args: {
   booking: Pick<Booking, 'id' | 'user_id' | 'status' | 'details'>
   existingPayments: Payment[]
@@ -60,17 +53,15 @@ export async function recordPayment(args: {
   const details = (booking.details ?? {}) as BookingDetails
   const method = details.payment_method ?? null
 
-  // The booking's money stays in one currency: a later payment takes the
-  // first one's, as record_group_payment does. A first payment takes the
-  // shop's. The column has no default, so naming one is required.
-  const currency = earliestCurrency(existingPayments) ?? siteConfig.locale.currency
   const { data: payment, error } = await supabase
     .from('payments')
     .insert({
       user_id:     booking.user_id,
       booking_id:  booking.id,
       amount,
-      currency,
+      // For a booking's first money; the database keeps a later payment in
+      // the booking's currency (money_row_currency, 20261205100000).
+      currency:    siteConfig.locale.currency,
       status:      'paid',
       method,
       note,
