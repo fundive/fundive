@@ -3,6 +3,8 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { siteConfig } from '../../config/site'
+import { formatMoney } from '../../lib/money'
+import { t } from '../../i18n'
 import { AdminEventDetailPage } from './AdminEventDetailPage'
 import { mockQueryBuilder } from '../../../tests/test-utils'
 
@@ -1326,6 +1328,9 @@ describe('AdminEventDetailPage', () => {
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('record_group_payment', {
       p_lead: 'u1', p_amount: 2000, p_reference: 'GRP-8891', p_group_id: 'g1', p_currency: siteConfig.locale.currency,
     }))
+    // Confirmed in the event's currency, the one the page shows its money in.
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(
+      t.admin.eventDetail.recordedAcrossGroup(formatMoney(2000, 'TWD'))))
 
     // Expand the child's card and bill it back to the diver → clears payer_id.
     await user.click(screen.getByRole('button', { name: /Kid Casey/ }))
