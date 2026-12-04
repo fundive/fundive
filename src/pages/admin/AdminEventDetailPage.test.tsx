@@ -1,9 +1,10 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { AdminEventDetailPage } from './AdminEventDetailPage'
 import { mockQueryBuilder } from '../../../tests/test-utils'
+import { t } from '../../i18n'
 
 const { from, rpc, invoke, useAuthMock, fetchEventsForBookings } = vi.hoisted(() => ({
   from: vi.fn(),
@@ -1166,6 +1167,49 @@ describe('AdminEventDetailPage', () => {
     // Transportation is reachable and renders its (empty) ride-choice panel.
     await user.click(screen.getByRole('button', { name: /^transportation$/i }))
     expect(await screen.findByRole('group', { name: /ride choices/i })).toBeInTheDocument()
+  })
+
+  it('Transportation chip toggles its panel on and off, and a section tab turns it off', async () => {
+    fetchEventsForBookings.mockResolvedValue(new Map([
+      ['dive_empty', { id: 'dive_empty', type: 'dive', title: 'Fresh Dive', start_time: new Date().toISOString(), end_time: null, currency: 'TWD' }],
+    ]))
+    from.mockImplementation(() => mockQueryBuilder({ data: [] }))
+    // jsdom does not implement scrollIntoView; stub it for this test only.
+    const originalScroll = Element.prototype.scrollIntoView
+    const scrollIntoView = vi.fn()
+    Element.prototype.scrollIntoView = scrollIntoView
+    onTestFinished(() => { Element.prototype.scrollIntoView = originalScroll })
+
+    const user = userEvent.setup()
+    renderAt('/admin/events/dive_empty')
+
+    const chip = await screen.findByRole('button', { name: /^transportation$/i })
+    const registrantsTab = screen.getByRole('tab', { name: /^registrants/i })
+    expect(chip).toHaveAttribute('aria-pressed', 'false')
+    expect(registrantsTab).toHaveAttribute('aria-selected', 'true')
+
+    // On: the panel opens in place of the registrants, the chip shows as
+    // pressed, and the page scrolls down to the panel.
+    await user.click(chip)
+    expect(chip).toHaveAttribute('aria-pressed', 'true')
+    expect(chip).toHaveClass('ring-2')
+    expect(await screen.findByRole('group', { name: /ride choices/i })).toBeInTheDocument()
+    expect(registrantsTab).toHaveAttribute('aria-selected', 'false')
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalled())
+
+    // Off again: back to the registrants, with no second scroll.
+    await user.click(chip)
+    expect(chip).toHaveAttribute('aria-pressed', 'false')
+    expect(chip).not.toHaveClass('ring-2')
+    expect(screen.queryByRole('group', { name: /ride choices/i })).toBeNull()
+    expect(registrantsTab).toHaveAttribute('aria-selected', 'true')
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+
+    // A section tab replaces the panel and releases the chip.
+    await user.click(chip)
+    await user.click(screen.getByRole('tab', { name: t.admin.eventDetail.tabAmountOwed }))
+    expect(chip).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('group', { name: /ride choices/i })).toBeNull()
   })
 
   it('Transportation chip lets an admin set each diver\'s ride choice and excludes cancelled bookings', async () => {
