@@ -250,7 +250,7 @@ specialty, an O2 provider course — moves nobody, and asking a diver
 registering for one whether they want a ride to the site is a question
 with no right answer. The **Transport not needed for this event** switch
 in the vehicle section (`EventCarAssignment` on the edit page and the
-event's Transportation tab, `CreateEventVehiclePicker` on the new-event
+event's Transportation panel, `CreateEventVehiclePicker` on the new-event
 form) writes `events.has_transport`. With it off, both register forms
 render no transport fieldset and never fetch the seat tally, the step
 stops waiting for an answer, and `create-registration` forces
