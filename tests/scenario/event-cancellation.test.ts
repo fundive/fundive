@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { TEST_CURRENCY } from '../integration/helpers'
 import { world, ledger, teardownWorld, type World, type Ledger } from './world'
 
 // The shop calls off a dive people have paid for, and later calls off the rest
@@ -76,6 +77,7 @@ describe('scenario: a paid-up dive is cancelled', () => {
     const eventId = await w.dive()
     const bookingId = await w.book({ diver, eventId, total: 2000, deposit: 500 })
     await w.admin.from('credits').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, booking_id: null, amount: 1000, status: 'open',
       reason: 'goodwill', created_by: w.adminUser.id,
     } as never)

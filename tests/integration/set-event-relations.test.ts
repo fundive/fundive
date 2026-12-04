@@ -4,7 +4,7 @@ import {
   createTestUser, deleteTestUser,
   createTestDive, deleteTestDive,
   createTestCourse, deleteTestCourse,
-  type TestUser,
+  type TestUser, TEST_CURRENCY,
 } from './helpers'
 
 // Pins the set_event_relations RPC — the single source of truth for an event's
@@ -30,7 +30,7 @@ const destIds: string[] = []
 async function makeRoom(name: string): Promise<string> {
   const id = crypto.randomUUID()
   const { error } = await admin.from('rooms' as never).insert({
-    id: id, display_title: name, admin_title: name, added_price: 0, currency: 'TWD',
+    id: id, display_title: name, admin_title: name, added_price: 0, currency: TEST_CURRENCY,
   } as never)
   if (error) throw error
   roomIds.push(id)
@@ -39,7 +39,7 @@ async function makeRoom(name: string): Promise<string> {
 async function makeAddon(name: string): Promise<string> {
   const id = crypto.randomUUID()
   const { error } = await admin.from('addons' as never).insert({
-    id: id, display_title: name, admin_title: name, price: 0, currency: 'TWD',
+    id: id, display_title: name, admin_title: name, price: 0, currency: TEST_CURRENCY,
   } as never)
   if (error) throw error
   addonIds.push(id)

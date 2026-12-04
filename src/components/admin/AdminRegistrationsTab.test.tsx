@@ -67,7 +67,7 @@ describe('AdminRegistrationsTab', () => {
     render(<AdminRegistrationsTab />)
     expect(await screen.findByText('Raja Ampat Liveaboard')).toBeInTheDocument()
     expect(screen.getByText(/Ada Lovelace · Package A/)).toBeInTheDocument()
-    expect(screen.getByText(/Est\. 55,000 TWD/)).toBeInTheDocument()
+    expect(screen.getByText(/Est\. TWD 55,000/)).toBeInTheDocument()
   })
 
   it('reveals the diver contact only on request', async () => {

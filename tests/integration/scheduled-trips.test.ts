@@ -10,7 +10,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import {
   adminClient, userClient,
   createTestUser, deleteTestUser,
-  type TestUser,
+  type TestUser, TEST_CURRENCY,
 } from './helpers'
 
 const admin = adminClient()
@@ -29,7 +29,7 @@ async function createTrip(args: {
     destination: 'Green Island',
     status: args.status ?? 'published',
     price: 12000,
-    currency: 'TWD',
+    currency: TEST_CURRENCY,
     start_date: '2026-09-01',
     end_date: '2026-09-03',
     published_at: args.status === 'published' || args.status === undefined ? new Date().toISOString() : null,
@@ -47,7 +47,7 @@ async function createRegistration(tripId: string, diverId: string, estimatedCost
     scheduled_trip_id: tripId,
     diver_id: diverId,
     estimated_cost: estimatedCost,
-    estimated_currency: 'TWD',
+    estimated_currency: TEST_CURRENCY,
   } as never).select('id').single()
 }
 
@@ -79,7 +79,7 @@ describe('base tables are admin-only', () => {
   it('a non-admin cannot insert a scheduled trip', async () => {
     const asDiver = await userClient(diver.email, diver.password)
     const { error } = await asDiver.from('scheduled_trips')
-      .insert({ title: 'Rogue', destination: 'X' } as never)
+      .insert({ currency: TEST_CURRENCY, title: 'Rogue', destination: 'X' } as never)
     expect(error).not.toBeNull()
   })
 })

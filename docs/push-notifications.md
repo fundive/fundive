@@ -64,8 +64,7 @@ Rebuild and deploy the app as usual (`npx fundive build && npx fundive deploy`).
 
 Its name, crons and non-secret settings are in your deployment's
 `workers/push/wrangler.toml`: set `VAPID_SUBJECT` to a real `mailto:`,
-`ALLOWED_ORIGINS` to your app's address, and `TIMEZONE` / `CURRENCY` to your
-shop's. The secrets are set once, from your deployment repository:
+`ALLOWED_ORIGINS` to your app's address, and `TIMEZONE` to your shop's. The currency in payment reminders is the shop's own: Manage → Shop profile if set, otherwise `locale.currency` in `fundive.config.ts`. The secrets are set once, from your deployment repository:
 
 ```sh
 npx wrangler secret put SUPABASE_URL              --config workers/push/wrangler.toml

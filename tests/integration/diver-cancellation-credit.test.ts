@@ -8,7 +8,7 @@
 // (AdminRefundsPage and AdminEventDetailPage) just set status = 'cancelled', so
 // putting the rule anywhere else would let them drift.
 import { describe, it, expect, afterAll, beforeAll } from 'vitest'
-import { adminClient, createTestUser, deleteTestUser, createTestDive, deleteTestDive, type TestUser } from './helpers'
+import { adminClient, createTestUser, deleteTestUser, createTestDive, deleteTestDive, type TestUser, TEST_CURRENCY } from './helpers'
 import { siteConfig } from '../../src/config/site'
 
 const admin = adminClient()
@@ -86,6 +86,7 @@ async function booking(userId: string, eventId: string, opts: {
 
 async function pay(userId: string, bookingId: string, amount: number, method: string): Promise<void> {
   const { error } = await admin.from('payments').insert({
+    currency: TEST_CURRENCY,
     user_id: userId, booking_id: bookingId, amount, status: 'paid', method, note: 'test', reference: `R-${amount}`,
   })
   if (error) throw new Error(error.message)
@@ -213,6 +214,7 @@ describe('credit on a diver cancellation', () => {
     const b = await booking(diver.id, dive, { requestedDaysAgo: 0 })
     await pay(diver.id, b, 5000, 'bank_transfer')
     const { error } = await admin.from('payments').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, booking_id: b, amount: 1500, status: 'refunded', method: 'bank_transfer', note: 'partial', reference: 'R-1500',
     })
     if (error) throw new Error(error.message)

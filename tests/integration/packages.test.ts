@@ -16,7 +16,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import {
   adminClient, userClient,
   createTestUser, deleteTestUser,
-  type TestUser,
+  type TestUser, TEST_CURRENCY,
 } from './helpers'
 
 const admin = adminClient()
@@ -47,7 +47,7 @@ async function createPackage(args: {
     title: 'Raja Ampat Liveaboard',
     destination: 'Raja Ampat, Indonesia',
     status: args.status ?? 'published',
-    currency: 'TWD',
+    currency: TEST_CURRENCY,
     kickback_rate: 0.05,
     published_at: args.status === 'published' || args.status === undefined ? new Date().toISOString() : null,
     ...args.overrides,
@@ -60,7 +60,7 @@ async function createPackage(args: {
 
 async function createTier(packageId: string, name: string, price: number): Promise<string> {
   const { data, error } = await admin.from('package_tiers')
-    .insert({ package_id: packageId, name, price, currency: 'TWD' } as never)
+    .insert({ package_id: packageId, name, price, currency: TEST_CURRENCY } as never)
     .select('id').single()
   if (error) throw new Error(`createTier failed: ${error.message}`)
   return (data as { id: string }).id
@@ -78,7 +78,7 @@ async function createRegistration(args: {
     preferred_start: '2026-08-01',
     preferred_end: '2026-08-05',
     estimated_cost: args.estimatedCost ?? 60000,
-    estimated_currency: 'TWD',
+    estimated_currency: TEST_CURRENCY,
     kickback_rate: args.kickbackRate ?? 0.05,
   } as never).select('id').single()
 }
@@ -115,7 +115,7 @@ describe('base tables are admin-only', () => {
     const shop = await createShop()
     const asDiver = await userClient(diver.email, diver.password)
     const { error: e1 } = await asDiver.from('packages')
-      .insert({ trusted_partner_id: shop, title: 'Rogue', destination: 'X' } as never)
+      .insert({ currency: TEST_CURRENCY, trusted_partner_id: shop, title: 'Rogue', destination: 'X' } as never)
     expect(e1).not.toBeNull()
   })
 })

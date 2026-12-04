@@ -23,6 +23,7 @@ import {
   TEXT_WARNING,
 } from '../styles/tokens'
 import { t } from '../i18n'
+import { formatMoney } from '../lib/money'
 
 interface BookingLine {
   booking: Booking
@@ -230,7 +231,7 @@ export function PaymentsPage() {
     setApplying(bookingId)
     try {
       const applied = await applyCreditToBooking({ bookingId, amount })
-      if (applied > 0) toast.success(t.payments.applied(`${currency} ${applied.toLocaleString()}`))
+      if (applied > 0) toast.success(t.payments.applied(formatMoney(applied, currency)))
       else toast.info(t.payments.nothingToApply)
       if (user) await refetch(user.id)
     } catch (e) {
@@ -252,7 +253,7 @@ export function PaymentsPage() {
       for (const l of targets) {
         total += await applyCreditToBooking({ bookingId: l.booking.id, amount: l.due })
       }
-      if (total > 0) toast.success(t.payments.applied(`${currency} ${total.toLocaleString()}`))
+      if (total > 0) toast.success(t.payments.applied(formatMoney(total, currency)))
       else toast.info(t.payments.nothingToApply)
       if (user) await refetch(user.id)
     } catch (e) {
@@ -325,7 +326,7 @@ export function PaymentsPage() {
       {openCredit > 0 && (
         <div className="bg-emerald-50 border border-emerald-400 rounded-lg p-3 space-y-2">
           <p className="text-sm font-semibold text-emerald-900">
-            {t.payments.accountCredit(`${currency} ${openCredit.toLocaleString()}`)}
+            {t.payments.accountCredit(formatMoney(openCredit, currency))}
           </p>
           {sweepAmount > 0 ? (
             <>
@@ -340,7 +341,7 @@ export function PaymentsPage() {
               >
                 {applyingAll
                   ? t.payments.applying
-                  : t.payments.useCreditButton(`${currency} ${sweepAmount.toLocaleString()}`)}
+                  : t.payments.useCreditButton(formatMoney(sweepAmount, currency))}
               </button>
             </>
           ) : (
@@ -467,7 +468,7 @@ function ApplyCreditControl({
   return (
     <div className="bg-emerald-50 border border-emerald-400 rounded-lg p-3 space-y-2">
       <p className="text-xs text-emerald-900">
-        {t.payments.haveCredit(`${currency} ${max.toLocaleString()}`)}
+        {t.payments.haveCredit(formatMoney(max, currency))}
       </p>
       <div className="flex items-center gap-2">
         <span className={`text-xs text-emerald-800`}>{currency}</span>
@@ -497,7 +498,7 @@ function Summary({ label, value, currency, accent }: { label: string; value: num
   return (
     <div className={`${CARD} p-3 text-center`}>
       <p className={`text-xs ${TEXT_MUTED} uppercase tracking-wider mb-1`}>{label}</p>
-      <p className={`text-lg font-bold ${accent}`}>{currency} {value.toLocaleString()}</p>
+      <p className={`text-lg font-bold ${accent}`}>{formatMoney(value, currency)}</p>
     </div>
   )
 }
@@ -558,9 +559,9 @@ function LineCard({
         <div className="text-right shrink-0 ml-3">
           {total > 0 ? (
             <>
-              <p className={`text-sm font-semibold ${TEXT_HEADING}`}>{currency} {total.toLocaleString()}</p>
-              {bal.state === 'due' && <p className={`text-xs ${TEXT_ERROR}`}>{currency} {bal.amount.toLocaleString()} {t.bookings.due}</p>}
-              {bal.state === 'credit' && <p className="text-xs text-emerald-700 font-semibold">{currency} {bal.amount.toLocaleString()} {t.bookings.creditWord}</p>}
+              <p className={`text-sm font-semibold ${TEXT_HEADING}`}>{formatMoney(total, currency)}</p>
+              {bal.state === 'due' && <p className={`text-xs ${TEXT_ERROR}`}>{formatMoney(bal.amount, currency)} {t.bookings.due}</p>}
+              {bal.state === 'credit' && <p className="text-xs text-emerald-700 font-semibold">{formatMoney(bal.amount, currency)} {t.bookings.creditWord}</p>}
               {bal.state === 'settled' && <p className="text-xs text-brand-900 font-semibold">{t.payments.paidInFull}</p>}
             </>
           ) : <p className={`text-xs ${TEXT_SUBTLE}`}>—</p>}
@@ -579,7 +580,7 @@ function LineCard({
                     <span className="min-w-0 truncate">{d.label}</span>
                     <span className="shrink-0">
                       {d.status === 'approved'
-                        ? `${t.discounts.statusApproved} · ${currency} ${(d.amount ?? 0).toLocaleString()}`
+                        ? `${t.discounts.statusApproved} · ${formatMoney(d.amount ?? 0, currency)}`
                         : d.status === 'rejected'
                           ? t.discounts.statusRejected
                           : t.discounts.statusRequested}
@@ -602,7 +603,7 @@ function LineCard({
             : total > 0 && (
                 <div className={`flex justify-between ${TEXT_BODY}`}>
                   <span>{t.bookings.total}</span>
-                  <span>{currency} {total.toLocaleString()}</span>
+                  <span>{formatMoney(total, currency)}</span>
                 </div>
               )}
           {deposit > 0 && (
@@ -613,21 +614,21 @@ function LineCard({
                     applied. A discount can clamp it below the frozen figure, so
                     showing `deposit` here would claim more was paid than was. */}
                 {depositDue > 0
-                  ? `${currency} ${depositDue.toLocaleString()} ${t.bookings.due}`
-                  : `${currency} ${Math.min(deposit, owed).toLocaleString()} ${t.payments.paidCheck}`}
+                  ? `${formatMoney(depositDue, currency)} ${t.bookings.due}`
+                  : `${formatMoney(Math.min(deposit, owed), currency)} ${t.payments.paidCheck}`}
               </span>
             </div>
           )}
           {paid > 0 && (
             <div className={`flex justify-between ${TEXT_BODY}`}>
               <span>{t.payments.paid}</span>
-              <span className="text-brand-900 font-semibold">{currency} {paid.toLocaleString()}</span>
+              <span className="text-brand-900 font-semibold">{formatMoney(paid, currency)}</span>
             </div>
           )}
           {credit > 0 && (
             <div className={`flex justify-between ${TEXT_BODY}`}>
               <span>{t.bookings.creditThisEvent}</span>
-              <span className="text-emerald-700 font-semibold">{currency} {credit.toLocaleString()}</span>
+              <span className="text-emerald-700 font-semibold">{formatMoney(credit, currency)}</span>
             </div>
           )}
           {/* The shop kept part of what this diver paid. They are told outright,
@@ -636,14 +637,14 @@ function LineCard({
           {isCancelled && booking.cancellation_settled_at && !!feeKept && feeKept > 0 && (
             <div className={`flex justify-between ${TEXT_BODY}`}>
               <span>{t.bookings.cancellationFeeKept}</span>
-              <span className={`${TEXT_WARNING} font-semibold`}>{currency} {feeKept.toLocaleString()}</span>
+              <span className={`${TEXT_WARNING} font-semibold`}>{formatMoney(feeKept, currency)}</span>
             </div>
           )}
           {total > 0 && (
             <div className={`flex justify-between font-semibold pt-1 border-t border-surface-200 ${TEXT_BODY}`}>
               <span>{t.bookings.balance}</span>
-              {bal.state === 'due' && <span className={TEXT_ERROR}>{currency} {bal.amount.toLocaleString()} {t.bookings.due}</span>}
-              {bal.state === 'credit' && <span className="text-emerald-700">{currency} {bal.amount.toLocaleString()} {t.bookings.creditWord}</span>}
+              {bal.state === 'due' && <span className={TEXT_ERROR}>{formatMoney(bal.amount, currency)} {t.bookings.due}</span>}
+              {bal.state === 'credit' && <span className="text-emerald-700">{formatMoney(bal.amount, currency)} {t.bookings.creditWord}</span>}
               {bal.state === 'settled' && <span className="text-brand-900">{t.bookings.settled}</span>}
             </div>
           )}
@@ -669,7 +670,7 @@ function LineCard({
                     {p.reference && ` · ${t.admin.bookingPayments.refShort(p.reference)}`}
                   </span>
                   <span className={`${PAYMENT_STATUS_STYLES[p.status]} capitalize`}>
-                    {currency} {p.amount.toLocaleString()} · {p.status}
+                    {formatMoney(p.amount, currency)} · {p.status}
                   </span>
                 </div>
               ))}
@@ -727,9 +728,9 @@ function GroupCard({
           <p className={`text-xs ${TEXT_MUTED} mt-0.5 truncate`}>{divers.join(', ')}</p>
         </div>
         <div className="text-right shrink-0 ml-3">
-          <p className={`text-sm font-semibold ${TEXT_HEADING}`}>{currency} {owed.toLocaleString()}</p>
-          {bal.state === 'due' && <p className={`text-xs ${TEXT_ERROR}`}>{currency} {bal.amount.toLocaleString()} {t.bookings.due}</p>}
-          {bal.state === 'credit' && <p className="text-xs text-emerald-700 font-semibold">{currency} {bal.amount.toLocaleString()} {t.bookings.creditWord}</p>}
+          <p className={`text-sm font-semibold ${TEXT_HEADING}`}>{formatMoney(owed, currency)}</p>
+          {bal.state === 'due' && <p className={`text-xs ${TEXT_ERROR}`}>{formatMoney(bal.amount, currency)} {t.bookings.due}</p>}
+          {bal.state === 'credit' && <p className="text-xs text-emerald-700 font-semibold">{formatMoney(bal.amount, currency)} {t.bookings.creditWord}</p>}
           {bal.state === 'settled' && <p className="text-xs text-brand-900 font-semibold">{t.payments.paidInFull}</p>}
           <p className={`text-xs ${TEXT_SUBTLE} mt-0.5`}>{open ? '▲' : '▼'}</p>
         </div>
@@ -746,17 +747,17 @@ function GroupCard({
                   <span className={`${TEXT_SUBTLE} text-xs`}> · {(selfId && l.booking.user_id === selfId) ? t.payments.you : l.ownerName}</span>
                 </span>
                 <span className="shrink-0 text-xs">
-                  {lb.state === 'due' && <span className={TEXT_ERROR}>{currency} {lb.amount.toLocaleString()} {t.bookings.due}</span>}
+                  {lb.state === 'due' && <span className={TEXT_ERROR}>{formatMoney(lb.amount, currency)} {t.bookings.due}</span>}
                   {lb.state === 'settled' && <span className="text-brand-900 font-semibold">{t.payments.paidShort}</span>}
-                  {lb.state === 'credit' && <span className="text-emerald-700 font-semibold">{currency} {lb.amount.toLocaleString()} {t.bookings.creditWord}</span>}
+                  {lb.state === 'credit' && <span className="text-emerald-700 font-semibold">{formatMoney(lb.amount, currency)} {t.bookings.creditWord}</span>}
                 </span>
               </div>
             )
           })}
           <div className={`flex justify-between font-semibold pt-2 border-t border-surface-200 ${TEXT_BODY}`}>
             <span>{t.payments.groupBalance}</span>
-            {bal.state === 'due' && <span className={TEXT_ERROR}>{currency} {bal.amount.toLocaleString()} {t.bookings.due}</span>}
-            {bal.state === 'credit' && <span className="text-emerald-700">{currency} {bal.amount.toLocaleString()} {t.bookings.creditWord}</span>}
+            {bal.state === 'due' && <span className={TEXT_ERROR}>{formatMoney(bal.amount, currency)} {t.bookings.due}</span>}
+            {bal.state === 'credit' && <span className="text-emerald-700">{formatMoney(bal.amount, currency)} {t.bookings.creditWord}</span>}
             {bal.state === 'settled' && <span className="text-brand-900">{t.bookings.settled}</span>}
           </div>
           <p className={`text-xs ${TEXT_SUBTLE}`}>
@@ -780,7 +781,7 @@ function CoveredCard({ line, currency }: { line: BookingLine; currency: string }
         <p className="text-xs text-emerald-700 font-semibold mt-0.5">{t.payments.coveredBy(line.coveredByName ?? '')}</p>
       </div>
       <div className="text-right shrink-0">
-        {total > 0 && <p className={`text-sm ${TEXT_SUBTLE} line-through`}>{currency} {total.toLocaleString()}</p>}
+        {total > 0 && <p className={`text-sm ${TEXT_SUBTLE} line-through`}>{formatMoney(total, currency)}</p>}
         <p className="text-xs text-brand-900 font-semibold">{t.payments.nothingDue}</p>
       </div>
     </div>

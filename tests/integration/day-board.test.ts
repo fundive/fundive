@@ -11,7 +11,7 @@
 // end_date.is.null')` is a string PostgREST parses, not something TypeScript
 // can check.
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { adminClient, userClient, createTestUser, deleteTestUser, type TestUser } from './helpers'
+import { adminClient, userClient, createTestUser, deleteTestUser, type TestUser, TEST_CURRENCY } from './helpers'
 import { supabase } from '../../src/lib/supabase'
 import { fetchDayBoard, amendmentsByBooking } from '../../src/lib/day-board'
 import { redactProfileForOffline } from '../../src/lib/offline-snapshot'
@@ -84,6 +84,7 @@ beforeAll(async () => {
   if (dutyError) throw new Error(`duty insert failed: ${dutyError.message}`)
 
   const { error: paymentError } = await admin.from('payments' as never).insert({
+    currency: TEST_CURRENCY,
     booking_id: bookingId,
     user_id: diver.id,
     amount: 1000,

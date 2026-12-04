@@ -23,6 +23,7 @@ import { suggestsGearIncluded } from '../../lib/gear'
 import { discountValueLabel } from '../../lib/discounts'
 import { resolveImageUrl } from '../../lib/images'
 import { t } from '../../i18n'
+import { formatMoney } from '../../lib/money'
 
 // Shared form for creating and editing an EO_dive / EO_course. Owns all
 // field state, the lookup data (prices / rooms / addons / cert levels),
@@ -49,8 +50,8 @@ const CUR = siteConfig.locale.currency
 // awkward placeholder.
 function priceOptionLabel(p: EOPrice): string {
   const parts: string[] = []
-  if (p.starting_at != null)    parts.push(ef.totalPart(p.starting_at, CUR))
-  if (p.deposit_amount != null) parts.push(ef.depositPart(p.deposit_amount, CUR))
+  if (p.starting_at != null)    parts.push(ef.totalPart(formatMoney(p.starting_at, CUR)))
+  if (p.deposit_amount != null) parts.push(ef.depositPart(formatMoney(p.deposit_amount, CUR)))
   return parts.length ? `${p.admin_title} (${parts.join(' / ')})` : p.admin_title
 }
 
@@ -1099,8 +1100,8 @@ export function EventForm({ mode, initial, onSubmit, onCancel, submitLabel, rend
                 key={o.id}
                 checked={form.nondiverOptionIds.includes(o.id)}
                 onChange={() => toggleId('nondiverOptionIds', o.id)}
-                label={en.optionLabel(o.label, `${CUR} ${o.price.toLocaleString()}`,
-                  o.deposit_amount ? `${CUR} ${o.deposit_amount.toLocaleString()}` : null)}
+                label={en.optionLabel(o.label, formatMoney(o.price, CUR),
+                  o.deposit_amount ? formatMoney(o.deposit_amount, CUR) : null)}
               />
             ))}
           </div>

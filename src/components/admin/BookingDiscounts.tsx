@@ -4,6 +4,7 @@ import { siteConfig } from '../../config/site'
 import { BTN_XS_BASE } from '../../styles/tokens'
 import type { BookingDiscount, Discount } from '../../types/database'
 import { t } from '../../i18n'
+import { formatMoney } from '../../lib/money'
 
 const bd = t.admin.bookingDiscounts
 
@@ -41,7 +42,7 @@ export function BookingDiscounts({
   const cur = currency ?? siteConfig.locale.currency
   const byId = new Map(catalog.map(d => [d.id, d]))
   const offerable = offerableDiscounts(catalog, rows)
-  const money = (n: number) => `${cur} ${Math.round(n).toLocaleString()}`
+  const money = (n: number) => formatMoney(Math.round(n), cur)
 
   async function apply() {
     if (!picked || busy) return

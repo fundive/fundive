@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import { world, ledger, teardownWorld, type World, type Ledger } from './world'
+import { TEST_CURRENCY } from '../integration/helpers'
 
 // A parent books the family in and pays for everyone with one transfer.
 //
@@ -128,6 +129,7 @@ describe('scenario: who is allowed to pay for whom', () => {
 
     const asParent = await w.as(parent)
     const { error } = await asParent.rpc('record_group_payment', {
+      p_currency: TEST_CURRENCY,
       p_lead: parent.id, p_amount: 4000, p_reference: 'GRP-1', p_group_id: groupId,
     })
     expect(error).not.toBeNull()

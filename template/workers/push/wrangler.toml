@@ -13,4 +13,3 @@ crons = ["0 2 * * *", "*/15 * * * *"]
 VAPID_SUBJECT = "mailto:you@example.com"
 ALLOWED_ORIGINS = "https://app.example.com"
 TIMEZONE = "UTC"
-CURRENCY = "USD"

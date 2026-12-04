@@ -25,6 +25,7 @@ import {
 } from '../styles/tokens'
 import { t } from '../i18n'
 import { EVENT_KIND_LABELS } from '../lib/event-kind-labels'
+import { formatMoney } from '../lib/money'
 
 type Row = Booking & {
   event: AppEvent | null
@@ -314,14 +315,14 @@ function Card({
             : total > 0 && (
                 <div className={`flex justify-between ${TEXT_BODY}`}>
                   <span>{t.bookings.total}</span>
-                  <span className="font-semibold">{currency} {total.toLocaleString()}</span>
+                  <span className="font-semibold">{formatMoney(total, currency)}</span>
                 </div>
               )}
           {deposit > 0 && (
             <div className={`flex justify-between ${TEXT_BODY}`}>
               <span>{t.bookings.deposit}</span>
               <span className={depositIsCovered ? 'text-brand-900 font-semibold' : TEXT_ERROR}>
-                {currency} {Math.min(deposit, owed).toLocaleString()} {depositIsCovered ? t.payments.paidCheck : t.bookings.due}
+                {formatMoney(Math.min(deposit, owed), currency)} {depositIsCovered ? t.payments.paidCheck : t.bookings.due}
               </span>
             </div>
           )}
@@ -329,13 +330,13 @@ function Card({
           {row.paidSum > 0 && (
             <div className={`flex justify-between ${TEXT_BODY}`}>
               <span>{t.bookings.paidSoFar}</span>
-              <span className="text-brand-900 font-semibold">{currency} {row.paidSum.toLocaleString()}</span>
+              <span className="text-brand-900 font-semibold">{formatMoney(row.paidSum, currency)}</span>
             </div>
           )}
           {row.credit > 0 && (
             <div className={`flex justify-between ${TEXT_BODY}`}>
               <span>{t.bookings.creditThisEvent}</span>
-              <span className="text-emerald-700 font-semibold">{currency} {row.credit.toLocaleString()}</span>
+              <span className="text-emerald-700 font-semibold">{formatMoney(row.credit, currency)}</span>
             </div>
           )}
           {/* The shop kept part of what this diver paid. They are told outright,
@@ -344,14 +345,14 @@ function Card({
           {row.status === 'cancelled' && row.cancellation_settled_at && row.feeKept > 0 && (
             <div className={`flex justify-between ${TEXT_BODY}`}>
               <span>{t.bookings.cancellationFeeKept}</span>
-              <span className={`${TEXT_WARNING} font-semibold`}>{currency} {row.feeKept.toLocaleString()}</span>
+              <span className={`${TEXT_WARNING} font-semibold`}>{formatMoney(row.feeKept, currency)}</span>
             </div>
           )}
           {total > 0 && (
             <div className={`flex justify-between font-semibold pt-1 border-t border-surface-200 ${TEXT_BODY}`}>
               <span>{t.bookings.balance}</span>
-              {bal.state === 'due' && <span className={TEXT_ERROR}>{currency} {bal.amount.toLocaleString()} {t.bookings.due}</span>}
-              {bal.state === 'credit' && <span className="text-emerald-700">{currency} {bal.amount.toLocaleString()} {t.bookings.creditWord}</span>}
+              {bal.state === 'due' && <span className={TEXT_ERROR}>{formatMoney(bal.amount, currency)} {t.bookings.due}</span>}
+              {bal.state === 'credit' && <span className="text-emerald-700">{formatMoney(bal.amount, currency)} {t.bookings.creditWord}</span>}
               {bal.state === 'settled' && <span className="text-brand-900">{t.bookings.settled}</span>}
             </div>
           )}

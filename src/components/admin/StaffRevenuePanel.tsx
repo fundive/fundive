@@ -17,6 +17,7 @@ import {
   type StaffRevenueReport,
 } from '../../lib/staff-revenue'
 import { t } from '../../i18n'
+import { formatMoney } from '../../lib/money'
 
 const r = t.admin.revenue
 const CUR = siteConfig.locale.currency
@@ -28,7 +29,7 @@ const FIELD = 'w-full bg-white border border-surface-300 rounded-md px-3 py-2 te
 type EventRow = Omit<RevenueEvent, 'base_price'> & { price: string | null }
 
 function money(n: number): string {
-  return `${CUR} ${Math.round(n).toLocaleString()}`
+  return formatMoney(Math.round(n), CUR)
 }
 
 /**

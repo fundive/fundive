@@ -2,6 +2,7 @@ import { CatalogManager, type CatalogField } from '../../components/admin/Catalo
 import { siteConfig } from '../../config/site'
 import { t } from '../../i18n'
 import type { EOPrice } from '../../types/database'
+import { formatMoney } from '../../lib/money'
 
 const CUR = siteConfig.locale.currency
 const c = t.admin.catalog
@@ -27,9 +28,9 @@ export function AdminPricesPage() {
       rowLabel={r => r.admin_title || r.id}
       rowDetail={r => {
         const parts: string[] = []
-        if (r.starting_at != null)    parts.push(ef.totalPart(r.starting_at, CUR))
-        if (r.deposit_amount != null) parts.push(ef.depositPart(r.deposit_amount, CUR))
-        if (r.transport != null && r.transport > 0) parts.push(ef.transportPart(r.transport, CUR))
+        if (r.starting_at != null)    parts.push(ef.totalPart(formatMoney(r.starting_at, CUR)))
+        if (r.deposit_amount != null) parts.push(ef.depositPart(formatMoney(r.deposit_amount, CUR)))
+        if (r.transport != null && r.transport > 0) parts.push(ef.transportPart(formatMoney(r.transport, CUR)))
         else                                         parts.push(ef.transportIncluded)
         return parts.join(' · ')
       }}

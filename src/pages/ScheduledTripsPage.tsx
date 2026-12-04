@@ -11,6 +11,7 @@ import {
 import { ListingHero } from '../components/ListingHero'
 import { ScheduledTripsIcon } from '../components/icons/ScheduledTripsIcon'
 import { t } from '../i18n'
+import { formatMoney } from '../lib/money'
 
 const tr = t.trips
 const pk = t.packages
@@ -88,16 +89,16 @@ function TripCard({ trip, registration }: { trip: ScheduledTripItem; registratio
         <div className="flex items-center justify-between pt-1 gap-2">
           <span className={`text-xs ${TEXT_SUBTLE}`}>{tr.tapToRegister}</span>
           {trip.price != null && (
-            <span className={`text-xs ${TEXT_HEADING} shrink-0`}>{pk.fromPrice(trip.price.toLocaleString(), trip.currency)}</span>
+            <span className={`text-xs ${TEXT_HEADING} shrink-0`}>{pk.fromPrice(formatMoney(trip.price, trip.currency))}</span>
           )}
         </div>
         {registration && (
           <p className="text-xs text-brand-800 font-semibold pt-1">
             {registration.status === 'registered' ? pk.youreRegistered : pk.registrationStatus(registration.status)}
-            {registration.estimated_cost != null && pk.estShort(
-              registration.estimated_cost.toLocaleString(),
+            {registration.estimated_cost != null && pk.estShort(formatMoney(
+              registration.estimated_cost,
               registration.estimated_currency ?? siteConfig.locale.currency,
-            )}
+            ))}
           </p>
         )}
       </div>

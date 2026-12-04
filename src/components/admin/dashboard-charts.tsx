@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { CountPoint, MoneyPoint } from '../../lib/admin-dashboard'
-import { siteConfig } from '../../config/site'
+import { formatDashboardMoney } from '../../lib/dashboard-money'
 import { t } from '../../i18n'
 import { TEXT_SUBTLE, pick } from '../../styles/tokens'
 
@@ -28,14 +28,12 @@ export function ChartCard({ title, children, empty }: { title: string; children:
   )
 }
 
-const TWD = (n: number) => `${siteConfig.locale.currency} ${Math.round(n).toLocaleString()}`
-
 /** Horizontal bars sized against the largest absolute value in the series. */
 export function BarList({
   items, kind = 'count',
 }: { items: Array<MoneyPoint | CountPoint>; kind?: 'count' | 'money' }) {
   const max = Math.max(1, ...items.map(i => Math.abs(i.value)))
-  const fmt = kind === 'money' ? TWD : (n: number) => n.toLocaleString()
+  const fmt = kind === 'money' ? formatDashboardMoney : (n: number) => n.toLocaleString()
   return (
     <ul className="space-y-1.5">
       {items.map(i => (
@@ -140,7 +138,7 @@ export function ColumnChart({
   items, kind = 'count',
 }: { items: Array<MoneyPoint | CountPoint>; kind?: 'count' | 'money' }) {
   const max = Math.max(1, ...items.map(i => i.value))
-  const fmt = kind === 'money' ? TWD : (n: number) => n.toLocaleString()
+  const fmt = kind === 'money' ? formatDashboardMoney : (n: number) => n.toLocaleString()
   return (
     <ChartFrame
       max={max}

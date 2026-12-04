@@ -4,6 +4,7 @@
 // Mirrors _shared/package-registration-email.ts (minus the partner/kickback).
 
 import { t } from "./i18n.ts"
+import { formatMoney } from "../../../src/lib/money.ts"
 
 export const SCHEDULED_TRIP_NOTES_MAX = 3000
 
@@ -52,7 +53,6 @@ export interface ScheduledTripEmailParts {
   currency: string
 }
 
-const money = (n: number, label: string) => `${label} ${Math.round(n).toLocaleString('en-US')}`
 const list = (items: string[]) => (items.length ? items.join(', ') : t.emails.common.none)
 
 /**
@@ -73,7 +73,7 @@ export function buildScheduledTripRegistrationEmail(
   const addons = list(addonLabels)
   const room = roomLabel || t.emails.common.none
   const datesLine = tripDates ? e.datesKnown(tripDates) : e.datesUnknown
-  const estimateLine = money(estimateTotal, currency)
+  const estimateLine = formatMoney(Math.round(estimateTotal), currency)
   const subject = e.subject(shopName, tripTitle)
 
   const shopText = [

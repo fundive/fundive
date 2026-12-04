@@ -465,7 +465,7 @@ export interface Database {
       // booking and confirms pending siblings whose deposit is now covered.
       // Returns the amount actually applied (clamped to outstanding balances).
       record_group_payment: {
-        Args: { p_lead: string; p_amount: number; p_reference: string; p_group_id?: string | null }
+        Args: { p_lead: string; p_amount: number; p_reference: string; p_group_id?: string | null; p_currency?: string | null }
         Returns: number
       }
       // Defined in 20260603040000_signup_throttling_and_orphan_log.sql.
@@ -1136,7 +1136,7 @@ export interface Database {
           user_id: string
           booking_id?: string | null
           amount: number
-          currency?: string
+          currency: string  // no database default: name the shop currency (20261205100000)
           status?: 'pending' | 'paid' | 'refunded' | 'voided'
           method?: string | null
           note?: string | null
@@ -1187,7 +1187,7 @@ export interface Database {
           user_id: string
           booking_id?: string | null
           amount: number
-          currency?: string
+          currency: string  // no database default: name the shop currency (20261205100000)
           reason: string
           status?: 'open' | 'settled'
           created_by?: string | null
@@ -1659,7 +1659,7 @@ export interface Database {
           destination: string
           summary?: string | null
           description?: string | null
-          currency?: string
+          currency: string  // no database default: name the shop currency (20261205100000)
           hero_image_url?: string | null
           highlights?: string[]
           addon_ids?: string[]
@@ -1689,7 +1689,7 @@ export interface Database {
           package_id: string
           name: string
           price: number
-          currency?: string
+          currency: string  // no database default: name the shop currency (20261205100000)
           sort_order?: number
         }
         Update: Partial<Database['public']['Tables']['package_tiers']['Insert']>
@@ -1773,7 +1773,7 @@ export interface Database {
           start_date?: string | null
           end_date?: string | null
           price?: number | null
-          currency?: string
+          currency: string  // no database default: name the shop currency (20261205100000)
           hero_image_url?: string | null
           highlights?: string[]
           addon_ids?: string[]
@@ -2072,7 +2072,7 @@ export interface Database {
           admin_title: string
           starting_at: number | null
           deposit_amount: number | null
-          /** Per-tier transportation surcharge in NTD. NULL or 0 means
+          /** Per-tier transportation surcharge in the shop currency. NULL or 0 means
            *  transportation is bundled into the base price. */
           transport: number | null
         }
@@ -3175,7 +3175,7 @@ export interface AppEvent {
   confirmed_count: number | null
   price: number | null
   deposit_amount: number | null
-  /** Per-tier transport surcharge from prices.transport (NTD). NULL or
+  /** Per-tier transport surcharge from prices.transport, in the shop currency. NULL or
    *  0 means transportation is bundled into the base price; the registration
    *  form hides the opt-in checkbox in that case. */
   transport_price: number | null

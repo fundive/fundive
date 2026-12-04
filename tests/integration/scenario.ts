@@ -1,4 +1,4 @@
-import { adminClient, createTestUser, createTestDive, deleteTestUser, deleteTestDive, type TestUser } from './helpers'
+import { adminClient, createTestUser, createTestDive, deleteTestUser, deleteTestDive, type TestUser, TEST_CURRENCY } from './helpers'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
 type DB = SupabaseClient
@@ -74,6 +74,7 @@ export class BookingScenario {
 
   async pay(amount: number, method = 'cash'): Promise<this> {
     const { error } = await this.admin.from('payments').insert({
+      currency: TEST_CURRENCY,
       booking_id: this.bookingId, user_id: this.diver.id,
       amount, status: 'paid', method,
       reference: method === 'account_credit' ? null : `R-${amount}`,
@@ -85,6 +86,7 @@ export class BookingScenario {
   /** A refund is its own row, exactly as the app records one. */
   async refund(amount: number, method = 'cash'): Promise<this> {
     const { error } = await this.admin.from('payments').insert({
+      currency: TEST_CURRENCY,
       booking_id: this.bookingId, user_id: this.diver.id,
       amount, status: 'refunded', method,
       reference: method === 'account_credit' ? null : `R-${amount}`,
@@ -96,6 +98,7 @@ export class BookingScenario {
   /** Award credit. Tied to this booking by default; pass null for a general pool. */
   async awardCredit(amount: number, tied: 'this' | 'general' = 'this'): Promise<this> {
     const { error } = await this.admin.from('credits').insert({
+      currency: TEST_CURRENCY,
       user_id: this.diver.id,
       booking_id: tied === 'this' ? this.bookingId : null,
       amount, status: 'open', reason: 'scenario credit', created_by: this.adminUser.id,

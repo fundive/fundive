@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { siteConfig } from '../config/site'
 import { netPaid } from './payments'
 import { depositCovered } from './booking-balance'
 import type { Booking, BookingDetails, Payment } from '../types/database'
@@ -58,6 +59,9 @@ export async function recordPayment(args: {
       user_id:     booking.user_id,
       booking_id:  booking.id,
       amount,
+      // For a booking's first money; the database keeps a later payment in
+      // the booking's currency (money_row_currency, 20261205100000).
+      currency:    siteConfig.locale.currency,
       status:      'paid',
       method,
       note,
@@ -112,6 +116,8 @@ export async function recordGroupPayment(args: {
     p_amount: args.amount,
     p_reference: args.reference.trim(),
     p_group_id: args.groupId ?? null,
+    // For a booking's first payment; later ones inherit the booking's.
+    p_currency: siteConfig.locale.currency,
   })
   if (error) throw error
   return Number(data ?? 0)

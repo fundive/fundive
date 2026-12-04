@@ -2,6 +2,7 @@ import { CatalogManager, type CatalogField } from '../../components/admin/Catalo
 import { siteConfig } from '../../config/site'
 import { t } from '../../i18n'
 import type { EOAddon } from '../../types/database'
+import { formatMoney } from '../../lib/money'
 
 const c = t.admin.catalog
 const fields: CatalogField<EOAddon>[] = [
@@ -27,7 +28,7 @@ export function AdminAddonsPage() {
       rowLabel={r => r.display_title || r.admin_title || r.id}
       rowDetail={r => [
         c.addons.kinds[r.kind] ?? null,
-        r.price != null ? `${r.price.toLocaleString()} ${r.currency || siteConfig.locale.currency}` : null,
+        r.price != null ? formatMoney(r.price, r.currency || siteConfig.locale.currency) : null,
       ].filter(Boolean).join(' · ') || null}
     />
   )

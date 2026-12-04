@@ -82,7 +82,7 @@ describe('PackageDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'Raja Ampat Liveaboard' })).toBeInTheDocument()
     expect(screen.getByText('Manta cleaning stations')).toBeInTheDocument()
     expect(screen.getByText('Package A')).toBeInTheDocument()
-    expect(screen.getByText('50,000 TWD')).toBeInTheDocument()
+    expect(screen.getByText('TWD 50,000')).toBeInTheDocument()
     expect(screen.getByText(/In cooperation with Blue Manta Divers/)).toBeInTheDocument()
   })
 
@@ -107,7 +107,7 @@ describe('PackageDetailPage', () => {
     renderAt()
 
     expect(await screen.findByRole('heading', { name: 'You’re registered' })).toBeInTheDocument()
-    expect(screen.getByText(/55,000 TWD/)).toBeInTheDocument()
+    expect(screen.getByText(/TWD 55,000/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Register' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Cancel registration' }))

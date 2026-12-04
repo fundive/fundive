@@ -16,6 +16,7 @@ import {
 import { ListingHero } from '../components/ListingHero'
 import { ScheduledTripsIcon } from '../components/icons/ScheduledTripsIcon'
 import { t } from '../i18n'
+import { formatMoney } from '../lib/money'
 
 const tr = t.trips
 const pk = t.packages
@@ -103,7 +104,7 @@ export function ScheduledTripDetailPage() {
           <h1 className={`text-xl ${TEXT_HEADING}`}>{trip.title}</h1>
           <p className={`text-sm ${TEXT_SUBTLE}`}>{trip.destination}{dates ? ` · ${dates}` : ''}</p>
           {trip.price != null && (
-            <p className={`text-sm ${TEXT_HEADING}`}>{pk.fromPrice(trip.price.toLocaleString(), trip.currency)}</p>
+            <p className={`text-sm ${TEXT_HEADING}`}>{pk.fromPrice(formatMoney(trip.price, trip.currency))}</p>
           )}
           {trip.summary && <p className={`text-sm ${TEXT_BODY}`}>{trip.summary}</p>}
         </div>
@@ -182,10 +183,10 @@ function RegisteredCard({ registration, onCancel, cancelling }: {
       <h2 className={`text-sm ${TEXT_HEADING}`}>{pk.youreRegistered}</h2>
       {registration.estimated_cost != null && (
         <p className={`text-sm ${TEXT_HEADING}`}>
-          {pk.estimatedCost(
-            registration.estimated_cost.toLocaleString(),
+          {pk.estimatedCost(formatMoney(
+            registration.estimated_cost,
             registration.estimated_currency ?? siteConfig.locale.currency,
-          )}
+          ))}
         </p>
       )}
       <p className={`text-xs ${TEXT_SUBTLE}`}>{tr.finalCostNote(registration.status)}</p>

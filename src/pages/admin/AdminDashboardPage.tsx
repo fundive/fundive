@@ -21,6 +21,7 @@ import {
 } from '../../lib/admin-dashboard'
 import type { CertLadderRow } from '../../lib/cert-level'
 import { StatCard, ChartCard, BarList, ColumnChart } from '../../components/admin/dashboard-charts'
+import { formatDashboardMoney } from '../../lib/dashboard-money'
 import { fiscalYearRange } from '../../lib/accounting-export'
 
 // Admin BI dashboard. Pulls the current calendar year of payments + bookings,
@@ -141,7 +142,6 @@ async function loadDashboard(): Promise<Dashboard> {
   return computeDashboard({ nowIso, payments, bookings, profiles, events, confirmed, certLadder, pendingApplications, pendingRefundRequests })
 }
 
-const TWD = (n: number) => `${siteConfig.locale.currency} ${Math.round(n).toLocaleString()}`
 
 export function AdminDashboardPage() {
   const [dash, setDash] = useState<Dashboard | null>(null)
@@ -182,13 +182,13 @@ export function AdminDashboardPage() {
       </div>
 
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard label={db.revenueThisMonth} value={TWD(k.netRevenueThisMonth)} />
-        <StatCard label={db.revenueYear(year)} value={TWD(k.netRevenueYear)} />
+        <StatCard label={db.revenueThisMonth} value={formatDashboardMoney(k.netRevenueThisMonth)} />
+        <StatCard label={db.revenueYear(year)} value={formatDashboardMoney(k.netRevenueYear)} />
         {/* Credit applied is an internal transfer, not takings. It sits beside
             revenue rather than inside it: counting it as revenue reports the
             same cash twice, once on arrival and again when the credit it
             became is spent. */}
-        <StatCard label={db.creditAppliedYear(year)} value={TWD(k.creditAppliedYear)} sub={db.creditAppliedSub} />
+        <StatCard label={db.creditAppliedYear(year)} value={formatDashboardMoney(k.creditAppliedYear)} sub={db.creditAppliedSub} />
         <StatCard label={db.bookingsThisMonth} value={k.bookingsThisMonth} sub={db.confirmedSub(k.confirmedBookingsThisMonth)} />
         <StatCard label={db.activeDivers} value={k.activeDivers} />
         <StatCard label={db.pendingApplications} value={k.pendingApplications} />

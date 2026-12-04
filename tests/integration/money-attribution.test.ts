@@ -9,7 +9,7 @@
 import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import {
   adminClient, userClient, createTestUser, deleteTestUser,
-  createTestDive, deleteTestDive, type TestUser,
+  createTestDive, deleteTestDive, type TestUser, TEST_CURRENCY,
 } from './helpers'
 
 const admin = adminClient()
@@ -46,6 +46,7 @@ describe('payments_reference_required', () => {
   it('refuses a paid row that names no receipt or transaction', async () => {
     const b = await freshBooking()
     const { error } = await admin.from('payments').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, booking_id: b, amount: 2000, status: 'paid', method: 'bank_transfer',
     } as never)
     expect(error).not.toBeNull()
@@ -55,6 +56,7 @@ describe('payments_reference_required', () => {
   it('refuses whitespace dressed up as a reference', async () => {
     const b = await freshBooking()
     const { error } = await admin.from('payments').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, booking_id: b, amount: 2000, status: 'paid',
       method: 'cash', reference: '   ',
     } as never)
@@ -64,6 +66,7 @@ describe('payments_reference_required', () => {
   it('refuses a refund with no reference — the movement most likely to be queried', async () => {
     const b = await freshBooking()
     const { error } = await admin.from('payments').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, booking_id: b, amount: 500, status: 'refunded', method: 'cash',
     } as never)
     expect(error).not.toBeNull()
@@ -72,6 +75,7 @@ describe('payments_reference_required', () => {
   it('accepts a paid row that names one', async () => {
     const b = await freshBooking()
     const { error } = await admin.from('payments').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, booking_id: b, amount: 2000, status: 'paid',
       method: 'bank_transfer', reference: 'TW-BANK-4417',
     } as never)
@@ -84,6 +88,7 @@ describe('payments_reference_required', () => {
   it('exempts account_credit rows, which move no money', async () => {
     const b = await freshBooking()
     const { error } = await admin.from('payments').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, booking_id: b, amount: 2000, status: 'paid', method: 'account_credit',
     } as never)
     expect(error).toBeNull()
@@ -92,6 +97,7 @@ describe('payments_reference_required', () => {
   it('exempts a pending row — a promise is not a receipt', async () => {
     const b = await freshBooking()
     const { error } = await admin.from('payments').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, booking_id: b, amount: 2000, status: 'pending', method: 'cash',
     } as never)
     expect(error).toBeNull()
@@ -102,6 +108,7 @@ describe('payments_reference_required', () => {
   it('lets a referenced payment be voided', async () => {
     const b = await freshBooking()
     const { data } = await admin.from('payments').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, booking_id: b, amount: 2000, status: 'paid',
       method: 'cash', reference: 'CASH-1',
     } as never).select('id').single()
@@ -115,6 +122,7 @@ describe('record_group_payment', () => {
   it('refuses a blank reference rather than writing unreferenced rows', async () => {
     const asAdmin = await userClient(adminUser.email, adminUser.password)
     const { error } = await asAdmin.rpc('record_group_payment', {
+      p_currency: TEST_CURRENCY,
       p_lead: diver.id, p_amount: 1000, p_reference: '  ',
     })
     expect(error).not.toBeNull()
@@ -179,7 +187,7 @@ describe('bookings cancellation stamp', () => {
 describe('credits settled_by stamp', () => {
   async function makeCredit(): Promise<string> {
     const { data, error } = await admin.from('credits').insert({
-      user_id: diver.id, amount: 1000, currency: 'TWD',
+      user_id: diver.id, amount: 1000, currency: TEST_CURRENCY,
       reason: 'test credit', status: 'open', created_by: adminUser.id, source: 'manual',
     } as never).select('id').single()
     if (error) throw new Error(error.message)
@@ -228,7 +236,7 @@ describe('credits settled_by stamp', () => {
 describe('account charges', () => {
   async function ledgerRow(over: Record<string, unknown>) {
     return admin.from('credits').insert({
-      user_id: diver.id, currency: 'TWD', reason: 'test', status: 'open',
+      user_id: diver.id, currency: TEST_CURRENCY, reason: 'test', status: 'open',
       created_by: adminUser.id, ...over,
     } as never)
   }
@@ -298,7 +306,7 @@ describe('apply_credit_to_booking with a charge on the ledger', () => {
 
   async function ledger(user: TestUser, amount: number, source: string) {
     const { error } = await admin.from('credits').insert({
-      user_id: user.id, amount, currency: 'TWD', reason: 'test',
+      user_id: user.id, amount, currency: TEST_CURRENCY, reason: 'test',
       status: 'open', created_by: adminUser.id, source,
     } as never)
     if (error) throw new Error(error.message)

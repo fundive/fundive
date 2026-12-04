@@ -12,6 +12,7 @@ import {
 } from '../../styles/tokens'
 import type { NondiverOption, NondiverOptionInsert } from '../../types/database'
 import { t } from '../../i18n'
+import { formatMoney } from '../../lib/money'
 
 const nd = t.admin.nondiverOptions
 
@@ -21,7 +22,7 @@ const nd = t.admin.nondiverOptions
 // not here.
 
 const CURRENCY = siteConfig.locale.currency
-const money = (n: number) => `${CURRENCY} ${Math.round(n).toLocaleString()}`
+const money = (n: number) => formatMoney(Math.round(n), CURRENCY)
 const FIELD = 'w-full bg-white border border-surface-300 rounded-md px-3 py-2 text-sm text-brand-900 focus:outline-none focus:border-brand-900'
 
 export function AdminNondiverOptionsPage() {

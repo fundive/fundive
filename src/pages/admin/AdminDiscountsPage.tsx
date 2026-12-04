@@ -17,6 +17,7 @@ import {
 import type { Discount, DiscountInsert } from '../../types/database'
 import { ProfileButton } from '../../components/admin/ProfileButton'
 import { t } from '../../i18n'
+import { formatMoney } from '../../lib/money'
 
 const dc = t.admin.discounts
 
@@ -32,7 +33,7 @@ const dc = t.admin.discounts
 // admin header counts these.
 
 const CURRENCY = siteConfig.locale.currency
-const money = (n: number) => `${CURRENCY} ${Math.round(n).toLocaleString()}`
+const money = (n: number) => formatMoney(Math.round(n), CURRENCY)
 const FIELD = 'w-full bg-white border border-surface-300 rounded-md px-3 py-2 text-sm text-brand-900 focus:outline-none focus:border-brand-900'
 
 export function AdminDiscountsPage() {

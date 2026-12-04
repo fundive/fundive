@@ -2,7 +2,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import {
   adminClient, createTestUser, deleteTestUser,
   createTestDive, createTestCourse, deleteTestDive, deleteTestCourse,
-  type TestUser,
+  type TestUser, TEST_CURRENCY,
 } from './helpers'
 
 const admin = adminClient()
@@ -237,6 +237,7 @@ describe('payments constraints', () => {
     const { error } = await admin
       .from('payments')
       .insert({
+        currency: TEST_CURRENCY,
         user_id: user.id,
         amount: 100,
         // @ts-expect-error: invalid enum value is the point of the test

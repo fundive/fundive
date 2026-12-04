@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { personName } from './names'
 import type { Booking, BookingDiscount, Discount, DiscountInsert } from '../types/database'
+import { formatMoney } from './money'
 
 /**
  * Discounts, and the three moments one passes through.
@@ -47,7 +48,7 @@ export function discountValueLabel(
 ): string {
   return discount.kind === 'percent'
     ? `${discount.value}%`
-    : `${currency} ${discount.value.toLocaleString()}`
+    : formatMoney(discount.value, currency)
 }
 
 /** Catalog order: the shop's own sort, then label, so the list is stable. */

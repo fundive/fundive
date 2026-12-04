@@ -2,6 +2,7 @@ import type { ChargeLine } from '../lib/booking-charges'
 import { chargesTotal } from '../lib/booking-charges'
 import { TEXT_BODY, TEXT_MUTED, TEXT_SUBTLE } from '../styles/tokens'
 import { t } from '../i18n'
+import { formatMoney } from '../lib/money'
 
 export interface AmendmentLine {
   label: string
@@ -32,9 +33,6 @@ export function ChargeBreakdown({
   if (!lines.length && !amends.length) return null
   const shownTotal = total ?? (chargesTotal(lines) + amends.reduce((s, a) => s + a.amount, 0))
 
-  const signed = (amount: number) =>
-    `${amount < 0 ? '−' : ''}${currency} ${Math.abs(amount).toLocaleString()}`
-
   return (
     <div className="space-y-1 text-sm">
       {lines.map((l, i) => (
@@ -43,23 +41,23 @@ export function ChargeBreakdown({
           className={`flex justify-between gap-3 ${l.kind === 'adjustment' ? `italic ${TEXT_MUTED}` : TEXT_SUBTLE}`}
         >
           <span className="min-w-0 break-words">{l.label}</span>
-          <span className="shrink-0 tabular-nums">{signed(l.amount)}</span>
+          <span className="shrink-0 tabular-nums">{formatMoney(l.amount, currency)}</span>
         </div>
       ))}
       {amends.map((a, i) => (
         <div key={`amend-${i}`} className={`flex justify-between gap-3 italic ${TEXT_MUTED}`}>
           <span className="min-w-0 break-words">{a.label}</span>
-          <span className="shrink-0 tabular-nums">{signed(a.amount)}</span>
+          <span className="shrink-0 tabular-nums">{formatMoney(a.amount, currency)}</span>
         </div>
       ))}
       <div className={`flex justify-between gap-3 pt-1 mt-1 border-t border-surface-200 ${TEXT_BODY}`}>
         <span>{t.bookings.total}</span>
-        <span className="shrink-0 tabular-nums font-semibold">{currency} {shownTotal.toLocaleString()}</span>
+        <span className="shrink-0 tabular-nums font-semibold">{formatMoney(shownTotal, currency)}</span>
       </div>
       {deposit != null && deposit > 0 && (
         <div className={`flex justify-between gap-3 ${TEXT_SUBTLE}`}>
           <span>{t.charges.depositToHold}</span>
-          <span className="shrink-0 tabular-nums">{currency} {deposit.toLocaleString()}</span>
+          <span className="shrink-0 tabular-nums">{formatMoney(deposit, currency)}</span>
         </div>
       )}
     </div>

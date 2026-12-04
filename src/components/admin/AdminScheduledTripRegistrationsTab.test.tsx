@@ -44,7 +44,7 @@ describe('AdminScheduledTripRegistrationsTab', () => {
     render(<AdminScheduledTripRegistrationsTab />)
     expect(await screen.findByText('Palau Liveaboard')).toBeInTheDocument()
     expect(screen.getByText(/Ada Lovelace/)).toBeInTheDocument()
-    expect(screen.getByText(/Est\. 82,000 TWD/)).toBeInTheDocument()
+    expect(screen.getByText(/Est\. TWD 82,000/)).toBeInTheDocument()
   })
 
   it('reveals the diver contact only on request', async () => {

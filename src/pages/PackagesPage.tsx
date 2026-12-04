@@ -10,6 +10,7 @@ import {
 import { ListingHero } from '../components/ListingHero'
 import { PackagesIcon } from '../components/icons/PackagesIcon'
 import { t } from '../i18n'
+import { formatMoney } from '../lib/money'
 
 const pk = t.packages
 
@@ -92,17 +93,17 @@ function PackageCard({ pkg, registration }: { pkg: PackageBoardItem; registratio
           </span>
           {pkg.min_price != null && (
             <span className={`text-xs ${TEXT_HEADING} shrink-0`}>
-              {pk.fromPrice(pkg.min_price.toLocaleString(), pkg.currency)}
+              {pk.fromPrice(formatMoney(pkg.min_price, pkg.currency))}
             </span>
           )}
         </div>
         {registration && (
           <p className="text-xs text-brand-800 font-semibold pt-1">
             {registration.status === 'registered' ? pk.youreRegistered : pk.registrationStatus(registration.status)}
-            {registration.estimated_cost != null && pk.estShort(
-              registration.estimated_cost.toLocaleString(),
+            {registration.estimated_cost != null && pk.estShort(formatMoney(
+              registration.estimated_cost,
               registration.estimated_currency ?? siteConfig.locale.currency,
-            )}
+            ))}
           </p>
         )}
       </div>

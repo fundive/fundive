@@ -2,6 +2,7 @@ import { CatalogManager, type CatalogField } from '../../components/admin/Catalo
 import { siteConfig } from '../../config/site'
 import { t } from '../../i18n'
 import type { EORoom } from '../../types/database'
+import { formatMoney } from '../../lib/money'
 
 const c = t.admin.catalog
 const fields: CatalogField<EORoom>[] = [
@@ -20,7 +21,7 @@ export function AdminRoomsPage() {
       orderBy="admin_title"
       fields={fields}
       rowLabel={r => r.admin_title || r.display_title || r.id}
-      rowDetail={r => r.added_price != null ? `+${r.added_price.toLocaleString()} ${r.currency || siteConfig.locale.currency}` : null}
+      rowDetail={r => r.added_price != null ? `+${formatMoney(r.added_price, r.currency || siteConfig.locale.currency)}` : null}
     />
   )
 }

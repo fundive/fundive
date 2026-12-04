@@ -1,6 +1,7 @@
 import { DIVER } from '../../lib/nondiver-options'
 import { t } from '../../i18n'
 import type { AppEvent, NondiverOption } from '../../types/database'
+import { formatMoney } from '../../lib/money'
 
 // "Registering as" for one person: the diver price, or one of the event's
 // non-diver options at its own price. Radios rather than a select so every
@@ -14,7 +15,7 @@ export function ParticipantChoice({ name, heading, value, onChange, options, eve
   event: Pick<AppEvent, 'price' | 'deposit_amount' | 'currency'>
 }) {
   const p = t.register.participant
-  const money = (n: number) => p.price(event.currency, n.toLocaleString())
+  const money = (n: number) => p.price(formatMoney(n, event.currency))
   const rows: Array<{ id: string; label: string; price: number | null; deposit: number | null; description: string | null }> = [
     { id: DIVER, label: p.diver, price: event.price ?? null, deposit: event.deposit_amount ?? null, description: null },
     ...options.map(o => ({ id: o.id, label: o.label, price: o.price, deposit: o.deposit_amount, description: o.description })),
@@ -31,7 +32,7 @@ export function ParticipantChoice({ name, heading, value, onChange, options, eve
               {r.price != null && <span className="ml-2 tabular-nums">{money(r.price)}</span>}
             </span>
             {r.deposit != null && r.deposit > 0 && (
-              <span className="block text-xs text-brand-950/70 tabular-nums">{p.deposit(event.currency, r.deposit.toLocaleString())}</span>
+              <span className="block text-xs text-brand-950/70 tabular-nums">{p.deposit(formatMoney(r.deposit, event.currency))}</span>
             )}
             {r.description && <span className="block text-xs text-brand-950/70 break-words">{r.description}</span>}
           </span>

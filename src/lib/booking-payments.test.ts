@@ -7,6 +7,7 @@
 // Both paths share the "set payments.status = voided" effect.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import type { Booking, Payment } from '../types/database'
+import { siteConfig } from '../config/site'
 
 // Hoisted spies for the chained supabase mock.
 const { from, rpc, paymentsUpdate, bookingsUpdate } = vi.hoisted(() => ({
@@ -297,7 +298,7 @@ describe('recordPayment', () => {
     }
     await recordPayment({ booking, existingPayments: [], amount: 2000, note: 'Partial', reference: 'TXN-1', recordedBy: 'admin-9' })
     expect(insert).toHaveBeenCalledWith({
-      user_id: 'u1', booking_id: 'b1', amount: 2000, status: 'paid',
+      user_id: 'u1', booking_id: 'b1', amount: 2000, currency: siteConfig.locale.currency, status: 'paid',
       method: 'bank_transfer', note: 'Partial', reference: 'TXN-1', recorded_by: 'admin-9',
     })
   })
@@ -360,7 +361,7 @@ describe('recordGroupPayment', () => {
     const applied = await recordGroupPayment({ leadId: 'lead-1', amount: 6000, reference: 'TXN-9', groupId: 'g1' })
     expect(applied).toBe(6000)
     expect(rpc).toHaveBeenCalledWith('record_group_payment', {
-      p_lead: 'lead-1', p_amount: 6000, p_reference: 'TXN-9', p_group_id: 'g1',
+      p_lead: 'lead-1', p_amount: 6000, p_reference: 'TXN-9', p_group_id: 'g1', p_currency: siteConfig.locale.currency,
     })
   })
 
@@ -370,7 +371,7 @@ describe('recordGroupPayment', () => {
 
     expect(await recordGroupPayment({ leadId: 'lead-1', amount: 1000, reference: 'TXN-9' })).toBe(0)
     expect(rpc).toHaveBeenCalledWith('record_group_payment', {
-      p_lead: 'lead-1', p_amount: 1000, p_reference: 'TXN-9', p_group_id: null,
+      p_lead: 'lead-1', p_amount: 1000, p_reference: 'TXN-9', p_group_id: null, p_currency: siteConfig.locale.currency,
     })
   })
 

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { BTN_XS_DANGER, BTN_XS_GHOST, BTN_XS_ON_AMBER, BTN_XS_PRIMARY } from '../../styles/tokens'
 import { siteConfig } from '../../config/site'
+import { formatMoney } from '../../lib/money'
 import { Spinner } from '../../components/ui/Spinner'
 import { format } from 'date-fns'
 import { shopZoned, parseIsoDate } from '../../lib/dates'
@@ -274,7 +275,7 @@ export function AdminUsersPage() {
       const applied = await applyCreditToBooking({ bookingId, amount })
       const extras = await fetchExtras(userId)
       setExtrasCache(prev => new Map(prev).set(userId, extras))
-      toast.success(applied > 0 ? t.payments.applied(applied.toLocaleString()) : t.payments.nothingToApply)
+      toast.success(applied > 0 ? t.payments.applied(formatMoney(applied, siteConfig.locale.currency)) : t.payments.nothingToApply)
     } catch (err) {
       toast.error(us.couldNotApplyCredit(errorMessage(err)))
       throw err
@@ -298,7 +299,7 @@ export function AdminUsersPage() {
         next.set(userId, withDerived(cur, { credits: [credit, ...cur.credits] }))
         return next
       })
-      toast.success(us.creditIssued(amount.toLocaleString()))
+      toast.success(us.creditIssued(formatMoney(amount, siteConfig.locale.currency)))
     } catch (err) {
       toast.error(us.couldNotIssueCredit(errorMessage(err)))
       throw err
@@ -321,7 +322,7 @@ export function AdminUsersPage() {
         next.set(userId, withDerived(cur, { credits: [charge, ...cur.credits] }))
         return next
       })
-      toast.success(us.chargeIssued(amount.toLocaleString()))
+      toast.success(us.chargeIssued(formatMoney(amount, siteConfig.locale.currency)))
     } catch (err) {
       toast.error(us.couldNotIssueCharge(errorMessage(err)))
       throw err
@@ -344,7 +345,7 @@ export function AdminUsersPage() {
         next.set(userId, withDerived(cur, { credits: [refund, ...cur.credits] }))
         return next
       })
-      toast.success(us.refundIssued(amount.toLocaleString()))
+      toast.success(us.refundIssued(formatMoney(amount, siteConfig.locale.currency)))
     } catch (err) {
       toast.error(us.couldNotIssueRefund(errorMessage(err)))
       throw err

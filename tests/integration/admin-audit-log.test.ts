@@ -3,7 +3,7 @@ import {
   adminClient, userClient,
   createTestUser, deleteTestUser,
   createTestDive, deleteTestDive,
-  type TestUser,
+  type TestUser, TEST_CURRENCY,
 } from './helpers'
 
 const admin = adminClient()
@@ -147,6 +147,7 @@ describe('admin_audit_log', () => {
       user_id: diver.id, event_id: dive, status: 'confirmed', details: { total: 3000 },
     }).select('id').single()
     const { data: payment } = await admin.from('payments').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, booking_id: booking!.id, amount: 3000, status: 'paid',
       method: 'bank_transfer', note: 'test', reference: 'R-1',
     }).select('id').single()
@@ -168,7 +169,7 @@ describe('admin_audit_log', () => {
   it('logs an admin issuing a credit', async () => {
     const adminSb = await userClient(adminUser.email, adminUser.password)
     const { data: credit, error } = await adminSb.from('credits').insert({
-      user_id: diver.id, amount: 500, currency: 'TWD',
+      user_id: diver.id, amount: 500, currency: TEST_CURRENCY,
       reason: 'goodwill', status: 'open', source: 'manual', created_by: adminUser.id,
     }).select('id').single()
     expect(error).toBeNull()

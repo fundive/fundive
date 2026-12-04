@@ -21,6 +21,7 @@ import { siteConfig } from '../../config/site'
 import { ProfileButton } from '../../components/admin/ProfileButton'
 import { t } from '../../i18n'
 import type { Booking } from '../../types/database'
+import { formatMoney } from '../../lib/money'
 
 const rf = t.admin.refunds
 
@@ -103,7 +104,7 @@ async function loadRefundRequests(): Promise<RefundRow[]> {
 
 const HOLDING_LABELS = { eventFallback: rf.eventFallback, diverFallback: rf.colDiver }
 
-const money = (n: number, cur: string) => `${cur} ${Math.round(n).toLocaleString()}`
+const money = (n: number, cur: string) => formatMoney(Math.round(n), cur)
 
 export function AdminRefundsPage() {
   const toast = useToast()

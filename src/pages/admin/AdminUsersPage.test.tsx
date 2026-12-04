@@ -6,16 +6,18 @@ import { AdminUsersPage } from './AdminUsersPage'
 import { fetchEventsForBookings } from '../../lib/events'
 import { mockQueryBuilder } from '../../../tests/test-utils'
 import { t } from '../../i18n'
+import { siteConfig } from '../../config/site'
+import { formatMoney } from '../../lib/money'
 
 // AdminUsersPage pulls in a large tree (the diver-facing ProfileForm, family
 // panel, notes, charge/credit maths). We only exercise the ?diver deep link
 // here, so the heavy children and data helpers are stubbed to no-ops.
-const { from, useAuthMock, issueTempPasswordMock } = vi.hoisted(() => ({ from: vi.fn(), useAuthMock: vi.fn(), issueTempPasswordMock: vi.fn() }))
+const { from, useAuthMock, issueTempPasswordMock, toastSuccess } = vi.hoisted(() => ({ from: vi.fn(), useAuthMock: vi.fn(), issueTempPasswordMock: vi.fn(), toastSuccess: vi.fn() }))
 
 vi.mock('../../lib/supabase', () => ({ supabase: { from: (...a: unknown[]) => from(...a) } }))
 vi.mock('../../lib/admin-password', () => ({ issueTempPassword: (...a: unknown[]) => issueTempPasswordMock(...a) }))
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => useAuthMock() }))
-vi.mock('../../hooks/useToast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }) }))
+vi.mock('../../hooks/useToast', () => ({ useToast: () => ({ success: toastSuccess, error: vi.fn(), info: vi.fn() }) }))
 vi.mock('../ProfilePage', () => ({ ProfileForm: () => null }))
 vi.mock('../../components/admin/DiverNotes', () => ({ DiverNotes: () => null }))
 vi.mock('../../components/admin/AdminFamilyPanel', () => ({ AdminFamilyPanel: () => null }))
@@ -45,7 +47,7 @@ const profiles = [
 ]
 
 beforeEach(() => {
-  from.mockReset(); useAuthMock.mockReset(); issueTempPasswordMock.mockReset()
+  from.mockReset(); useAuthMock.mockReset(); issueTempPasswordMock.mockReset(); toastSuccess.mockReset()
   vi.mocked(fetchEventsForBookings).mockResolvedValue(new Map())
   useAuthMock.mockReturnValue({ profile: { id: 'admin-1', role: 'admin' }, user: { id: 'admin-1' } })
   from.mockImplementation((table: string) => {
@@ -160,6 +162,8 @@ describe('AdminUsersPage deep link', () => {
     await waitFor(() => expect(charge).toHaveBeenCalledWith(expect.objectContaining({
       user_id: 'u2', amount: 1200, reason: 'Mask bought in the shop',
     })))
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(
+      t.admin.users.chargeIssued(formatMoney(1200, siteConfig.locale.currency))))
   })
 
   // Same arithmetic as the charge above, and it must not reach the same
@@ -184,6 +188,23 @@ describe('AdminUsersPage deep link', () => {
       user_id: 'u2', amount: 3000, reason: 'Bank transfer #4821',
     })))
     expect(vi.mocked(createAccountCharge)).not.toHaveBeenCalled()
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(
+      t.admin.users.refundIssued(formatMoney(3000, siteConfig.locale.currency))))
+  })
+
+  it('confirms an issued credit with its amount, currency first', async () => {
+    const { createCredit } = await import('../../lib/credits')
+    vi.mocked(createCredit).mockResolvedValue({ id: 'c3', amount: 2500 } as never)
+
+    const user = userEvent.setup()
+    renderAt('/admin/users?diver=u2')
+
+    await user.click(await screen.findByRole('button', { name: t.admin.users.issueCreditLink }))
+    await user.type(screen.getByLabelText(t.admin.users.amountPlaceholder), '2500')
+    await user.type(screen.getByLabelText(t.admin.users.creditReasonPlaceholder), 'Weather-cancelled trip')
+    await user.click(screen.getByRole('button', { name: t.admin.users.issueCredit }))
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(
+      t.admin.users.creditIssued(formatMoney(2500, siteConfig.locale.currency))))
   })
 
   it('shows no roster until the admin searches, with a prompt instead', async () => {

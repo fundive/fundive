@@ -9,6 +9,7 @@ import type { ChargeLine } from '../../lib/booking-charges'
 import type { Payment } from '../../types/database'
 import { t } from '../../i18n'
 import { BTN_XS_DANGER, TEXT_PROXY, TEXT_WARNING, pick } from '../../styles/tokens'
+import { formatMoney } from '../../lib/money'
 
 const bp = t.admin.bookingPayments
 
@@ -199,8 +200,8 @@ export function BookingPaymentsBlock({
             {bal.state === 'credit' && (
               <p className={pick('text-emerald-700', 'text-emerald-300')}>
                 {creditOwnerName
-                  ? bp.shopOwesPayer(creditOwnerName, currency ?? siteConfig.locale.currency, bal.amount.toLocaleString())
-                  : bp.shopOwesDiver(currency ?? siteConfig.locale.currency, bal.amount.toLocaleString())}
+                  ? bp.shopOwesPayer(creditOwnerName, formatMoney(bal.amount, currency ?? siteConfig.locale.currency))
+                  : bp.shopOwesDiver(formatMoney(bal.amount, currency ?? siteConfig.locale.currency))}
               </p>
             )}
             {cancelled && cancelledAt && (

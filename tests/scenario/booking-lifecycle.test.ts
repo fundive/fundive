@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { TEST_CURRENCY } from '../integration/helpers'
 import { world, ledger, teardownWorld, type World, type Ledger } from './world'
 import { netPaid } from '../../src/lib/payments'
 import { amendmentsDelta } from '../../src/lib/booking-amendments'
@@ -70,6 +71,7 @@ describe('scenario: a diver books, pays a deposit, then settles up', () => {
     expect((await owedPaid(bookingId)).paid).toBe(2000)
 
     await w.admin.from('payments').insert({
+      currency: TEST_CURRENCY,
       booking_id: bookingId, user_id: diver.id,
       amount: 500, status: 'refunded', method: 'cash', reference: 'R-500',
     } as never)

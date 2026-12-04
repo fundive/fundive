@@ -12,6 +12,7 @@ import type { ShopContact } from "../../../src/lib/payment-method-format.ts"
 import { paymentMethodLabel, type PaymentMethodDetails } from "../../../src/lib/payment-method-format.ts"
 import { siteConfig } from "./config.ts"
 import { t } from "./i18n.ts"
+import { formatMoney } from "../../../src/lib/money.ts"
 
 // Shop currency label shown on money rows in the PDF.
 const CUR = siteConfig.locale.currency
@@ -470,12 +471,12 @@ export async function buildPdfBase64(p: RegistrationPdfPayload): Promise<string>
     const credit = typeof p.creditApplied === "number" ? p.creditApplied : 0
     const depositNow = Math.max(0, p.deposit - credit)
     const remaining = Math.max(0, (p.total - credit) - depositNow)
-    setFontFor(doc, d.payDepositNow(depositNow, CUR), "bold")
-    doc.text(d.payDepositNow(depositNow, CUR), ML + 2, y)
+    setFontFor(doc, d.payDepositNow(formatMoney(depositNow, CUR)), "bold")
+    doc.text(d.payDepositNow(formatMoney(depositNow, CUR)), ML + 2, y)
     y += 4.5
     const balanceLine = p.fullPaymentDeadline
-      ? d.payBalanceBy(formatDeadlineLong(p.fullPaymentDeadline), remaining, CUR)
-      : d.payBalance(remaining, CUR)
+      ? d.payBalanceBy(formatDeadlineLong(p.fullPaymentDeadline), formatMoney(remaining, CUR))
+      : d.payBalance(formatMoney(remaining, CUR))
     setFontFor(doc, balanceLine, "bold")
     doc.text(balanceLine, ML + 2, y)
     y += 4.5

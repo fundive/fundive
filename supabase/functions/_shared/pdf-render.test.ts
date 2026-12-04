@@ -343,3 +343,28 @@ describe('the embedded face is not paid for when nothing needs it', () => {
     expect(cjkB64.length).toBeGreaterThan(latinB64.length * 1.5)
   })
 })
+
+describe('the registration PDF writes what to pay now and later, currency first', () => {
+  // Credit pays the deposit down first: 3,000 deposit less 1,000 credit is
+  // 2,000 now, and the 12,000 total less both leaves 9,000.
+  const paying = { ...ALL_LATIN, deposit: 3000, total: 12000, creditApplied: 1000 }
+
+  it('names the deposit due now and the balance due by the deadline', async () => {
+    const { buildPdfBase64, draws } = await loadRenderer(en)
+    const { siteConfig } = await import('./config.ts')
+    const cur = siteConfig.locale.currency
+    await buildPdfBase64(registration(paying))
+
+    const texts = draws.map(d => d.text)
+    expect(texts).toContain(`Pay deposit ASAP: ${cur} 2,000`)
+    expect(texts.some(t => t.startsWith('Pay remaining balance by ') && t.endsWith(`: ${cur} 9,000`))).toBe(true)
+  })
+
+  it('names the balance without a deadline when the event sets none', async () => {
+    const { buildPdfBase64, draws } = await loadRenderer(en)
+    const { siteConfig } = await import('./config.ts')
+    await buildPdfBase64(registration({ ...paying, fullPaymentDeadline: null }))
+
+    expect(draws.map(d => d.text)).toContain(`Pay remaining balance: ${siteConfig.locale.currency} 9,000`)
+  })
+})

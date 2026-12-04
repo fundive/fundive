@@ -20,6 +20,7 @@ import {
 } from '../../../src/lib/push-reminders'
 import { isEventKind, EVENT_KINDS, DATE_ENVELOPE_KINDS, COURSE_DAY_KINDS, type EventKind } from '../../../src/lib/event-kinds'
 import type { Database } from '../../../src/types/database'
+import { siteConfig } from '../../../src/config/site'
 import {
   buildReminderInputs,
   todayInZone,
@@ -47,8 +48,6 @@ export interface Env {
   // IANA timezone the shop operates in (e.g. "Asia/Taipei"). Controls the
   // "today" boundary for daily reminders and the human times in offer emails.
   TIMEZONE?: string
-  // Currency label shown in the money line of payment reminders (e.g. "TWD").
-  CURRENCY?: string
   ADMIN_TRIGGER_SECRET?: string
   // Optional: when set, /admin-broadcast also POSTs `{title, body}` JSON to
   // this URL (e.g. a LINE Messaging API relay or a third-party automation).
@@ -847,7 +846,12 @@ export async function runDailyReminders(env: Env): Promise<{ sent: number; skipp
     sentMap.set(key, set)
   }
 
-  const inputs = buildReminderInputs({ events: [...dives, ...courses], bookings, paidByBooking, amendmentsByBooking, creditByBooking, sentMap, currency: env.CURRENCY ?? 'USD' })
+  // The money line names the shop's currency: Manage → Shop profile if an
+  // admin set one, else fundive.config.ts (bundled by `fundive deploy push`).
+  const { data: shop } = await sb.from('shop_profile').select('currency').maybeSingle()
+  const currency = shop?.currency?.trim() || siteConfig.locale.currency
+
+  const inputs = buildReminderInputs({ events: [...dives, ...courses], bookings, paidByBooking, amendmentsByBooking, creditByBooking, sentMap, currency })
   const reminders = selectReminders(today, inputs)
   if (!reminders.length) return { sent: 0, skipped: 0 }
 

@@ -3,7 +3,7 @@ import {
   adminClient, anonClient, userClient,
   createTestUser, deleteTestUser,
   createTestDive, deleteTestDive,
-  type TestUser,
+  type TestUser, TEST_CURRENCY,
 } from './helpers'
 
 // Pins the RLS policy + immutability-trigger contract for profiles, bookings,
@@ -138,7 +138,7 @@ describe('payments RLS', () => {
     // Seed a payment via service role (no app path writes payments today).
     const { data: booking } = await admin.from('bookings').select('id').eq('user_id', diverA.id).single()
     await admin.from('payments').insert({
-      user_id: diverA.id, booking_id: booking!.id, amount: 1000, currency: 'TWD', status: 'paid', reference: 'R-1000',
+      user_id: diverA.id, booking_id: booking!.id, amount: 1000, currency: TEST_CURRENCY, status: 'paid', reference: 'R-1000',
     })
 
     const diverSb = await userClient(diverA.email, diverA.password)
@@ -156,7 +156,7 @@ describe('payments RLS', () => {
   it('diver cannot insert a payment', async () => {
     const sb = await userClient(diverA.email, diverA.password)
     const { error } = await sb.from('payments').insert({
-      user_id: diverA.id, amount: 1, currency: 'TWD', status: 'pending',
+      user_id: diverA.id, amount: 1, currency: TEST_CURRENCY, status: 'pending',
     })
     expect(error).not.toBeNull()
   })
