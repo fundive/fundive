@@ -7,7 +7,6 @@ import { formatMoney } from '../../lib/money'
 import { t } from '../../i18n'
 import { AdminEventDetailPage } from './AdminEventDetailPage'
 import { mockQueryBuilder } from '../../../tests/test-utils'
-import { t } from '../../i18n'
 
 const { from, rpc, invoke, useAuthMock, fetchEventsForBookings } = vi.hoisted(() => ({
   from: vi.fn(),
