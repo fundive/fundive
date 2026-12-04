@@ -3,7 +3,7 @@ import {
   adminClient, userClient,
   createTestUser, deleteTestUser,
   createTestDive, deleteTestDive,
-  type TestUser,
+  type TestUser, TEST_CURRENCY,
 } from './helpers'
 
 // Discounts across their three moments: the shop defines one, an event offers
@@ -379,6 +379,7 @@ describe('deciding a discount', () => {
       { kind: 'fixed', value: 2500 }, { total: 3000, deposit: 1000 },
     )
     const { error: payErr } = await admin.from('payments').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, booking_id: bookingId, amount: 500,
       status: 'paid', method: 'cash', reference: 'receipt-1',
     })

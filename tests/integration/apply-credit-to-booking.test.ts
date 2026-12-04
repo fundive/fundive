@@ -12,7 +12,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import {
   adminClient, userClient,
   createTestUser, deleteTestUser, createTestDive, deleteTestDive,
-  type TestUser,
+  type TestUser, TEST_CURRENCY,
 } from './helpers'
 
 const admin = adminClient()
@@ -55,6 +55,7 @@ async function makeBooking(
 
 async function makeCredit(userId: string, amount: number, bookingId: string | null = null): Promise<string> {
   const { data, error } = await admin.from('credits').insert({
+    currency: TEST_CURRENCY,
     user_id: userId, amount, reason: 'test credit', created_by: adminUser.id, booking_id: bookingId,
   }).select('id').single()
   if (error) throw new Error(`makeCredit failed: ${error.message}`)
@@ -142,8 +143,8 @@ describe('apply_credit_to_booking', () => {
     const dive = await freshDive()
     const booking = await makeBooking(diver.id, dive, { total: 3000 }, 'confirmed')
     await admin.from('payments').insert([
-      { booking_id: booking, user_id: diver.id, amount: 1000, status: 'paid', method: 'cash', reference: 'R-1000' },
-      { booking_id: booking, user_id: diver.id, amount: 300, status: 'refunded', method: 'cash', reference: 'R-300' },
+      { currency: TEST_CURRENCY, booking_id: booking, user_id: diver.id, amount: 1000, status: 'paid', method: 'cash', reference: 'R-1000' },
+      { currency: TEST_CURRENCY, booking_id: booking, user_id: diver.id, amount: 300, status: 'refunded', method: 'cash', reference: 'R-300' },
     ] as never)
     await makeCredit(diver.id, 5000)
 
@@ -171,10 +172,10 @@ describe('apply_credit_to_booking', () => {
     const dive = await freshDive()
     const booking = await makeBooking(diver.id, dive, { total: 5000 }, 'confirmed')
     await admin.from('payments').insert([
-      { booking_id: booking, user_id: diver.id, amount: 1000, status: 'paid',     method: 'cash', reference: 'R-1000' },
-      { booking_id: booking, user_id: diver.id, amount: 250,  status: 'refunded', method: 'cash', reference: 'R-250' },
-      { booking_id: booking, user_id: diver.id, amount: 900,  status: 'pending',  method: 'cash' },
-      { booking_id: booking, user_id: diver.id, amount: 400,  status: 'voided',   method: 'cash' },
+      { currency: TEST_CURRENCY, booking_id: booking, user_id: diver.id, amount: 1000, status: 'paid',     method: 'cash', reference: 'R-1000' },
+      { currency: TEST_CURRENCY, booking_id: booking, user_id: diver.id, amount: 250,  status: 'refunded', method: 'cash', reference: 'R-250' },
+      { currency: TEST_CURRENCY, booking_id: booking, user_id: diver.id, amount: 900,  status: 'pending',  method: 'cash' },
+      { currency: TEST_CURRENCY, booking_id: booking, user_id: diver.id, amount: 400,  status: 'voided',   method: 'cash' },
     ] as never)
     await makeCredit(diver.id, 9000)
 
@@ -293,6 +294,7 @@ describe('apply_credit_to_booking', () => {
     const dive = await freshDive()
     const bookingId = await makeBooking(diver.id, dive, { total: 1000 })
     await admin.from('payments').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, booking_id: bookingId, amount: 1000, status: 'paid', method: 'cash', reference: 'R-1000', recorded_by: adminUser.id,
     })
     await makeCredit(diver.id, 5000)

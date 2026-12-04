@@ -115,7 +115,7 @@ whatever `.env.local` held. The build refuses a localhost Supabase URL and
 Cloudflare's always-pass test captcha key rather than ship an app that cannot
 work.
 
-`VAPID_SUBJECT`, `ALLOWED_ORIGINS`, `TIMEZONE` and `CURRENCY` are non-secret
+`VAPID_SUBJECT`, `ALLOWED_ORIGINS` and `TIMEZONE` are non-secret
 push-worker settings in `workers/push/wrangler.toml [vars]`.
 
 ## The app worker

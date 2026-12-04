@@ -3,7 +3,7 @@ import {
   adminClient, userClient,
   createTestUser, deleteTestUser,
   createTestDive, deleteTestDive,
-  type TestUser,
+  type TestUser, TEST_CURRENCY,
 } from './helpers'
 
 // A parent must see every input to their child's balance, not just some.
@@ -50,6 +50,7 @@ beforeAll(async () => {
 
   // The four balance inputs: a total (above), a payment, a discount, a credit.
   const { error: payErr } = await admin.from('payments').insert({
+    currency: TEST_CURRENCY,
     booking_id: bookingId, user_id: child.id, amount: 1000, status: 'paid', method: 'cash', reference: 'R-1000',
   })
   if (payErr) throw payErr
@@ -60,6 +61,7 @@ beforeAll(async () => {
   if (amdErr) throw amdErr
 
   const { error: crErr } = await admin.from('credits').insert({
+    currency: TEST_CURRENCY,
     user_id: child.id, booking_id: bookingId, amount: 200, status: 'open', reason: 'goodwill',
   })
   if (crErr) throw crErr

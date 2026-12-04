@@ -3,6 +3,11 @@ import type { Database } from '../../src/types/database'
 
 type DB = SupabaseClient<Database>
 
+/** The currency test rows are recorded in. XTS is the ISO 4217 code reserved
+ *  for testing. The money columns have no default (20261205100000), so every
+ *  fixture names one, and one value keeps a booking's rows in agreement. */
+export const TEST_CURRENCY = 'XTS'
+
 export function adminClient(): DB {
   return createClient<Database>(process.env.API_URL!, process.env.SERVICE_ROLE_KEY!, {
     auth: { autoRefreshToken: false, persistSession: false },

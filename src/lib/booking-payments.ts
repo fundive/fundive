@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { siteConfig } from '../config/site'
 import { netPaid } from './payments'
 import { depositCovered } from './booking-balance'
 import type { Booking, BookingDetails, Payment } from '../types/database'
@@ -30,6 +31,13 @@ function depositIsMet(
   return effectiveOwed == null ? paid >= deposit : depositCovered(deposit, effectiveOwed, paid)
 }
 
+/** The currency of a booking's first payment, if it has one. */
+function earliestCurrency(payments: Pick<Payment, 'currency' | 'created_at'>[]): string | null {
+  let first: Pick<Payment, 'currency' | 'created_at'> | null = null
+  for (const p of payments) if (!first || p.created_at < first.created_at) first = p
+  return first?.currency ?? null
+}
+
 export async function recordPayment(args: {
   booking: Pick<Booking, 'id' | 'user_id' | 'status' | 'details'>
   existingPayments: Payment[]
@@ -52,12 +60,17 @@ export async function recordPayment(args: {
   const details = (booking.details ?? {}) as BookingDetails
   const method = details.payment_method ?? null
 
+  // The booking's money stays in one currency: a later payment takes the
+  // first one's, as record_group_payment does. A first payment takes the
+  // shop's. The column has no default, so naming one is required.
+  const currency = earliestCurrency(existingPayments) ?? siteConfig.locale.currency
   const { data: payment, error } = await supabase
     .from('payments')
     .insert({
       user_id:     booking.user_id,
       booking_id:  booking.id,
       amount,
+      currency,
       status:      'paid',
       method,
       note,
@@ -112,6 +125,8 @@ export async function recordGroupPayment(args: {
     p_amount: args.amount,
     p_reference: args.reference.trim(),
     p_group_id: args.groupId ?? null,
+    // For a booking's first payment; later ones inherit the booking's.
+    p_currency: siteConfig.locale.currency,
   })
   if (error) throw error
   return Number(data ?? 0)

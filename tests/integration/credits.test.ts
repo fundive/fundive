@@ -8,7 +8,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import {
   adminClient, userClient,
   createTestUser, deleteTestUser,
-  type TestUser,
+  type TestUser, TEST_CURRENCY,
 } from './helpers'
 
 const admin = adminClient()
@@ -34,6 +34,7 @@ describe('credits', () => {
   it('admin can issue a credit and the diver can read their own', async () => {
     const adminApi = await userClient(adminUser.email, adminUser.password)
     const ins = await adminApi.from('credits').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id,
       amount:  3000,
       reason:  'Kenting May 15 cancelled (weather)',
@@ -55,6 +56,7 @@ describe('credits', () => {
   it('staff can read credits but cannot issue or settle them (audit M1)', async () => {
     // Pre-existing credit so staff has something to read.
     const ins = await admin.from('credits').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id,
       amount:  500,
       reason:  'Goodwill credit',
@@ -71,6 +73,7 @@ describe('credits', () => {
 
     // INSERT — denied (admin only). RLS with-check rejects → 42501.
     const staffInsert = await staffApi.from('credits').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id,
       amount:  100,
       reason:  'staff self-issue attempt',
@@ -95,6 +98,7 @@ describe('credits', () => {
   it('divers cannot insert or update credits (only read their own)', async () => {
     const diverApi = await userClient(diver.email, diver.password)
     const ins = await diverApi.from('credits').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id,
       amount:  100,
       reason:  'self-issued credit',
@@ -106,6 +110,7 @@ describe('credits', () => {
   it('divers cannot read other divers credits', async () => {
     // Seed a credit on otherDiver via admin.
     const seeded = await admin.from('credits').insert({
+      currency: TEST_CURRENCY,
       user_id: otherDiver.id,
       amount:  100,
       reason:  'private',
@@ -127,16 +132,19 @@ describe('credits', () => {
     const adminApi = await userClient(adminUser.email, adminUser.password)
 
     const neg = await adminApi.from('credits').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, amount: -50, reason: 'negative test', created_by: adminUser.id,
     })
     expect(neg.error).not.toBeNull()
 
     const zero = await adminApi.from('credits').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, amount: 0, reason: 'zero test', created_by: adminUser.id,
     })
     expect(zero.error).not.toBeNull()
 
     const bogus = await adminApi.from('credits').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, amount: 1, reason: 'bogus status', status: 'cancelled' as never, created_by: adminUser.id,
     })
     expect(bogus.error).not.toBeNull()

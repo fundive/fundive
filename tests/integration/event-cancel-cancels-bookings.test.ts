@@ -22,7 +22,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import {
   adminClient, userClient,
   createTestUser, deleteTestUser, createTestDive, deleteTestDive,
-  type TestUser,
+  type TestUser, TEST_CURRENCY,
 } from './helpers'
 
 const admin = adminClient()
@@ -66,6 +66,7 @@ async function makeBooking(
 
 async function pay(userId: string, bookingId: string, amount: number, method = 'bank_transfer') {
   const { error } = await admin.from('payments').insert({
+    currency: TEST_CURRENCY,
     user_id: userId, booking_id: bookingId, amount, status: 'paid', method,
     note: 'test payment', reference: method === 'account_credit' ? null : `R-${amount}`,
   })
@@ -173,7 +174,7 @@ describe('cancelling an event cancels its bookings', () => {
     const booking = await makeBooking(diver.id, dive, 4000)
     await pay(diver.id, booking, 4000)
     await admin.from('credits').insert({
-      user_id: diver.id, booking_id: booking, amount: 4000, currency: 'TWD',
+      user_id: diver.id, booking_id: booking, amount: 4000, currency: TEST_CURRENCY,
       reason: 'already refunded by hand', status: 'open', source: 'event_cancellation',
     } as never)
 
@@ -191,7 +192,7 @@ describe('cancelling an event cancels its bookings', () => {
     const target = await makeBooking(diver.id, dead, 6000)
     await pay(diver.id, target, 1000)
     await admin.from('credits').insert({
-      user_id: diver.id, booking_id: spendable, amount: 3000, currency: 'TWD',
+      user_id: diver.id, booking_id: spendable, amount: 3000, currency: TEST_CURRENCY,
       reason: 'test credit', status: 'open', source: 'manual',
     } as never)
 

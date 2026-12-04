@@ -22,7 +22,7 @@ import { describe, it, expect, afterAll, beforeAll } from 'vitest'
 import {
   adminClient, userClient,
   createTestUser, deleteTestUser, createTestDive, deleteTestDive,
-  type TestUser,
+  type TestUser, TEST_CURRENCY,
 } from './helpers'
 
 const admin = adminClient()
@@ -65,6 +65,7 @@ async function makePayment(
   method: string, status: 'paid' | 'refunded' = 'paid',
 ): Promise<void> {
   const { error } = await admin.from('payments').insert({
+    currency: TEST_CURRENCY,
     user_id: userId, booking_id: bookingId, amount, status, method, note: 'test payment',
     reference: method === 'account_credit' ? null : `R-${amount}`,
   })
@@ -144,6 +145,7 @@ describe('account credit returned on booking cancellation', () => {
     // The event-cancellation credit, which already refunds the diver's full
     // net paid for this booking.
     const { error } = await admin.from('credits').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, booking_id: bookingId, amount: 3000,
       reason: 'Refund credit for cancelled event', created_by: adminUser.id,
       source: 'event_cancellation',
@@ -165,6 +167,7 @@ describe('account credit returned on booking cancellation', () => {
     const bookingId = await makeBooking(diver.id, dive, 3000)
     await makePayment(diver.id, bookingId, 3000, 'account_credit')
     const { error } = await admin.from('credits').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, booking_id: bookingId, amount: 200,
       reason: 'Goodwill: torn wetsuit', created_by: adminUser.id, source: 'manual',
     } as never)
@@ -294,6 +297,7 @@ describe('returned credit is reclaimed when the booking is restored', () => {
     await makePayment(diver.id, bookingId, 3000, 'bank_transfer')
     // An unrelated goodwill award tied to the same booking.
     const { error } = await admin.from('credits').insert({
+      currency: TEST_CURRENCY,
       user_id: diver.id, booking_id: bookingId, amount: 400,
       reason: 'Goodwill', created_by: adminUser.id, source: 'manual',
     } as never)

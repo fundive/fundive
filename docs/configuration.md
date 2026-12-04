@@ -36,7 +36,7 @@ Walking the fields:
 | `urls.site` / `app` / `radio` | Your marketing site, the app origin (also the share-link origin), and (optional) radio stream. No trailing slashes. |
 | `urls.eventPage` | Optional. A page per event on your own website, with `{id}` where the event id goes (`https://www.myshop.com/events/{id}`). For a more readable link, use `{shortId}` (the id's first eight characters) in place of `{id}`, and add `{date}` (the event's first day, `YYYY-MM-DD`) and `{kind}` (`course`, `trip`, `dive` or `adventure`, where a trip is a boat dive or an outing away): `https://www.myshop.com/events/{date}-{kind}-{shortId}` gives `…/events/2026-12-14-trip-23e16bcd`. Your site then finds the event by the id's first eight characters. Set it and the share button and calendar link point there instead of the app. |
 | `locale.timezone` | IANA zone, e.g. `Asia/Taipei` or `America/Los_Angeles`. |
-| `locale.currency` | The currency label shown with every price, e.g. `USD` or `NTD`. |
+| `locale.currency` | The currency label shown with every price, e.g. `USD` or `NTD`. Payments, credits, packages and trips are recorded in it, and payment reminders show it. An admin can override it in Manage → Shop profile. |
 | `locale.language` | The one language the app renders in: `'en'`, `'zh-TW'` or `'ja'`. See [i18n.md](./i18n.md). |
 | `locale.units` | Which side of the height/weight toggle a diver sees first: `'metric'` or `'imperial'`. Storage is always metric; each diver can flip it per browser. Not derived from `language` — a shop can render in English from a metric country. |
 | `theme.themeColor` / `backgroundColor` | **PWA manifest** colors (browser chrome + splash). See the note below about the in-app brand palette. |
@@ -227,8 +227,7 @@ Worker names are infrastructure too, and they live in your deployment's two
 wrangler files, not in the config: `wrangler.toml` names the app's worker
 (`fundive-app` until you change it) and holds your custom domain, and
 `workers/push/wrangler.toml` names the push worker (`fundive-push`) and holds
-its non-secret `[vars]` (`VAPID_SUBJECT`, `ALLOWED_ORIGINS`, `TIMEZONE`,
-`CURRENCY`). Choose the names before the first deploy and keep them after: a
+its non-secret `[vars]` (`VAPID_SUBJECT`, `ALLOWED_ORIGINS`, `TIMEZONE`). Choose the names before the first deploy and keep them after: a
 renamed worker is a new, second worker.
 
 ## 5. Deploying

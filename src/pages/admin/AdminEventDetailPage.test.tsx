@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { siteConfig } from '../../config/site'
 import { AdminEventDetailPage } from './AdminEventDetailPage'
 import { mockQueryBuilder } from '../../../tests/test-utils'
 
@@ -1323,7 +1324,7 @@ describe('AdminEventDetailPage', () => {
     await user.type(within(groupForm).getByLabelText(/^reference$/i), 'GRP-8891')
     await user.click(within(groupForm).getByRole('button', { name: /^record$/i }))
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('record_group_payment', {
-      p_lead: 'u1', p_amount: 2000, p_reference: 'GRP-8891', p_group_id: 'g1',
+      p_lead: 'u1', p_amount: 2000, p_reference: 'GRP-8891', p_group_id: 'g1', p_currency: siteConfig.locale.currency,
     }))
 
     // Expand the child's card and bill it back to the diver → clears payer_id.

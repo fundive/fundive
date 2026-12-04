@@ -2080,7 +2080,7 @@ export const ja: Messages = {
       buildHeading: '通貨と言語',
       buildIntro: 'この2つは実行時ではなくアプリに組み込まれる設定です。ここでの変更は次回のデプロイで反映されます。',
       currency: '通貨',
-      currencyHint: '価格に添える表記です。台湾では TWD ではなく NTD と書きます。',
+      currencyHint: '価格に添える表記です。お客様が使う書き方で入力してください（例：USD、NTD）。',
       language: 'アプリの言語',
       driftHeading: '未反映',
       driftBody: '保存しました。このビルドは以下の値で動作しています——アプリを再デプロイすれば選択が反映されます。他に変更は不要です。',
