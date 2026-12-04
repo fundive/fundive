@@ -127,6 +127,11 @@ export default defineConfig(async ({ command, mode }) => {
       },
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // Workbox refuses to precache a file over 2 MiB by default and fails
+        // the build. A shop that turns on every optional module (almanac,
+        // coral, bathymetry, trash) has an entry chunk past that, and the
+        // app cannot start offline without it, so precache up to 4 MiB.
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
       },
     }),
     ],
