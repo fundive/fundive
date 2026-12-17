@@ -1660,6 +1660,10 @@ export const zhTW: Messages = {
       adminTitle: '管理標題',
       displayTitle: '顯示標題',
       currency: '幣別',
+      listedCurrency: '標示幣別',
+      shopCurrencyOption: (cur: string) => `${cur}（店家幣別）`,
+      listedCurrencyHint: (cur: string) => `若要以其他幣別標示，請選擇該幣別並輸入以該幣別計的價格。預約仍以上方的 ${cur} 價格收費，系統不會換算，請兩者都設定。`,
+      listedPrice: '以該幣別計的標示價格',
       rooms: {
         title: '房型選項', noun: '房型選項',
         displayTitlePh: '例如：海景雙人房',

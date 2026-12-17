@@ -16,7 +16,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect } from 'vitest'
-import { formatMoney } from './money'
+import { formatMoney, listedPrice, priceWithListed } from './money'
 
 describe('formatMoney', () => {
   it('writes the currency first, then the grouped amount', () => {
@@ -34,5 +34,28 @@ describe('formatMoney', () => {
 
   it('writes zero plainly', () => {
     expect(formatMoney(0, 'JPY')).toBe('JPY 0')
+  })
+})
+
+describe('listedPrice', () => {
+  it('names the price an item is listed at in another currency', () => {
+    expect(listedPrice({ currency: 'USD', listed_price: 30 }, 'TWD')).toBe('USD 30')
+  })
+
+  it('says nothing for an item listed in the shop currency, or with no listed price', () => {
+    expect(listedPrice({ currency: null, listed_price: null }, 'TWD')).toBeNull()
+    expect(listedPrice({ currency: 'TWD', listed_price: 950 }, 'TWD')).toBeNull()
+    expect(listedPrice({ currency: 'USD', listed_price: null }, 'TWD')).toBeNull()
+    expect(listedPrice({}, 'TWD')).toBeNull()
+  })
+})
+
+describe('priceWithListed', () => {
+  it('puts the listed price first and the amount charged after it', () => {
+    expect(priceWithListed(950, { currency: 'USD', listed_price: 30 }, 'TWD')).toBe('USD 30 (TWD 950)')
+  })
+
+  it('is the amount charged alone for an item in the shop currency', () => {
+    expect(priceWithListed(950, { currency: null, listed_price: null }, 'TWD')).toBe('TWD 950')
   })
 })

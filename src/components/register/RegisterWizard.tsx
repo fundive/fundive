@@ -7,7 +7,7 @@ import { siteConfig } from '../../config/site'
 import { t } from '../../i18n'
 import type { PackageTierItem, EOAddon, EORoom } from '../../types/database'
 import { BTN_PRIMARY, BTN_SECONDARY, ERROR_NOTE, ERROR_NOTE_LIGHT, INPUT, INPUT_LABEL, MODAL_BACKDROP, MODAL_PANEL, TEXT_BODY, TEXT_HEADING, TEXT_MUTED, TEXT_SUBTLE, pick } from '../../styles/tokens'
-import { formatMoney } from '../../lib/money'
+import { formatMoney, listedPrice, priceWithListed } from '../../lib/money'
 
 // Shared registration wizard for the two estimate-and-notify flows: partner-shop
 // Packages (tiers + a diver-picked date range) and the shop's own Scheduled Trips
@@ -57,6 +57,10 @@ interface Props {
 }
 
 const roomLabel = (r: EORoom) => r.display_title || r.admin_title || 'Room'
+// Catalog add-ons and rooms are priced in the shop's currency, whatever the
+// package or trip is estimated in; one the shop lists in another currency
+// shows that price beside it.
+const SHOP_CURRENCY = siteConfig.locale.currency
 const addonLabel = (a: EOAddon) => a.display_title || a.admin_title || 'Add-on'
 
 export function RegisterWizard(props: Props) {
@@ -94,10 +98,10 @@ export function RegisterWizard(props: Props) {
       try {
         const [aRes, rRes] = await Promise.all([
           allowedAddonIds.length
-            ? supabase.from('addons').select('id, admin_title, display_title, price, currency').in('id', allowedAddonIds)
+            ? supabase.from('addons').select('id, admin_title, display_title, price, currency, listed_price').in('id', allowedAddonIds)
             : Promise.resolve({ data: [], error: null }),
           roomTypeIds.length
-            ? supabase.from('rooms').select('id, admin_title, display_title, added_price, currency').in('id', roomTypeIds)
+            ? supabase.from('rooms').select('id, admin_title, display_title, added_price, currency, listed_price').in('id', roomTypeIds)
             : Promise.resolve({ data: [], error: null }),
         ])
         if (cancelled) return
@@ -123,13 +127,13 @@ export function RegisterWizard(props: Props) {
   const charges = useMemo(() => {
     const selAddons = addons
       .filter(a => addonIds.has(a.id))
-      .map(a => ({ label: addonLabel(a), price: a.price ?? 0 }))
+      .map(a => ({ label: addonLabel(a), price: a.price ?? 0, listed: listedPrice(a, SHOP_CURRENCY) }))
     const room = roomId ? rooms.find(r => r.id === roomId) ?? null : null
     return buildRegistrationCharges({
       baseLabel: estimateBaseLabel,
       basePrice: effectiveBasePrice,
       addons: selAddons,
-      room: room ? { label: roomLabel(room), price: room.added_price ?? 0 } : null,
+      room: room ? { label: roomLabel(room), price: room.added_price ?? 0, listed: listedPrice(room, SHOP_CURRENCY) } : null,
       days,
       nights,
     })
@@ -242,7 +246,7 @@ export function RegisterWizard(props: Props) {
                         <input type="checkbox" checked={addonIds.has(a.id)} onChange={() => toggleAddon(a.id)} />
                         <span className={`text-sm ${TEXT_BODY}`}>{addonLabel(a)}</span>
                       </span>
-                      <span className={`text-sm ${TEXT_SUBTLE}`}>{t.register.wizard.pricePerDay((a.price ?? 0).toLocaleString())}</span>
+                      <span className={`text-sm ${TEXT_SUBTLE}`}>{t.register.wizard.pricePerDay(priceWithListed(a.price ?? 0, a, SHOP_CURRENCY))}</span>
                     </label>
                   ))}
                 </fieldset>
@@ -260,7 +264,7 @@ export function RegisterWizard(props: Props) {
                         <input type="radio" name="room" checked={roomId === r.id} onChange={() => setRoomId(r.id)} />
                         <span className={`text-sm ${TEXT_BODY}`}>{roomLabel(r)}</span>
                       </span>
-                      <span className={`text-sm ${TEXT_SUBTLE}`}>{t.register.wizard.pricePerNight((r.added_price ?? 0).toLocaleString())}</span>
+                      <span className={`text-sm ${TEXT_SUBTLE}`}>{t.register.wizard.pricePerNight(priceWithListed(r.added_price ?? 0, r, SHOP_CURRENCY))}</span>
                     </label>
                   ))}
                 </fieldset>

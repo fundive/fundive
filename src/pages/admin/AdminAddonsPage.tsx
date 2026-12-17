@@ -2,14 +2,15 @@ import { CatalogManager, type CatalogField } from '../../components/admin/Catalo
 import { siteConfig } from '../../config/site'
 import { t } from '../../i18n'
 import type { EOAddon } from '../../types/database'
-import { formatMoney } from '../../lib/money'
+import { priceWithListed } from '../../lib/money'
+import { hasListedCurrency, listedPriceFields } from '../../components/admin/listed-price-fields'
 
 const c = t.admin.catalog
 const fields: CatalogField<EOAddon>[] = [
   { key: 'display_title', label: c.displayTitle, type: 'text', required: true, placeholder: c.addons.displayTitlePh },
   { key: 'admin_title',   label: c.adminTitle,   type: 'text', placeholder: c.addons.adminTitlePh },
-  { key: 'price',        label: c.addons.price(siteConfig.locale.currency), type: 'number', placeholder: c.addons.zeroPh },
-  { key: 'currency',     label: c.currency, type: 'text', placeholder: siteConfig.locale.currency },
+  { key: 'price',        label: c.addons.price(siteConfig.locale.currency), type: 'number', placeholder: c.addons.zeroPh, required: hasListedCurrency },
+  ...listedPriceFields<EOAddon>(),
   // 'other' first: a new add-on is nothing special until the admin says so.
   { key: 'kind', label: c.addons.kind, type: 'select', hint: c.addons.kindHint,
     options: (['other', 'gear', 'course'] as const).map(k => ({ value: k, label: c.addons.kinds[k] })) },
@@ -28,7 +29,7 @@ export function AdminAddonsPage() {
       rowLabel={r => r.display_title || r.admin_title || r.id}
       rowDetail={r => [
         c.addons.kinds[r.kind] ?? null,
-        r.price != null ? formatMoney(r.price, r.currency || siteConfig.locale.currency) : null,
+        r.price != null ? priceWithListed(r.price, r, siteConfig.locale.currency) : null,
       ].filter(Boolean).join(' · ') || null}
     />
   )

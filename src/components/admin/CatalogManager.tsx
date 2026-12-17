@@ -33,14 +33,20 @@ export interface CatalogField<Row> {
   key: keyof Row & string
   label: string
   type: CatalogFieldType
-  /** Reject empty strings on submit. Numbers coerce '' → null and aren't required by default. */
-  required?: boolean
+  /** Reject empty strings on submit. Numbers coerce '' → null and aren't required by default.
+   *  A predicate makes it required only while it holds for the form's values,
+   *  e.g. the charged price once a listed price is given. */
+  required?: boolean | ((form: Record<string, string>) => boolean)
   /** Optional placeholder shown inside the input. */
   placeholder?: string
   /** A `select` field's choices. A new row starts on the first. */
   options?: Array<{ value: string; label: string }>
   /** A line of guidance under the input. */
   hint?: string
+  /** Show the field only while this holds for the form's values, e.g. a listed
+   *  price only once a currency is picked. A hidden field is not required and
+   *  saves as null, so a value typed before it was hidden is not kept. */
+  shownWhen?: (form: Record<string, string>) => boolean
 }
 
 export interface CatalogManagerProps<Row extends { id: string }> {
@@ -77,9 +83,20 @@ function rowToForm<Row>(row: Row, fields: CatalogField<Row>[]): FormValues {
   return out
 }
 
+function isShown<Row>(field: CatalogField<Row>, form: FormValues): boolean {
+  return field.shownWhen ? field.shownWhen(form) : true
+}
+
+/** A hidden field is never required. */
+function isRequired<Row>(field: CatalogField<Row>, form: FormValues): boolean {
+  if (!isShown(field, form)) return false
+  return typeof field.required === 'function' ? field.required(form) : !!field.required
+}
+
 function formToPayload<Row>(form: FormValues, fields: CatalogField<Row>[]): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const f of fields) {
+    if (!isShown(f, form)) { out[f.key] = null; continue }
     const raw = form[f.key]?.trim() ?? ''
     if (f.type === 'number') {
       out[f.key] = raw === '' ? null : Number(raw)
@@ -157,7 +174,7 @@ export function CatalogManager<Row extends { id: string }>({
     e.preventDefault()
     setSubmitError(null)
     for (const f of fields) {
-      if (f.required && !form[f.key]?.trim()) {
+      if (isRequired(f, form) && !form[f.key]?.trim()) {
         setSubmitError(c.fieldRequired(f.label))
         return
       }
@@ -315,8 +332,8 @@ function CatalogFormModal<Row>({
     <Modal labelledBy="catalog-form-title" onClose={onClose}>
       <form onSubmit={onSubmit} className="space-y-3">
         <h2 id="catalog-form-title" className="text-lg font-bold text-brand-900">{title}</h2>
-        {fields.map(f => (
-          <FieldRow key={f.key} field={f} value={form[f.key] ?? ''} onChange={v => onChange(f.key, v)} />
+        {fields.filter(f => isShown(f, form)).map(f => (
+          <FieldRow key={f.key} field={f} required={isRequired(f, form)} value={form[f.key] ?? ''} onChange={v => onChange(f.key, v)} />
         ))}
         {submitError && (
           <p className={ERROR_NOTE_LIGHT}>{submitError}</p>
@@ -343,9 +360,19 @@ function CatalogFormModal<Row>({
   )
 }
 
+/** A select's choices, with a stored value that is not among them listed as
+ *  itself. Otherwise the select would show its first choice while the form
+ *  still held, and saved, the stored one: a currency the shop has since made
+ *  its own, say, or one set outside the app. */
+function selectOptions(options: Array<{ value: string; label: string }>, value: string) {
+  return value === '' || options.some(o => o.value === value)
+    ? options
+    : [...options, { value, label: value }]
+}
+
 function FieldRow<Row>({
-  field, value, onChange,
-}: { field: CatalogField<Row>; value: string; onChange: (v: string) => void }) {
+  field, required, value, onChange,
+}: { field: CatalogField<Row>; required: boolean; value: string; onChange: (v: string) => void }) {
   const inputClass = 'w-full bg-white border border-surface-300 rounded-md px-3 py-2 text-sm text-brand-900 focus:outline-none focus:border-brand-900'
   if (field.type === 'boolean') {
     return (
@@ -362,10 +389,10 @@ function FieldRow<Row>({
   }
   return (
     <label className="block space-y-1">
-      <span className="text-xs font-medium text-brand-900">{field.label}{field.required && ' *'}</span>
+      <span className="text-xs font-medium text-brand-900">{field.label}{required && ' *'}</span>
       {field.type === 'select' ? (
         <select value={value} onChange={e => onChange(e.target.value)} className={inputClass}>
-          {(field.options ?? []).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          {selectOptions(field.options ?? [], value).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       ) : field.type === 'textarea' ? (
         <textarea

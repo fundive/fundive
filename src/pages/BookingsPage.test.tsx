@@ -187,6 +187,33 @@ describe('BookingsPage', () => {
     expect(screen.queryByRole('button', { name: /request refund/i })).not.toBeInTheDocument()
   })
 
+  // The breakdown names the room booked, then any notes left with it; before,
+  // it showed only the notes, so a room with none read as a bare "Room".
+  it.each([
+    [null, 'Sea view'],
+    ['facing the harbor', 'Sea view · facing the harbor'],
+  ])('names the room booked in the breakdown (notes: %s)', async (notes, shown) => {
+    useAuthMock.mockReturnValue({ user: { id: 'u1' } })
+    const roomId = '00000000-0000-4000-8000-0000000000aa'
+    from.mockImplementation((table: string) => {
+      if (table === 'bookings') {
+        return mockQueryBuilder({
+          data: [{ id: 'b1', user_id: 'u1', event_id: 'd1', status: 'pending', notes: null, created_at: new Date().toISOString(), details: { total: 2800, room: { option_id: roomId, notes } }, refund_requested_at: null }],
+        })
+      }
+      if (table === 'rooms') return mockQueryBuilder({ data: [{ id: roomId, display_title: 'Sea view', admin_title: null, added_price: 120 }] })
+      return mockQueryBuilder({ data: [] })
+    })
+    fetchEventsForBookings.mockResolvedValue(new Map<string, AppEvent>([
+      ['d1', ev({ id: 'd1', type: 'dive', title: 'Kenting Dive', start_time: future() })],
+    ]))
+
+    const user = userEvent.setup()
+    renderWithRouter(<BookingsPage />)
+    await user.click(await screen.findByText('Kenting Dive'))
+    expect(screen.getByText(`— ${shown}`)).toBeInTheDocument()
+  })
+
   it('renders a fallback label when the event no longer exists', async () => {
     useAuthMock.mockReturnValue({ user: { id: 'u1' } })
     from.mockReturnValue(mockQueryBuilder({

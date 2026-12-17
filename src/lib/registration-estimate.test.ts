@@ -50,6 +50,20 @@ describe('buildRegistrationCharges', () => {
     expect(lines).toEqual([{ kind: 'base', label: 'Package: Package A', amount: 10000 }])
   })
 
+  it('names the price an item is listed at in another currency, and estimates the shop price', () => {
+    const lines = buildRegistrationCharges({
+      baseLabel: 'Trip', basePrice: 10000,
+      addons: [{ label: 'Park fee', price: 950, listed: 'USD 30' }],
+      room: { label: 'Sea view', price: 1600, listed: 'USD 50' },
+      days: 2, nights: 1,
+    })
+    expect(lines).toEqual([
+      { kind: 'base', label: 'Trip', amount: 10000 },
+      { kind: 'addon', label: 'Add-on: Park fee (USD 30) (x2 days)', amount: 1900 },
+      { kind: 'room', label: 'Room: Sea view (USD 50)', amount: 1600 },
+    ])
+  })
+
   it('omits the day/night suffix for a single day/night', () => {
     const lines = buildRegistrationCharges({
       baseLabel: 'Trip', basePrice: 100, addons: [{ label: 'Nitrox', price: 50 }],
@@ -68,6 +82,7 @@ describe('client/server parity', () => {
     { baseLabel: 'Package: A', basePrice: 10000, addons: [{ label: 'Nitrox', price: 500 }], room: { label: 'Deluxe', price: 1200 }, days: 5, nights: 4 },
     { baseLabel: 'Trip', basePrice: 0, addons: [], room: null, days: 0, nights: 0 },
     { baseLabel: 'Package: C', basePrice: 7, addons: [{ label: 'X', price: 3 }], room: { label: 'R', price: 9 }, days: 1, nights: 0 },
+    { baseLabel: 'Trip', basePrice: 100, addons: [{ label: 'Park', price: 950, listed: 'USD 30' }], room: { label: 'Sea', price: 1600, listed: 'USD 50' }, days: 3, nights: 2 },
   ]
   it('buildRegistrationCharges matches the server copy', () => {
     for (const c of cases) {

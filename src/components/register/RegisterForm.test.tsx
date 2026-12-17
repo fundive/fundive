@@ -1830,6 +1830,43 @@ describe('RegisterForm', () => {
     expect(details.total).toBe(2800 + 100 + 8000)
   })
 
+  // The shop lists these in USD and charges them in TWD; it sets both prices.
+  it('shows an add-on or room listed in another currency at both prices, and bills the shop price', async () => {
+    from.mockImplementation((table: string) => {
+      if (table === 'payment_methods') return mockQueryBuilder({ data: PAYMENT_METHOD_ROWS })
+      if (table === 'rooms') return mockQueryBuilder({ data: [
+        { id: 'room-a', admin_title: 'sea', display_title: 'Sea view', added_price: 1600, currency: 'USD', listed_price: 50 },
+      ] })
+      if (table === 'addons') return mockQueryBuilder({ data: [
+        { id: 'addon-a', admin_title: 'park', display_title: 'Park fee', price: 950, currency: 'USD', listed_price: 30, kind: 'other', deposit_amount: null },
+      ] })
+      return mockQueryBuilder()
+    })
+    const user = userEvent.setup()
+    render(
+      <RegisterForm event={sampleEvent} profile={sampleProfile} userId="u1"
+        onClose={() => {}} onBooked={() => {}} />
+    )
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await user.click(screen.getByLabelText(/no, i don't need a ride/i))
+    await user.click(screen.getByLabelText(/i have all the required gear/i))
+
+    expect(await screen.findByText('+USD 30 (TWD 950)')).toBeInTheDocument()
+    const room = screen.getByRole('option', { name: 'Sea view, +USD 50 (TWD 1,600)' }) as HTMLOptionElement
+    await user.selectOptions(room.closest('select')!, room)
+    await user.click(screen.getByLabelText(/Park fee/i))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+
+    expect(screen.getByText('Add-on: Park fee (USD 30)')).toBeInTheDocument()
+    expect(screen.getByText('Room: Sea view (USD 50)')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /confirm booking/i }))
+    await waitFor(() => expect(invoke).toHaveBeenCalledOnce())
+    const details = (invoke.mock.calls[0][1] as { body: { details: { total: number } } }).body.details
+    expect(details.total).toBe(2800 + 1600 + 950)
+  })
+
   it('hides the deposit-only choice entirely when the event has no deposit_amount', async () => {
     setupFrom()
     const user = userEvent.setup()

@@ -6,9 +6,11 @@ import { RegisterWizard } from './RegisterWizard'
 import type { PackageTierItem } from '../../types/database'
 
 // With an empty catalog the wizard never queries supabase, but the module still
-// imports it — give it a chainable stub so the import resolves.
+// imports it — give it a chainable stub so the import resolves. A test that
+// offers add-ons or rooms sets the rows each table answers with.
+const { catalog } = vi.hoisted(() => ({ catalog: {} as Record<string, unknown[]> }))
 vi.mock('../../lib/supabase', () => ({
-  supabase: { from: () => mockQueryBuilder({ data: [] }) },
+  supabase: { from: (table: string) => mockQueryBuilder({ data: catalog[table] ?? [] }) },
 }))
 
 const tiers: PackageTierItem[] = [
@@ -18,6 +20,7 @@ const tiers: PackageTierItem[] = [
 let onSubmit: ReturnType<typeof vi.fn>
 let onRegistered: ReturnType<typeof vi.fn>
 beforeEach(() => {
+  for (const k of Object.keys(catalog)) delete catalog[k]
   onSubmit = vi.fn().mockResolvedValue({ registration_id: 'reg1', emailed: true })
   onRegistered = vi.fn()
 })
@@ -77,5 +80,35 @@ describe('RegisterWizard — trip config (single price + fixed dates)', () => {
       tierId: null, start: '2026-09-01', end: '2026-09-03', addonIds: [], roomId: null,
     }))
     await waitFor(() => expect(onRegistered).toHaveBeenCalled())
+  })
+})
+
+// Catalog add-ons and rooms are priced in the shop's currency; one the shop
+// lists in another currency shows that price too, as on the event form.
+describe('RegisterWizard — add-ons and rooms listed in another currency', () => {
+  it('shows both prices in the pickers and names the listed price in the estimate', async () => {
+    const { siteConfig } = await import('../../config/site')
+    const shop = siteConfig.locale.currency
+    const other = shop === 'JPY' ? 'EUR' : 'JPY'
+    catalog.addons = [{ id: 'a1', admin_title: null, display_title: 'Park fee', price: 30, currency: other, listed_price: 4500 }]
+    catalog.rooms = [{ id: 'r1', admin_title: null, display_title: 'Sea view', added_price: 120, currency: other, listed_price: 18000 }]
+    const user = userEvent.setup()
+    render(
+      <RegisterWizard
+        title="Green Island Weekend" currency={shop}
+        basePrice={1000} baseLabel="Trip" dateMode="fixed"
+        fixedStart="2026-09-01" fixedEnd="2026-09-02"
+        addonIds={['a1']} roomTypeIds={['r1']}
+        disclaimer="the shop will confirm"
+        onClose={vi.fn()} onSubmit={onSubmit} onRegistered={onRegistered}
+      />,
+    )
+    expect(await screen.findByText(`${other} 4,500 (${shop} 30)/day`)).toBeInTheDocument()
+    expect(screen.getByText(`${other} 18,000 (${shop} 120)/night`)).toBeInTheDocument()
+    await user.click(screen.getByLabelText(/Park fee/))
+    await user.click(screen.getByLabelText(/Sea view/))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByText(`Add-on: Park fee (${other} 4,500) (x2 days)`)).toBeInTheDocument()
+    expect(screen.getByText(`Room: Sea view (${other} 18,000)`)).toBeInTheDocument()
   })
 })

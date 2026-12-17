@@ -1659,6 +1659,10 @@ export const ja: Messages = {
       adminTitle: '管理タイトル',
       displayTitle: '表示タイトル',
       currency: '通貨',
+      listedCurrency: '表示通貨',
+      shopCurrencyOption: (cur: string) => `${cur}（ショップの通貨）`,
+      listedCurrencyHint: (cur: string) => `別の通貨で案内する場合は、その通貨を選び、その通貨での価格を入力してください。予約には上の${cur}の価格が請求されます。アプリは換算しないので、両方を設定してください。`,
+      listedPrice: 'その通貨での表示価格',
       rooms: {
         title: '部屋オプション', noun: '部屋オプション',
         displayTitlePh: '例：ツイン・オーシャンビュー',

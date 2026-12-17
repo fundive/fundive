@@ -203,7 +203,12 @@ function row(doc: jsPDF, y: number, label: string, value: unknown, altState: { a
   doc.setFontSize(8.5)
   setFontFor(doc, v, "bold")
   const wrapped = doc.splitTextToSize(v, MR - COL)
-  const blockH = ROW_H + (wrapped.length > 1 ? (wrapped.length - 1) * 4.5 : 0)
+  // The label wraps inside its own column too: a long one ("Add-on: Marine
+  // park entrance fee (JPY 4,500)") would otherwise run under the value.
+  setFontFor(doc, label, "normal")
+  const labelLines = doc.splitTextToSize(label, COL - ML - 4)
+  const lines = Math.max(wrapped.length, labelLines.length)
+  const blockH = ROW_H + (lines > 1 ? (lines - 1) * 4.5 : 0)
   y = ensureY(doc, y, blockH)
   const fill = altState.alt ? C.oceanBg : C.white
   doc.setFillColor(fill[0], fill[1], fill[2])
@@ -212,7 +217,7 @@ function row(doc: jsPDF, y: number, label: string, value: unknown, altState: { a
   doc.setFontSize(8.5)
   setFontFor(doc, label, "normal")
   doc.setTextColor(...C.gray)
-  doc.text(label, ML + 2, y)
+  for (let i = 0; i < labelLines.length; i++) doc.text(labelLines[i], ML + 2, y + i * 4.5)
   setFontFor(doc, v, "bold")
   doc.setTextColor(...C.dark)
   for (let i = 0; i < wrapped.length; i++) doc.text(wrapped[i], COL, y + i * 4.5)
@@ -368,9 +373,12 @@ export async function buildPdfBase64(p: RegistrationPdfPayload): Promise<string>
   const methodLabel = p.paymentMethod ? paymentMethodLabel(p.paymentMethod) : ""
   y = row(doc, y, d.method, methodLabel, altState)
   // Itemized charge breakdown — each line sums into the highlighted Total
-  // below, so staff and divers can trace exactly what was charged.
+  // below, so staff and divers can trace exactly what was charged. Each amount
+  // names its currency: an add-on listed in another currency carries that price
+  // in its label ("Add-on: Park fee (JPY 4,500)"), and a bare "30" beside it
+  // would read as yen.
   if (p.charges && p.charges.length) {
-    for (const c of p.charges) y = row(doc, y, c.label, c.amount, altState)
+    for (const c of p.charges) y = row(doc, y, c.label, formatMoney(c.amount, CUR), altState)
   }
   y = row(doc, y, `Deposit due (${CUR})`, p.deposit, altState)
   y += 2

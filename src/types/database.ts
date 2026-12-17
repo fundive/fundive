@@ -2091,8 +2091,12 @@ export interface Database {
           id: string
           admin_title: string | null
           display_title: string | null
+          /** What the booking is charged, in the shop's currency. */
           added_price: number | null
+          /** The currency listed_price is in; null for the shop's own (20261217100000). */
           currency: string | null
+          /** The price the room is advertised at, in `currency`. Display only, never summed. */
+          listed_price: number | null
         }
         Insert: {
           id: string
@@ -2100,6 +2104,7 @@ export interface Database {
           display_title?: string | null
           added_price?: number | null
           currency?: string | null
+          listed_price?: number | null
         }
         Update: Partial<Database['public']['Tables']['rooms']['Insert']>
         Relationships: []
@@ -2109,8 +2114,12 @@ export interface Database {
           id: string
           admin_title: string | null
           display_title: string | null
+          /** What the booking is charged, in the shop's currency. */
           price: number | null
+          /** The currency listed_price is in; null for the shop's own (20261217100000). */
           currency: string | null
+          /** The price the add-on is advertised at, in `currency`. Display only, never summed. */
+          listed_price: number | null
           /** gear | course | other. A course add-on raises the booking deposit. */
           kind: AddonKind
           /** What a course add-on adds to the deposit; null means its full price. */
@@ -2122,6 +2131,7 @@ export interface Database {
           display_title?: string | null
           price?: number | null
           currency?: string | null
+          listed_price?: number | null
           kind?: AddonKind
           deposit_amount?: number | null
         }
