@@ -6,7 +6,7 @@ import { siteConfig } from '../../config/site'
 import { formatMoney } from '../../lib/money'
 import { t } from '../../i18n'
 import { AdminEventDetailPage } from './AdminEventDetailPage'
-import { mockQueryBuilder } from '../../../tests/test-utils'
+import { insideTruncate, mockQueryBuilder } from '../../../tests/test-utils'
 
 const { from, rpc, invoke, useAuthMock, fetchEventsForBookings } = vi.hoisted(() => ({
   from: vi.fn(),
@@ -234,6 +234,12 @@ describe('AdminEventDetailPage', () => {
     expect(screen.getByText('No card photo')).toBeInTheDocument()
     // The snorkeler isn't diving, so carries no card to check.
     expect(screen.getAllByRole('img')).toHaveLength(1)
+    // The card chip, status and payment once took a phone's whole row and
+    // truncated the name and its Profile button away: they wrap now.
+    for (const name of ['Ola Openwater', 'Ada Advanced']) {
+      expect(insideTruncate(screen.getByText(name))).toBe(false)
+      expect(insideTruncate(screen.getByRole('link', { name: `Open ${name}'s profile` }))).toBe(false)
+    }
   })
 
   // The incident: an Open Water diver without nitrox on an AOW + nitrox boat

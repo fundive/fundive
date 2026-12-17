@@ -18,7 +18,7 @@ import {
 import { Spinner } from '../../components/ui/Spinner'
 import {
   CARD, CARD_ELEVATED, INPUT, pick,
-  TEXT_HEADING, TEXT_BODY, TEXT_MUTED, TEXT_SUBTLE, TEXT_ERROR, BTN_GHOST,
+  TEXT_HEADING, TEXT_BODY, TEXT_MUTED, TEXT_SUBTLE, TEXT_ERROR, BTN_GHOST, NAME_LINE, NAME_WRAP,
 } from '../../styles/tokens'
 import { ProfileButton } from '../../components/admin/ProfileButton'
 import { t } from '../../i18n'
@@ -204,9 +204,9 @@ function DiverTrail({ trail, actorName }: DiverTrailProps) {
   return (
     <div className="space-y-4">
       <div className={`${CARD_ELEVATED} p-4 space-y-3`}>
-        <div className="flex items-baseline justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <h2 className={`text-lg ${TEXT_HEADING}`}>{personName(trail.profile.name)}</h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+          <div className={`${NAME_LINE} min-w-0`}>
+            <h2 className={`${NAME_WRAP} text-lg ${TEXT_HEADING}`}>{personName(trail.profile.name)}</h2>
             <ProfileButton profileId={trail.profile.id} name={personName(trail.profile.name)} />
           </div>
           <span className={`text-sm ${TEXT_MUTED}`}>

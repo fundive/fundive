@@ -171,6 +171,21 @@ export const PANEL_INSET = `rounded-lg border p-3 ${pick('border-surface-300', '
 /** A row that is a button: the whole line highlights under the pointer. */
 export const ROW_HOVER = pick('hover:bg-surface-100', 'hover:bg-white/10')
 
+/** A queue row, a diver's details beside the buttons that decide them: stacked
+ *  below `sm`, side by side from there up. Beside two or three buttons a phone
+ *  leaves the details a few pixels, rendered one letter per line. */
+export const QUEUE_ROW = 'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'
+
+/** A diver's name with the Profile button (and any badges) beside it. It wraps
+ *  and never truncates, since truncating would cut the button off first. The
+ *  name in it takes NAME_WRAP. */
+export const NAME_LINE = 'flex flex-wrap items-center gap-x-2 gap-y-1'
+
+/** The name in a NAME_LINE. `break-words` alone cannot wrap an unbroken name in
+ *  a flex line, whose items will not shrink below their longest word; `min-w-0`
+ *  lets it, so a long name wraps rather than widening the card. */
+export const NAME_WRAP = 'min-w-0 break-words'
+
 /** A tray of controls floating over a rendered scene. The scene paints its own
  *  colors and they are not the app's, so the tray brings a ground of its own
  *  rather than trusting whatever the camera happens to be pointing at. */

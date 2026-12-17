@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AdminScheduledTripRegistrationsTab } from './AdminScheduledTripRegistrationsTab'
 import type { AdminScheduledTripRegistration } from '../../lib/scheduled-trip-registrations'
+import { insideTruncate } from '../../../tests/test-utils'
 
 // The Profile button beside a diver's name asks who is signed in. Nobody is,
 // so there is no button: this renders without a router to link in.
@@ -45,6 +46,11 @@ describe('AdminScheduledTripRegistrationsTab', () => {
     expect(await screen.findByText('Palau Liveaboard')).toBeInTheDocument()
     expect(screen.getByText(/Ada Lovelace/)).toBeInTheDocument()
     expect(screen.getByText(/Est\. TWD 82,000/)).toBeInTheDocument()
+  })
+
+  it("wraps the diver's line rather than truncating it, which would cut off the Profile button", async () => {
+    render(<AdminScheduledTripRegistrationsTab />)
+    expect(insideTruncate(await screen.findByText(/Ada Lovelace/))).toBe(false)
   })
 
   it('reveals the diver contact only on request', async () => {
