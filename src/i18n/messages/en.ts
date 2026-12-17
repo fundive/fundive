@@ -3026,6 +3026,7 @@ export const en = {
       runJoin: ' + ',
       runNoCar: (riders: number, divers: number, staff: number) =>
         `No car assigned — ${riders} rider${riders === 1 ? '' : 's'} (${divers} diver${divers === 1 ? '' : 's'}${staff > 0 ? ` + ${staff} staff` : ''}) with no ride.`,
+      sharedSeats: (n: number) => `${n} seat${n === 1 ? '' : 's'} shared by a rider there only and a rider back only.`,
       spareCars: (names: string) => `Not needed: ${names}`,
       conflictCar: (car: string, runs: string) =>
         `${car} is taken by two separate runs (${runs}) — it can only make one. Group those events, or give one of them another car.`,

@@ -16,7 +16,7 @@ import { formatEventSpan, isPastEvent } from '../../lib/events'
 import { paymentInstructionsFor, paymentConfirmationReminder } from '../../lib/payment-instructions'
 import { useShopContact } from '../../hooks/useShopContact'
 import { fetchRideSeats, type RideSeats } from '../../lib/event-vehicles'
-import { rideOpenFor, transportDetails, transportPriceFor } from '../../lib/transport-choice'
+import { offeredRides, rideOpenFor, transportDetails, transportPriceFor } from '../../lib/transport-choice'
 import { TransportQuestion } from './TransportQuestion'
 import { missingWaivers, fetchEventWaiverOverrides, fetchDiverSignatures, fetchWaivers, type WaiverEventRef } from '../../lib/waivers'
 import { WaiverSignDialog } from '../waivers/WaiverSignDialog'
@@ -280,7 +280,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
       const gearCost   = (!gearIncluded && c.rentGear)
         ? c.gearItems.reduce((s, item) => s + (shopPricing.gearPrices[item] ?? 0) * days, 0)
         : 0
-      const rideLeg = ev.one_way_transport ? c.transportLeg : null
+      const rideLeg = offeredRides(ev).includes(c.transportLeg) ? c.transportLeg : null
       const transportCost = c.needsTransport === true ? transportPriceFor(ev, rideLeg) : 0
       const targetForDiverId = forDiverByEvent[ev.id] ?? null
       const targetProfile = targetForDiverId
@@ -450,7 +450,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
         : profile
       const showNitroxAddon = ev.nitrox_required && !(targetProfile?.nitrox_certified ?? false)
 
-      const rideLeg = ev.one_way_transport ? c.transportLeg : null
+      const rideLeg = offeredRides(ev).includes(c.transportLeg) ? c.transportLeg : null
       const rideAllowed = rideOpenFor(rideSeatsByEvent[ev.id], rideLeg)
       // Display only — the DB recomputes the flag on insert (20260724010000).
       const rideWaitlisted = c.needsTransport === true && !rideAllowed
@@ -463,7 +463,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
         nondiver_option: breakdown?.nondiver
           ? { id: breakdown.nondiver.id, label: breakdown.nondiver.label }
           : undefined,
-        ...transportDetails(c.needsTransport, rideLeg, ev.one_way_transport),
+        ...transportDetails(c.needsTransport, rideLeg, offeredRides(ev)),
         ride_waitlisted: rideWaitlisted,
         payment_method: payment,
         credit_card_invoice_email: selectedMethod?.collects_invoice_email && creditCardInvoiceEmail.trim()
@@ -849,7 +849,8 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
                         name={`t-${ev.id}`}
                         event={ev}
                         needsTransport={c.needsTransport}
-                        leg={ev.one_way_transport ? c.transportLeg : null}
+                        leg={offeredRides(ev).includes(c.transportLeg) ? c.transportLeg : null}
+                        rides={offeredRides(ev)}
                         onChange={(needs, leg) => updateChoice(ev.id, { needsTransport: needs, transportLeg: leg })}
                         seats={rideSeatsByEvent[ev.id]}
                         variant="multi"

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { splitByTransport, transportHeadcount, ridesOnDay, dayKeyOffset, careLabelForAddon, isCareGearItem, partitionByWaitlist, isSizedGearItem, gearSizeSource, gearSizeFor, compareSizes, needsShoeSize, packedGearTypes } from './logistics'
+import { splitByTransport, transportHeadcount, dayKeyOffset, careLabelForAddon, isCareGearItem, partitionByWaitlist, isSizedGearItem, gearSizeSource, gearSizeFor, compareSizes, needsShoeSize, packedGearTypes } from './logistics'
 import type { Booking, Profile } from '../types/database'
 
 const row = (transportation: boolean | undefined, items: string[] = []) => ({
@@ -52,41 +52,14 @@ describe('transportHeadcount', () => {
 })
 
 describe('one-way rides on the day board', () => {
-  // A three-day trip: out on Mar 5, home on Mar 7 (09:00 in the shop's zone).
-  const trip = { start_time: '2027-03-05T01:00:00.000Z', end_time: '2027-03-07T01:00:00.000Z' }
-  const oneDay = { start_time: '2027-03-05T01:00:00.000Z', end_time: null }
-
-  it('rides a round trip every day, as before', () => {
-    for (const day of ['2027-03-05', '2027-03-06', '2027-03-07']) {
-      expect(ridesOnDay({ transportation: true }, trip, day)).toBe(true)
-    }
-  })
-
-  it('rides there only on the first day and back only on the last', () => {
-    expect(ridesOnDay({ transportation: true, transport_leg: 'out' }, trip, '2027-03-05')).toBe(true)
-    expect(ridesOnDay({ transportation: true, transport_leg: 'out' }, trip, '2027-03-07')).toBe(false)
-    expect(ridesOnDay({ transportation: true, transport_leg: 'back' }, trip, '2027-03-05')).toBe(false)
-    expect(ridesOnDay({ transportation: true, transport_leg: 'back' }, trip, '2027-03-07')).toBe(true)
-    expect(ridesOnDay({ transportation: true, transport_leg: 'back' }, trip, '2027-03-06')).toBe(false)
-  })
-
-  it('rides both legs on an event of a single day', () => {
-    expect(ridesOnDay({ transportation: true, transport_leg: 'back' }, oneDay, '2027-03-05')).toBe(true)
-  })
-
-  it('never rides without a ride', () => {
-    expect(ridesOnDay({ transportation: false }, trip, '2027-03-05')).toBe(false)
-  })
-
-  it('counts a rider whose leg is another day as getting there themselves', () => {
+  it('needs a ride whichever way the diver rides', () => {
     const leg = (id: string, transport_leg?: 'out' | 'back') => ({
       booking: { id, event_id: 'trip', details: { transportation: true, transport_leg } } as unknown as Booking,
       profile: { id } as unknown as Profile,
     })
     const rows = [leg('p1'), leg('p2', 'out'), leg('p3', 'back')]
-    const today = (b: Booking) => ridesOnDay(b.details, trip, '2027-03-05')
-    expect(splitByTransport(rows, today).needsRide.map(r => r.profile.id)).toEqual(['p1', 'p2'])
-    expect(transportHeadcount(rows, today)).toEqual({ needsRide: 2, selfTransport: 1, unspecified: 0 })
+    expect(splitByTransport(rows).needsRide.map(r => r.profile.id)).toEqual(['p1', 'p2', 'p3'])
+    expect(transportHeadcount(rows)).toEqual({ needsRide: 3, selfTransport: 0, unspecified: 0 })
   })
 })
 

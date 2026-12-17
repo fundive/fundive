@@ -45,6 +45,14 @@ comment on column public.prices.transport_one_way is
 -- `claimed` stays, as the busier leg, so every caller that only reads it keeps
 -- working and reads the right number: the seats a run must have.
 --
+-- A run can span several ride days, and each leg is judged on its own worst
+-- day: claimed_out is set so that capacity - claimed_out is the fewest seats
+-- free on the way out across the run's days, and the same for the way back.
+-- Without one-way rides both legs match and this is the old figure exactly.
+-- Like the round trip before it, a one-way rider holds their leg on every ride
+-- day of the run: the Logistics board lists a multi-day trip on its first day
+-- only, and plans every rider there.
+--
 -- The return type changes, so both functions are dropped and recreated. The
 -- waitlist trigger function calls the tally by name at run time, so it needs
 -- no drop; it is replaced below to decide per leg.
@@ -125,14 +133,24 @@ create function public.event_ride_tally(p_event_id uuid, p_exclude_user uuid)
         where x.ride_day is not distinct from rd.ride_day and x.comes_back
       ), 0) as claimed_back
     from run_days rd
+  ),
+  free as (
+    select min(greatest(0, t.seats - t.staff) - t.claimed_out)  as free_out,
+           min(greatest(0, t.seats - t.staff) - t.claimed_back) as free_back
+    from tally t
+  ),
+  tightest as (
+    select t.seats, t.staff, greatest(0, t.seats - t.staff) as capacity
+    from tally t
+    order by (greatest(0, t.seats - t.staff) - greatest(t.claimed_out, t.claimed_back)) asc,
+             greatest(0, t.seats - t.staff) asc
+    limit 1
   )
-  select t.seats, t.staff, greatest(0, t.seats - t.staff) as capacity,
-         greatest(t.claimed_out, t.claimed_back) as claimed,
-         t.claimed_out, t.claimed_back
-  from tally t
-  order by (greatest(0, t.seats - t.staff) - greatest(t.claimed_out, t.claimed_back)) asc,
-           greatest(0, t.seats - t.staff) asc
-  limit 1;
+  select k.seats, k.staff, k.capacity,
+         greatest(k.capacity - f.free_out, k.capacity - f.free_back) as claimed,
+         k.capacity - f.free_out  as claimed_out,
+         k.capacity - f.free_back as claimed_back
+  from tightest k cross join free f;
 $$;
 
 alter function public.event_ride_tally(uuid, uuid) owner to postgres;
@@ -155,22 +173,24 @@ grant execute on function public.event_ride_seats(uuid) to authenticated, servic
 
 -- The ride waitlist, per leg. A booking is waitlisted when a leg it rides has
 -- no free seat left, unless the diver already holds that leg elsewhere on the
--- run. A transport_leg on a booking whose event does not offer one-way rides,
--- or that is not 'out' or 'back', is dropped here: the booking is a round trip.
+-- run. A transport_leg that is not 'out' or 'back' is dropped here, and so is
+-- a new one on an event that does not offer one-way rides: the booking is a
+-- round trip. A leg the booking already had stays, so turning one-way rides
+-- off leaves the bookings made under it as they were booked and billed.
 create or replace function public.bookings_set_ride_waitlist() returns trigger
   language plpgsql
   security definer
   set search_path to 'public'
   as $$
 declare
-  v_leg       text;
-  v_capacity  int;
-  v_out_all   int;
-  v_back_all  int;
-  v_out_other int;
-  v_back_other int;
-  v_full_out  boolean;
-  v_full_back boolean;
+  v_leg            text;
+  v_capacity       int;
+  v_free_out_all   int;
+  v_free_back_all  int;
+  v_free_out_other int;
+  v_free_back_other int;
+  v_full_out       boolean;
+  v_full_back      boolean;
 begin
   -- No ride requested → neither the flag nor a leg means anything. Strip them
   -- so a stray `true` can't notify admins about a ride nobody asked for.
@@ -183,8 +203,12 @@ begin
   if v_leg is not null and (
        v_leg not in ('out', 'back')
        or new.event_id is null
-       or not exists (select 1 from public.events e
-                      where e.id = new.event_id and e.one_way_transport)
+       or (not exists (select 1 from public.events e
+                       where e.id = new.event_id and e.one_way_transport)
+           and not (tg_op = 'UPDATE'
+                    and old.event_id is not distinct from new.event_id
+                    and old.details->>'transportation' is not distinct from 'true'
+                    and old.details->>'transport_leg' is not distinct from v_leg))
      ) then
     new.details := new.details - 'transport_leg';
     v_leg := null;
@@ -195,10 +219,13 @@ begin
     return new;
   end if;
 
-  select t.capacity, t.claimed_out, t.claimed_back
-    into v_capacity, v_out_other, v_back_other
+  -- Free seats per leg, on that leg's worst day: without this diver's own
+  -- claims, and with them.
+  select t.capacity, t.capacity - t.claimed_out, t.capacity - t.claimed_back
+    into v_capacity, v_free_out_other, v_free_back_other
   from public.event_ride_tally(new.event_id, new.user_id) t;
-  select t.claimed_out, t.claimed_back into v_out_all, v_back_all
+  select t.capacity - t.claimed_out, t.capacity - t.claimed_back
+    into v_free_out_all, v_free_back_all
   from public.event_ride_tally(new.event_id, null) t;
 
   -- No rideable seat on the run at all means ride capacity has not been set up
@@ -209,12 +236,14 @@ begin
   end if;
 
   -- Per leg, as before: a diver already holding the leg elsewhere on the run
-  -- keeps it (the two tallies differ by their own claim); otherwise it comes
-  -- down to whether the others have left a seat on that leg.
-  v_full_out := coalesce(v_out_all, 0) <= coalesce(v_out_other, 0)
-                and v_capacity - coalesce(v_out_other, 0) <= 0;
-  v_full_back := coalesce(v_back_all, 0) <= coalesce(v_back_other, 0)
-                 and v_capacity - coalesce(v_back_other, 0) <= 0;
+  -- keeps it (their own claim leaves fewer seats free than the others'
+  -- alone do); otherwise it comes down to whether the others have left a
+  -- seat on that leg. Free seats, not claims, are compared: each is the
+  -- leg's worst day in its own call, so two calls agree on what they count.
+  v_full_out := not (v_free_out_all < v_free_out_other)
+                and v_free_out_other <= 0;
+  v_full_back := not (v_free_back_all < v_free_back_other)
+                 and v_free_back_other <= 0;
 
   new.details := jsonb_set(
     new.details, '{ride_waitlisted}',

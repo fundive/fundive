@@ -1,8 +1,7 @@
 import { addDays, format, parseISO } from 'date-fns'
 import { shoeAsJp } from './shoe-size'
 import { GEAR_TYPES, type GearType } from '../types/database'
-import type { AppEvent, Booking, BookingDetails, Profile } from '../types/database'
-import { formatTimestamp } from './dates'
+import type { Booking, BookingDetails, Profile } from '../types/database'
 
 /** A row carrying at least its booking — enough to read gear + transport. */
 type BookingRow = { booking: Booking }
@@ -56,44 +55,12 @@ export function careLabelForAddon(title: string): string | null {
 }
 
 /**
- * Whether a booking's ride takes this day. A one-way ride there only is the
- * ride out, on the event's first day; back only is the ride home, on its last.
- * A round trip rides every day, as it always has, and so does a one-way ride on
- * an event whose last day isn't known here (a course entry) or that lasts a
- * single day, where both legs fall on it.
- */
-export function ridesOnDay(
-  details: BookingDetails | null | undefined,
-  event: Pick<AppEvent, 'start_time' | 'end_time'> | null | undefined,
-  day: string,
-): boolean {
-  if (details?.transportation !== true) return false
-  const leg = details.transport_leg
-  if (!leg || !event?.end_time) return true
-  const first = formatTimestamp(event.start_time, 'yyyy-MM-dd')
-  const last = formatTimestamp(event.end_time, 'yyyy-MM-dd')
-  if (!first || !last || first === last) return true
-  return day === (leg === 'out' ? first : last)
-}
-
-/** Answers ridesOnDay for a row on the day a board shows. */
-export type RidesToday = (booking: Booking) => boolean
-
-/** A booking's ride answer for the day: a one-way rider whose leg is another
- *  day gets themselves wherever they are going today. */
-function rideChoiceToday(booking: Booking, ridesToday?: RidesToday): boolean | undefined {
-  const t = (booking.details as BookingDetails | undefined)?.transportation
-  return t === true && ridesToday && !ridesToday(booking) ? false : t
-}
-
-/**
  * Split rows by the diver's transport choice (booking.details.transportation):
  * true → needs a ride, false → self-transport, missing → unspecified (legacy
  * bookings from before transport was a required question). Caller pre-filters
- * cancelled bookings. Generic so callers keep their richer row type. A day
- * board passes ridesToday, so a one-way rider counts only on their leg's day.
+ * cancelled bookings. Generic so callers keep their richer row type.
  */
-export function splitByTransport<T extends BookingRow>(rows: T[], ridesToday?: RidesToday): {
+export function splitByTransport<T extends BookingRow>(rows: T[]): {
   needsRide: T[]
   selfTransport: T[]
   unspecified: T[]
@@ -102,7 +69,7 @@ export function splitByTransport<T extends BookingRow>(rows: T[], ridesToday?: R
   const selfTransport: T[] = []
   const unspecified: T[] = []
   for (const r of rows) {
-    const t = rideChoiceToday(r.booking, ridesToday)
+    const t = (r.booking.details as BookingDetails | undefined)?.transportation
     if (t === true) needsRide.push(r)
     else if (t === false) selfTransport.push(r)
     else unspecified.push(r)
@@ -119,7 +86,7 @@ export function splitByTransport<T extends BookingRow>(rows: T[], ridesToday?: R
  * afternoon course — the more demanding answer wins, since the shop still has
  * to seat them: ride > unspecified > self.
  */
-export function transportHeadcount(rows: DiverRow[], ridesToday?: RidesToday): {
+export function transportHeadcount(rows: DiverRow[]): {
   needsRide: number
   selfTransport: number
   unspecified: number
@@ -129,7 +96,7 @@ export function transportHeadcount(rows: DiverRow[], ridesToday?: RidesToday): {
   const byPerson = new Map<string, Choice>()
   for (const r of rows) {
     const key = r.profile?.id ?? r.booking.id
-    const t = rideChoiceToday(r.booking, ridesToday)
+    const t = (r.booking.details as BookingDetails | undefined)?.transportation
     const choice: Choice = t === true ? 'ride' : t === false ? 'self' : 'unspecified'
     const prev = byPerson.get(key)
     if (prev === undefined || rank[choice] > rank[prev]) byPerson.set(key, choice)

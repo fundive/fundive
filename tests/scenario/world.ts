@@ -139,7 +139,7 @@ export class World {
    * charges lives here and nowhere else — the registration route reads these
    * figures itself rather than believing the ones the browser posts.
    */
-  async price(args: { startingAt: number; deposit?: number; transport?: number }): Promise<string> {
+  async price(args: { startingAt: number; deposit?: number; transport?: number; transportOneWay?: number }): Promise<string> {
     const id = crypto.randomUUID()
     const { error } = await this.admin.from('prices').insert({
       id,
@@ -147,6 +147,7 @@ export class World {
       starting_at: args.startingAt,
       deposit_amount: args.deposit ?? null,
       transport: args.transport ?? null,
+      transport_one_way: args.transportOneWay ?? null,
     } as never)
     if (error) throw new Error(`world.price: ${error.message}`)
     this.ledger.prices.push(id)
@@ -241,11 +242,13 @@ export class World {
   async bookWithRide(args: {
     diver: TestUser; eventId: string; total?: number; deposit?: number
     status?: 'pending' | 'confirmed'
+    /** A one-way ride: 'out' rides there only, 'back' back only. */
+    leg?: 'out' | 'back'
   }): Promise<{ bookingId: string; waitlisted: boolean }> {
-    const { diver, eventId, total = 3000, deposit = 1000, status = 'pending' } = args
+    const { diver, eventId, total = 3000, deposit = 1000, status = 'pending', leg } = args
     const { data, error } = await this.admin.from('bookings').insert({
       user_id: diver.id, event_id: eventId, status,
-      details: { total, deposit, transportation: true },
+      details: { total, deposit, transportation: true, ...(leg ? { transport_leg: leg } : {}) },
     } as never).select('id, details').single()
     if (error) throw new Error(`world.bookWithRide: ${error.message}`)
     const row = data as { id: string; details: { ride_waitlisted?: boolean } }
@@ -264,9 +267,11 @@ export class World {
     return (data as { details: { ride_waitlisted?: boolean } }).details.ride_waitlisted === true
   }
 
-  /** seats / staff / capacity / claimed for the run an event belongs to. */
+  /** seats / staff / capacity / claimed for the run an event belongs to, and
+   *  the riders each way (claimed is the busier leg). */
   async rideSeats(eventId: string): Promise<{
     seats: number; staff: number; capacity: number; claimed: number
+    claimedOut: number; claimedBack: number
   }> {
     const { data, error } = await this.admin.rpc('event_ride_seats', { p_event_id: eventId })
     if (error) throw new Error(`world.rideSeats: ${error.message}`)
@@ -274,6 +279,7 @@ export class World {
     return {
       seats: Number(row.seats), staff: Number(row.staff),
       capacity: Number(row.capacity), claimed: Number(row.claimed),
+      claimedOut: Number(row.claimed_out), claimedBack: Number(row.claimed_back),
     }
   }
 

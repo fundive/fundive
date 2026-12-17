@@ -2964,6 +2964,7 @@ export const zhTW: Messages = {
       runJoin: ' + ',
       runNoCar: (riders: number, divers: number, staff: number) =>
         `尚未指派車輛 — ${riders} 人（潛水員 ${divers} 人${staff > 0 ? ` + 工作人員 ${staff} 人` : ''}）沒有車可搭。`,
+      sharedSeats: (n: number) => `有 ${n} 個座位由只搭去程與只搭回程的乘客共用。`,
       spareCars: (names: string) => `無需出動：${names}`,
       conflictCar: (car: string, runs: string) =>
         `${car} 被指派到兩趟不同的車程（${runs}）— 一輛車只能跑一趟。請將這些活動併為同一趟，或改派其他車輛。`,

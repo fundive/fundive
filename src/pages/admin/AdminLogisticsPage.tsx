@@ -4,7 +4,7 @@ import { PageLoading } from '../../components/ui/Spinner'
 import { format, parseISO } from 'date-fns'
 import { siteConfig } from '../../config/site'
 import { fetchUpcomingEventDays, formatEventSpan } from '../../lib/events'
-import { splitByTransport, transportHeadcount, dayKeyOffset, partitionByWaitlist, ridesOnDay, type RidesToday } from '../../lib/logistics'
+import { splitByTransport, transportHeadcount, dayKeyOffset, partitionByWaitlist } from '../../lib/logistics'
 import { bookingIsDiver, dayRoster, eventInvolvesScuba, nondiverLabel } from '../../lib/participants'
 import { guestPieces, packProgress, piecesByItem, type PackGuest, type PackPiece } from '../../lib/pack-list'
 import { gearPackList } from '../../lib/gear'
@@ -414,14 +414,9 @@ export function AdminLogisticsPage() {
     return p.packed === p.total
   }).length
 
-  // A one-way rider rides only on their leg's day: there only on the event's
-  // first day, back only on its last (ridesOnDay).
-  const eventById = new Map((groups ?? []).map(g => [g.event.id, g.event]))
-  const ridesToday: RidesToday = b =>
-    ridesOnDay(b.details as BookingDetails | undefined, eventById.get(b.event_id), dayKey)
   // Headcounts, not booking rows: a diver on two of the day's events is one
   // body to seat, and their most demanding answer wins.
-  const transport = transportHeadcount(seatedRows, ridesToday)
+  const transport = transportHeadcount(seatedRows)
   // Day-wide on-duty staff, one entry per person even across several events.
   const dayStaffIds = new Set((groups ?? []).flatMap(g => g.staff).map(s => s.profile?.id ?? s.dutyId))
   const onDutyStaffCount = dayStaffIds.size
@@ -504,10 +499,13 @@ export function AdminLogisticsPage() {
       events: members.map(g => ({ id: g.event.id, title: eventTitle(g.event) })),
       // Only seated divers hold a seat, so only they get planned into a car —
       // a waitlisted diver isn't given van space they may never use.
-      divers: members.flatMap(g => splitByTransport(partitionByWaitlist(g.rows).seated, ridesToday).needsRide.map((r): Rider => ({
+      // A one-way rider carries their leg, so the planner can sit a ride there
+      // only and a ride back only in one seat, as event_ride_seats counts them.
+      divers: members.flatMap(g => splitByTransport(partitionByWaitlist(g.rows).seated).needsRide.map((r): Rider => ({
         id: r.profile?.id ?? r.booking.id,
         name: personName(r.profile?.name) || tp.noProfile,
         kind: 'diver',
+        leg: (r.booking.details as BookingDetails | undefined)?.transport_leg,
       }))),
       staff: members.flatMap(g => g.staff.map((s): Rider => ({
         id: s.profile?.id ?? s.dutyId,
@@ -711,7 +709,7 @@ export function AdminLogisticsPage() {
               {groups.map(g => (
                 <section key={g.event.id} className="space-y-2">
                   {banner(g)}
-                  <EventTransport rows={partitionByWaitlist(g.rows).seated} ridesToday={ridesToday} />
+                  <EventTransport rows={partitionByWaitlist(g.rows).seated} />
                   <EventVehicleGroup
                     event={g.event}
                     allocations={allocByEvent.get(g.event.id) ?? []}
@@ -1100,8 +1098,8 @@ function ViewToggle({ label, active, onClick }: { label: string; active: boolean
   )
 }
 
-function EventTransport({ rows, ridesToday }: { rows: DiverGearRow[]; ridesToday: RidesToday }) {
-  const { needsRide, unspecified } = splitByTransport(rows, ridesToday)
+function EventTransport({ rows }: { rows: DiverGearRow[] }) {
+  const { needsRide, unspecified } = splitByTransport(rows)
   // Self-transport divers need no van planning, so only surface the actionable
   // buckets here (the full split lives on the event's Transportation tab).
   if (needsRide.length === 0 && unspecified.length === 0) return null

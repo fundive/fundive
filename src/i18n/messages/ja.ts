@@ -2963,6 +2963,7 @@ export const ja: Messages = {
       runJoin: ' + ',
       runNoCar: (riders: number, divers: number, staff: number) =>
         `車両が未割り当て — ${riders} 名（ダイバー ${divers} 名${staff > 0 ? ` + スタッフ ${staff} 名` : ''}）が乗れません。`,
+      sharedSeats: (n: number) => `往路のみと復路のみの乗客が${n}席を共有します。`,
       spareCars: (names: string) => `使用しない車両：${names}`,
       conflictCar: (car: string, runs: string) =>
         `${car} が別々の 2 便（${runs}）に割り当てられています — 1 台で両方は走れません。イベントを同じ便にまとめるか、別の車両を割り当ててください。`,

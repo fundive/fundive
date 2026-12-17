@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  heldLegs, rideOpenFor, seatsClaimedOn, seatsLeftOn, transportDetails, transportPriceFor,
+  heldLegs, offeredRides, rideOpenFor, seatsClaimedOn, seatsLeftOn, transportDetails, transportPriceFor,
 } from './transport-choice'
 import type { RideSeats } from './event-vehicles'
 
@@ -93,21 +93,39 @@ describe('heldLegs', () => {
   })
 })
 
+describe('offeredRides', () => {
+  it('offers all three rides on an event offering one-way rides', () => {
+    expect(offeredRides({ one_way_transport: true })).toEqual([null, 'out', 'back'])
+  })
+
+  it('offers only the round trip on an event that does not', () => {
+    expect(offeredRides({ one_way_transport: false })).toEqual([null])
+  })
+
+  it('keeps the one-way ride a booking was made on after the event stops offering them', () => {
+    expect(offeredRides({ one_way_transport: false }, { transportation: true, transport_leg: 'back' })).toEqual([null, 'back'])
+    // Without the ride, there is no leg to keep.
+    expect(offeredRides({ one_way_transport: false }, { transportation: false, transport_leg: 'back' })).toEqual([null])
+  })
+})
+
 describe('transportDetails', () => {
-  it('sends a leg with a one-way ride on an event offering them', () => {
-    expect(transportDetails(true, 'out', true)).toEqual({ transportation: true, transport_leg: 'out' })
+  const all = [null, 'out', 'back'] as const
+  it('sends a leg with a one-way ride that is offered', () => {
+    expect(transportDetails(true, 'out', [...all])).toEqual({ transportation: true, transport_leg: 'out' })
   })
 
   it('sends no leg for the round trip', () => {
-    expect(transportDetails(true, null, true)).toEqual({ transportation: true })
+    expect(transportDetails(true, null, [...all])).toEqual({ transportation: true })
   })
 
-  it('sends no leg where the event offers no one-way rides', () => {
-    expect(transportDetails(true, 'back', false)).toEqual({ transportation: true })
+  it('sends no leg for a one-way ride that is not offered', () => {
+    expect(transportDetails(true, 'back', [null])).toEqual({ transportation: true })
+    expect(transportDetails(true, 'back', [null, 'out'])).toEqual({ transportation: true })
   })
 
   it('sends no leg, and no ride, when the diver gets there themselves or has not answered', () => {
-    expect(transportDetails(false, 'out', true)).toEqual({ transportation: false })
-    expect(transportDetails(null, null, true)).toEqual({ transportation: false })
+    expect(transportDetails(false, 'out', [...all])).toEqual({ transportation: false })
+    expect(transportDetails(null, null, [...all])).toEqual({ transportation: false })
   })
 })

@@ -21,7 +21,7 @@ import type { RideSeats } from '../../lib/event-vehicles'
 import { rideOpenFor, seatsLeftOn, transportPriceFor } from '../../lib/transport-choice'
 import type { AppEvent, TransportLeg } from '../../types/database'
 
-type RideEvent = Pick<AppEvent, 'transport_price' | 'transport_one_way_price' | 'one_way_transport' | 'currency'>
+type RideEvent = Pick<AppEvent, 'transport_price' | 'transport_one_way_price' | 'currency'>
 
 interface Props {
   /** The radio group's name: one per event on a form. */
@@ -29,6 +29,8 @@ interface Props {
   event: RideEvent
   needsTransport: boolean | null
   leg: TransportLeg | null
+  /** The rides on offer, from offeredRides: null is the round trip. */
+  rides: Array<TransportLeg | null>
   onChange: (needsTransport: boolean, leg: TransportLeg | null) => void
   /** The run's seat tally; null or undefined while loading, which offers
    *  every ride. */
@@ -45,16 +47,15 @@ interface Props {
  * full one can still be picked, onto the ride waitlist. The form owns the
  * answer and the booking details it makes (src/lib/transport-choice.ts).
  */
-export function TransportQuestion({ name, event, needsTransport, leg, onChange, seats, held, variant }: Props) {
+export function TransportQuestion({ name, event, needsTransport, leg, rides: offered, onChange, seats, held, variant }: Props) {
   const tr = t.register.transport
   const solo = variant === 'solo'
-  const rides: Array<{ leg: TransportLeg | null; label: string }> = event.one_way_transport
-    ? [
-        { leg: null, label: solo ? tr.roundTripSolo : t.register.multi.transportRoundTrip },
-        { leg: 'out', label: tr.outOnly },
-        { leg: 'back', label: tr.backOnly },
-      ]
-    : [{ leg: null, label: solo ? tr.yesSolo : t.register.multi.transportYes }]
+  const label = (l: TransportLeg | null): string =>
+    l === 'out' ? tr.outOnly
+      : l === 'back' ? tr.backOnly
+        : offered.length > 1 ? (solo ? tr.roundTripSolo : t.register.multi.transportRoundTrip)
+          : (solo ? tr.yesSolo : t.register.multi.transportYes)
+  const rides = offered.map(l => ({ leg: l, label: label(l) }))
 
   const rideOption = (ride: { leg: TransportLeg | null; label: string }): ReactNode => {
     const price = transportPriceFor(event, ride.leg)

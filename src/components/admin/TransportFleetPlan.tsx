@@ -72,6 +72,9 @@ function RunBlock({ run, showLabel }: { run: RunPlan; showLabel: boolean }) {
         <p className="text-xs font-semibold uppercase tracking-wide text-brand-900/80">{runLabel(run)}</p>
       )}
       <Headline run={run} />
+      {run.sharedSeats > 0 && (
+        <p className="text-xs text-brand-950/70 font-medium">{tp.sharedSeats(run.sharedSeats)}</p>
+      )}
       {run.cars.length > 0 && (
         <ul className="space-y-1">
           {run.cars.map(c => <CarRow key={c.vehicle.id} car={c} />)}
@@ -122,7 +125,7 @@ function CarRow({ car }: { car: CarSeating }) {
   return (
     <li className="text-sm text-brand-900">
       <span className="font-semibold">{car.vehicle.name}</span>
-      <span className="text-xs text-brand-950/70 font-medium"> ({car.passengers.length}/{car.vehicle.passenger_seats})</span>
+      <span className="text-xs text-brand-950/70 font-medium"> ({car.seatsTaken}/{car.vehicle.passenger_seats})</span>
       {car.passengers.length > 0 && (
         <div className="pl-3 text-brand-900/90 font-medium">
           {car.passengers.map((p, i) => (

@@ -87,6 +87,31 @@ describe('planFleet', () => {
   })
 })
 
+describe('planFleet — one-way riders', () => {
+  const oneWay = (id: string, leg: 'out' | 'back'): Rider => ({ id, name: id, kind: 'diver', leg })
+  const van = [{ id: 'v1', name: 'Van', passenger_seats: 3 }]
+
+  it('sits a rider there only and a rider back only in one seat, as the tally does', () => {
+    // Two round trips, one each way: three seats, as event_ride_seats counts.
+    const p = planFleet(van, [...divers('Ada', 'Bo'), oneWay('Cy', 'out'), oneWay('Di', 'back')], [])
+    expect(p.fits).toBe(true)
+    expect(p.riders).toBe(4)
+    expect(p.sharedSeats).toBe(1)
+    expect(p.cars[0].seatsTaken).toBe(3)
+    expect(p.cars[0].passengers.map(r => r.name)).toEqual(['Ada', 'Bo', 'Cy', 'Di'])
+  })
+
+  it('gives a one-way rider with nobody to pair with a seat of their own', () => {
+    const p = planFleet(van, [...divers('Ada'), oneWay('Cy', 'out'), oneWay('Ed', 'out'), oneWay('Di', 'back')], [])
+    expect(p.sharedSeats).toBe(1)
+    expect(p.cars[0].seatsTaken).toBe(3)
+    expect(p.fits).toBe(true)
+    const short = planFleet(van, [...divers('Ada', 'Bo'), oneWay('Cy', 'out'), oneWay('Ed', 'out')], [])
+    expect(short.shortfall).toBe(1)
+    expect(short.unseated.map(r => r.name)).toEqual(['Ed'])
+  })
+})
+
 // A run is the set of events travelling together. These cover the counting
 // mistakes the old per-event summing made: a shared car counted twice, a person
 // on two events counted twice, and slack pooled across runs that can't share.
@@ -116,6 +141,22 @@ describe('planRuns', () => {
     expect(p.runs[0].fits).toBe(true)
     expect(p.seats).toBe(8)
     expect(p.cars).toBe(1)
+  })
+
+  it('rides a diver going out on one event and back on another as a round trip', () => {
+    const p = planRuns([run({
+      key: 'group:g1',
+      divers: [
+        { id: 'Ada', name: 'Ada', kind: 'diver', leg: 'out' },
+        { id: 'Ada', name: 'Ada', kind: 'diver', leg: 'back' },
+        { id: 'Bo', name: 'Bo', kind: 'diver', leg: 'back' },
+      ],
+      fleet: [{ id: 'v1', name: 'Car', passenger_seats: 4 }],
+    })])
+    expect(p.runs[0].divers).toBe(2)
+    // Ada rides both ways, so nobody pairs with Bo.
+    expect(p.runs[0].sharedSeats).toBe(0)
+    expect(p.runs[0].cars[0].seatsTaken).toBe(2)
   })
 
   it('counts a diver booked on two events of one run as one body', () => {

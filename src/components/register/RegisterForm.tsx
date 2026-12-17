@@ -24,7 +24,7 @@ import { fetchCreditsForUser, openCreditBalance, applyCreditToBooking } from '..
 import { invokeWithRetry, edgeErrorMessage } from '../../lib/edge-invoke'
 import { readSignupFailure } from '../../lib/signup-errors'
 import { fetchRideSeats, type RideSeats } from '../../lib/event-vehicles'
-import { heldLegs, rideOpenFor, transportDetails, transportPriceFor } from '../../lib/transport-choice'
+import { heldLegs, offeredRides, rideOpenFor, transportDetails, transportPriceFor } from '../../lib/transport-choice'
 import { TransportQuestion } from './TransportQuestion'
 import { missingWaivers, fetchEventWaiverOverrides, fetchDiverSignatures, fetchWaivers } from '../../lib/waivers'
 import { WaiverSignDialog } from '../waivers/WaiverSignDialog'
@@ -1081,7 +1081,8 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   // Transport pricing comes from the linked prices row: the round-trip price,
   // or the one-way price for a one-way ride. NULL or 0 means it's bundled into
   // the base price, and the cost calc skips the surcharge entirely.
-  const rideLeg = event.one_way_transport ? transportLeg : null
+  const rideOptions = offeredRides(event, initialDetails)
+  const rideLeg = rideOptions.includes(transportLeg) ? transportLeg : null
   const transportCost = needsTransport === true ? transportPriceFor(event, rideLeg) : 0
   // Gate the ride opt-in on assigned-car seats, on the legs the ride takes.
   // Fail open while loading (null). A diver editing a booking that already
@@ -1358,7 +1359,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
       add_ons: showAddons ? [...addonIds] : [],
       nondiver_option: nondiverRef(participant),
       discount_requests: [...discountIds],
-      ...transportDetails(needsTransport, rideLeg, event.one_way_transport),
+      ...transportDetails(needsTransport, rideLeg, rideOptions),
       ride_waitlisted: rideWaitlisted,
       payment_method: payment,
       credit_card_invoice_email: selectedMethod?.collects_invoice_email && creditCardInvoiceEmail.trim()
@@ -2332,6 +2333,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
               event={event}
               needsTransport={needsTransport}
               leg={rideLeg}
+              rides={rideOptions}
               onChange={(needs, leg) => { setNeedsTransport(needs); setTransportLeg(leg) }}
               seats={rideSeats}
               held={heldRideLegs}

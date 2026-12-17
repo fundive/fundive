@@ -290,17 +290,24 @@ included. The charge line and the registration PDF name the leg.
 Seats are counted **per leg**. `event_ride_seats` returns `claimed_out`
 (round trips and rides there only) and `claimed_back` (round trips and rides
 back only); `claimed` is the busier of the two, so a ride there only and a
-ride back only share one seat. The ride waitlist is decided per leg too: a
-ride is waitlisted when a leg it takes is full. The database drops a
-`transport_leg` on an event that doesn't offer one-way rides, on a booking
-with no ride, and when it is neither `'out'` nor `'back'`; `create-registration`
-prices the same booking as a round trip.
+ride back only share one seat. On a run of several days each leg is judged
+on its own worst day. The ride waitlist is decided per leg too: a ride is
+waitlisted when a leg it takes is full. The database drops a `transport_leg`
+on a booking with no ride, when it is neither `'out'` nor `'back'`, and when
+a booking takes a new one on an event that doesn't offer one-way rides;
+`create-registration` prices that booking as a round trip.
 
-On the Logistics day board a ride there only counts on the event's first day
-and a ride back only on its last (`ridesOnDay` in `src/lib/logistics.ts`); on
-a one-day event both fall on the same day. The rider lists tag a one-way
-rider "there only" or "back only". Turning the switch off leaves existing
-one-way bookings as they were booked and billed.
+Like a round trip, a one-way rider holds their seat on every ride day of the
+run, and is planned on the Logistics board's day for the event. That board
+lists a trip on its first day, so riders back only are planned there with the
+rest; the car planner seats a rider there only and a rider back only in one
+seat, as the tally does, and says how many seats are shared that way. The
+rider lists tag a one-way rider "there only" or "back only".
+
+Turning the switch off leaves existing one-way bookings as they were booked
+and billed: the database keeps a leg a booking already had, and editing that
+booking offers the round trip and the one-way ride it was booked on. Turning
+an admin's **Needs ride** toggle off and on again books the round trip.
 
 A ride requested when the run is full is not refused: the booking goes
 through flagged `details.ride_waitlisted`, and every admin gets an "add a

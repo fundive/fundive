@@ -178,13 +178,15 @@ Journeys covered today:
 - **walk-in paperwork** — terms by emailed link, paper waivers recorded
   in person;
 - **ride seats** — filling a van, guides taking seats from divers, two
-  dives sharing one van as a single run;
+  dives sharing one van as a single run, a ride there only and a ride back
+  only sharing one seat;
 - **family booking** — a parent paying for the group with one transfer,
   who may be named as payer, what the family can read of each other;
 - **registration routes** — a diver books one event, then a cart of
   three, through the real create-registration handler against the real
-  schema: the shop's prices overwrite the browser's, the group shares an
-  id, and a stranger cannot join it.
+  schema: the shop's prices overwrite the browser's, a one-way ride is
+  billed at the one-way price, the group shares an id, and a stranger cannot
+  join it.
 
 ## Running tests
 

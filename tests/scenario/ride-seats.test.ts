@@ -149,3 +149,35 @@ describe('scenario: two dives share one van for the day', () => {
     expect(newcomer.waitlisted).toBe(true)
   })
 })
+
+describe('scenario: a trip that offers one-way rides', () => {
+  it('seats a ride there only and a ride back only in the same seat, and waitlists per leg', async () => {
+    const eventId = await w.dive({ one_way_transport: true })
+    await w.allocateCar(await w.vehicle(2), eventId)
+
+    // One round trip takes a seat both ways.
+    const round = await w.bookWithRide({ diver: await w.person('diver'), eventId })
+    expect(round.waitlisted).toBe(false)
+
+    // The last seat goes out with one diver and comes home with another.
+    const out = await w.bookWithRide({ diver: await w.person('diver'), eventId, leg: 'out' })
+    const back = await w.bookWithRide({ diver: await w.person('diver'), eventId, leg: 'back' })
+    expect(out.waitlisted).toBe(false)
+    expect(back.waitlisted).toBe(false)
+    expect(await w.rideSeats(eventId)).toMatchObject({ capacity: 2, claimed: 2, claimedOut: 2, claimedBack: 2 })
+
+    // Both legs are full now, so the next diver waits either way.
+    const late = await w.bookWithRide({ diver: await w.person('diver'), eventId, leg: 'back' })
+    expect(late.waitlisted).toBe(true)
+  })
+
+  it('treats a one-way ride on an event that does not offer them as the round trip', async () => {
+    const eventId = await w.dive()
+    await w.allocateCar(await w.vehicle(1), eventId)
+    await w.bookWithRide({ diver: await w.person('diver'), eventId, leg: 'out' })
+    // Counted both ways: the leg was dropped, so a ride back only finds no seat.
+    expect(await w.rideSeats(eventId)).toMatchObject({ claimedOut: 1, claimedBack: 1 })
+    const back = await w.bookWithRide({ diver: await w.person('diver'), eventId, leg: 'back' })
+    expect(back.waitlisted).toBe(true)
+  })
+})

@@ -9,6 +9,9 @@
 //     takes has no free seat
 //   - a transport_leg is dropped on an event that offers no one-way rides, on a
 //     booking with no ride, and when it is neither 'out' nor 'back'
+//   - a leg the booking already had survives the event turning one-way rides
+//     off; a new or changed one does not
+//   - each leg is judged on its own worst day of a multi-day run
 //   - events.one_way_transport is off by default
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import {
@@ -112,6 +115,72 @@ describe('one-way rides', () => {
     expect(none).not.toHaveProperty('transport_leg')
     const odd = await book((await diver()).id, { transportation: true, transport_leg: 'sideways' })
     expect(odd).not.toHaveProperty('transport_leg')
+  })
+
+  it('keeps a booked leg when the event stops offering one-way rides, and takes no new one', async () => {
+    const event = await createTestDive(admin)
+    await admin.from('events').update({ one_way_transport: true } as never).eq('id', event)
+    const who = await diver()
+    const { data } = await admin.from('bookings')
+      .insert({ user_id: who.id, event_id: event, status: 'pending', details: { transportation: true, transport_leg: 'out' } } as never)
+      .select('id').single()
+    const id = (data as { id: string }).id
+    cleanupBookings.push(id)
+
+    await admin.from('events').update({ one_way_transport: false } as never).eq('id', event)
+    const edit = async (details: Record<string, unknown>) => {
+      const { data: row, error } = await admin.from('bookings')
+        .update({ details } as never).eq('id', id).select('details').single()
+      if (error) throw new Error(error.message)
+      return (row as { details: Record<string, unknown> }).details
+    }
+    // An edit that leaves the ride alone (a room change, say) keeps the leg.
+    expect((await edit({ transportation: true, transport_leg: 'out', notes: 'sea view' })).transport_leg).toBe('out')
+    // Switching to the other leg is a new one-way ride, which is no longer offered.
+    expect(await edit({ transportation: true, transport_leg: 'back' })).not.toHaveProperty('transport_leg')
+    // And once it is a round trip, it cannot go back to one way.
+    expect(await edit({ transportation: true, transport_leg: 'out' })).not.toHaveProperty('transport_leg')
+    await deleteTestDive(admin, event)
+  })
+
+  it('judges each leg on its own worst day of a multi-day run', async () => {
+    // A two-day trip shares its van with a day-one dive and a day-two dive.
+    // Day one is full on the way back, day two on the way out; a new ride
+    // there only must see the way out as full, whichever day is picked as the
+    // tightest overall.
+    const day1 = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10)
+    const day2 = new Date(Date.now() + 21 * 86_400_000).toISOString().slice(0, 10)
+    const ev = async (start: string, end: string) => {
+      const id = await createTestDive(admin)
+      await admin.from('events').update({ start_date: start, end_date: end, one_way_transport: true } as never).eq('id', id)
+      return id
+    }
+    const trip = await ev(day1, day2)
+    const first = await ev(day1, day1)
+    const second = await ev(day2, day2)
+    const g1 = crypto.randomUUID(), g2 = crypto.randomUUID()
+    const groups = await admin.from('event_ride_groups').insert([
+      { ride_day: day1, event_id: trip, group_id: g1 }, { ride_day: day1, event_id: first, group_id: g1 },
+      { ride_day: day2, event_id: trip, group_id: g2 }, { ride_day: day2, event_id: second, group_id: g2 },
+    ] as never)
+    if (groups.error) throw new Error(groups.error.message)
+    const alloc = await admin.from('event_vehicles').insert({ vehicle_id: vehicleId, event_id: trip } as never)
+    if (alloc.error) throw new Error(alloc.error.message)
+
+    await book((await diver()).id, { transportation: true, transport_leg: 'back' }, trip)    // both days, back
+    await book((await diver()).id, { transportation: true, transport_leg: 'back' }, first)   // day 1, back
+    await book((await diver()).id, { transportation: true, transport_leg: 'out' }, second)   // day 2, out
+    await book((await diver()).id, { transportation: true, transport_leg: 'out' }, second)   // day 2, out
+    // Day 1: out 0, back 2. Day 2: out 2, back 1. Two seats: both legs full somewhere.
+    expect(await seats(trip)).toMatchObject({ capacity: 2, claimed_out: 2, claimed_back: 2 })
+
+    const late = await book((await diver()).id, { transportation: true, transport_leg: 'out' }, trip)
+    expect(late.ride_waitlisted).toBe(true)
+
+    await admin.from('event_ride_groups').delete().in('group_id', [g1, g2])
+    await admin.from('event_vehicles').delete().eq('event_id', trip)
+    await admin.from('bookings').delete().in('event_id', [trip, first, second])
+    for (const id of [trip, first, second]) await deleteTestDive(admin, id)
   })
 
   it('takes a one-way price on a price tier, and refuses a negative one', async () => {

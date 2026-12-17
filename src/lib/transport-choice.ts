@@ -23,6 +23,21 @@ import { canRequestRide, type RideSeats } from './event-vehicles'
 // one_way_transport (issue #22). The edge function create-registration prices
 // the same way from the same columns, so the preview and the bill agree.
 
+/**
+ * The rides the question offers: null is the round trip. An event offering
+ * one-way rides offers all three. An event that has stopped offering them
+ * still offers a booking being edited the one-way ride it was booked on, so
+ * the edit keeps that ride and its price; the database keeps that leg too.
+ */
+export function offeredRides(
+  event: Pick<AppEvent, 'one_way_transport'>,
+  booked?: BookingDetails | null,
+): Array<TransportLeg | null> {
+  if (event.one_way_transport) return [null, 'out', 'back']
+  const kept = booked?.transportation === true ? booked.transport_leg : undefined
+  return kept === 'out' || kept === 'back' ? [null, kept] : [null]
+}
+
 /** The legs a ride takes: the round trip takes both. */
 function legsOf(leg: TransportLeg | null): TransportLeg[] {
   return leg ? [leg] : ['out', 'back']
@@ -73,15 +88,15 @@ export function rideOpenFor(
 }
 
 /** The booking details for an answer. A leg is only sent with a ride, and
- *  only where the event offers one-way rides; the database drops it anywhere
- *  else too. */
+ *  only one of the rides offered (offeredRides); the database drops any
+ *  other too. */
 export function transportDetails(
   needsTransport: boolean | null,
   leg: TransportLeg | null,
-  offersOneWay: boolean,
+  offered: Array<TransportLeg | null>,
 ): Pick<BookingDetails, 'transportation' | 'transport_leg'> {
   const transportation = needsTransport === true
-  return transportation && leg && offersOneWay
+  return transportation && leg && offered.includes(leg)
     ? { transportation, transport_leg: leg }
     : { transportation }
 }

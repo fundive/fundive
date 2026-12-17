@@ -1991,6 +1991,39 @@ describe('RegisterForm', () => {
     expect(invoke).not.toHaveBeenCalled()
   })
 
+  it('keeps a one-way ride, and its price, on an edit after the event stops offering them', async () => {
+    setupFrom()
+    const user = userEvent.setup()
+    const existing = {
+      id: 'b-existing', user_id: 'u1', status: 'pending', notes: '',
+      details: {
+        gear: { rent: false }, add_ons: [], transportation: true, transport_leg: 'out',
+        payment_method: 'cash', total: 3000,
+      },
+    } as unknown as Parameters<typeof RegisterForm>[0]['existingBooking']
+    render(
+      <RegisterForm event={{ ...sampleEvent, transport_one_way_price: 700 }} profile={sampleProfile} userId="u1"
+        onClose={() => {}} onBooked={() => {}} existingBooking={existing} />
+    )
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+
+    // The ride it was booked on stays picked, beside the round trip; the other
+    // way is no longer offered.
+    const thereOnly = screen.getByLabelText(/ride with the shop there only/i) as HTMLInputElement
+    expect(thereOnly.checked).toBe(true)
+    expect(thereOnly.closest('label')).toHaveTextContent('+TWD 700')
+    expect(screen.getByLabelText(/there and back/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/back only/i)).not.toBeInTheDocument()
+
+    await user.click(screen.getByLabelText(/i have all the required gear/i))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await user.click(screen.getByRole('button', { name: /save changes/i }))
+    await waitFor(() => expect(update).toHaveBeenCalledOnce())
+    const details = (update.mock.calls[0][0] as { details: Record<string, unknown> }).details
+    expect(details.transport_leg).toBe('out')
+  })
+
   it('admin "register on behalf of": submits target_user_id and runs as authed (no email/password)', async () => {
     setupFrom()
     const onBooked = vi.fn()

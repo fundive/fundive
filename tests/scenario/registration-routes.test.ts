@@ -126,7 +126,10 @@ async function bookingRow(id: string) {
   return data as unknown as {
     id: string; user_id: string; event_id: string; status: string
     group_id: string | null; created_by: string | null; payer_id: string | null
-    details: { total?: number; deposit?: number; transportation?: boolean }
+    details: {
+      total?: number; deposit?: number; transportation?: boolean; transport_leg?: string
+      charges?: Array<{ kind: string; label: string; amount: number }>
+    }
   }
 }
 
@@ -203,6 +206,33 @@ describe('scenario: a diver registers for one event', () => {
     const row = await bookingRow(noRide.body.booking_id as string)
     expect(row.details.transportation).toBe(false)
     expect(row.details.total).toBe(3000)
+  })
+
+  it('charges a ride one way at the one-way price, where the trip offers it', async () => {
+    const diver = await w.person('diver')
+    const priceId = await w.price({ startingAt: 3000, deposit: 1000, transport: 800, transportOneWay: 500 })
+    const token = await tokenFor(diver)
+
+    const trip = await w.dive({ price: priceId, has_transport: true, one_way_transport: true })
+    const oneWay = await register({
+      event_type: 'dive', event_id: trip,
+      profile_patch: {}, details: details({ transportation: true, transport_leg: 'back' }), notes: null,
+    }, token)
+    expect(oneWay.status).toBe(200)
+    const row = await bookingRow(oneWay.body.booking_id as string)
+    expect(row.details.transport_leg).toBe('back')
+    expect(row.details.total).toBe(3500)
+    expect(row.details.charges?.find(c => c.kind === 'transport')).toMatchObject({ amount: 500 })
+
+    // The same request on a trip that offers no one-way rides is a round trip.
+    const plain = await w.dive({ price: priceId, has_transport: true }, 8)
+    const roundTrip = await register({
+      event_type: 'dive', event_id: plain,
+      profile_patch: {}, details: details({ transportation: true, transport_leg: 'back' }), notes: null,
+    }, token)
+    const plainRow = await bookingRow(roundTrip.body.booking_id as string)
+    expect(plainRow.details.transport_leg).toBeUndefined()
+    expect(plainRow.details.total).toBe(3800)
   })
 })
 

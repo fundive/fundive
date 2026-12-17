@@ -31,12 +31,19 @@ export interface Rider {
   id: string
   name: string
   kind: 'diver' | 'staff'
+  /** A diver riding one way only: 'out' there only, 'back' back only. Absent
+   *  is the round trip. */
+  leg?: 'out' | 'back'
 }
 
 /** One chosen vehicle with the people aboard it. */
 export interface CarSeating {
   vehicle: FleetVehicle
+  /** Everyone aboard. A rider there only and a rider back only share a seat,
+   *  so there can be more names than seats taken. */
   passengers: Rider[]
+  /** Seats taken. */
+  seatsTaken: number
 }
 
 export interface SeatingPlan {
@@ -44,6 +51,8 @@ export interface SeatingPlan {
   cars: CarSeating[]
   /** Riders with no seat — the ride-less. Empty unless the fleet is too small. */
   unseated: Rider[]
+  /** Seats shared by a rider there only and a rider back only. */
+  sharedSeats: number
   /** Divers who need a ride. */
   divers: number
   /** On-duty staff (all travel in the fleet). */
@@ -56,8 +65,27 @@ export interface SeatingPlan {
   vehiclesNeeded: number
   /** True when every rider has a seat. */
   fits: boolean
-  /** Riders left without a seat (0 when it fits). */
+  /** Seats short (0 when it fits). */
   shortfall: number
+}
+
+/**
+ * The seats a pool of riders needs, each one or two riders. Staff and round
+ * trips take a seat each; a rider there only and a rider back only share one,
+ * the way event_ride_seats counts them (the busier leg), and whoever is left
+ * over rides alone.
+ */
+function seatUnits(staff: Rider[], divers: Rider[]): Rider[][] {
+  const outs = divers.filter(d => d.leg === 'out')
+  const backs = divers.filter(d => d.leg === 'back')
+  const pairs = Math.min(outs.length, backs.length)
+  return [
+    ...staff.map(r => [r]),
+    ...divers.filter(d => !d.leg).map(r => [r]),
+    ...outs.slice(0, pairs).map((r, i) => [r, backs[i]]),
+    ...outs.slice(pairs).map(r => [r]),
+    ...backs.slice(pairs).map(r => [r]),
+  ]
 }
 
 /**
@@ -68,11 +96,11 @@ export interface SeatingPlan {
  */
 export function planFleet(fleet: FleetVehicle[], divers: Rider[], staff: Rider[]): SeatingPlan {
   const sorted = [...fleet].sort((a, b) => b.passenger_seats - a.passenger_seats)
-  const pool = [...staff, ...divers]
+  const units = seatUnits(staff, divers)
 
   const used: FleetVehicle[] = []
   let seats = 0
-  while (used.length < sorted.length && seats < pool.length) {
+  while (used.length < sorted.length && seats < units.length) {
     const next = sorted[used.length]
     used.push(next)
     seats += next.passenger_seats
@@ -80,23 +108,36 @@ export function planFleet(fleet: FleetVehicle[], divers: Rider[], staff: Rider[]
 
   let filled = 0
   const cars = used.map((vehicle) => {
-    const passengers = pool.slice(filled, filled + vehicle.passenger_seats)
-    filled += passengers.length
-    return { vehicle, passengers }
+    const taken = units.slice(filled, filled + vehicle.passenger_seats)
+    filled += taken.length
+    return { vehicle, passengers: taken.flat(), seatsTaken: taken.length }
   })
-  const unseated = pool.slice(filled)
+  const left = units.slice(filled)
 
   return {
     cars,
-    unseated,
+    unseated: left.flat(),
+    sharedSeats: units.filter(u => u.length > 1).length,
     divers: divers.length,
     staff: staff.length,
-    riders: pool.length,
+    riders: staff.length + divers.length,
     seats,
     vehiclesNeeded: used.length,
-    fits: unseated.length === 0,
-    shortfall: unseated.length,
+    fits: left.length === 0,
+    shortfall: left.length,
   }
+}
+
+/** One rider per person: someone on two of the run's events rides once, and
+ *  one way only if every one of their rides is that same way. */
+function mergeDivers(divers: Rider[]): Rider[] {
+  const byId = new Map<string, Rider>()
+  for (const d of divers) {
+    const prev = byId.get(d.id)
+    if (!prev) byId.set(d.id, d)
+    else if (prev.leg !== d.leg) byId.set(d.id, { ...prev, leg: undefined })
+  }
+  return [...byId.values()]
 }
 
 /** An event travelling on a run, for labelling the run in the UI. */
@@ -179,7 +220,7 @@ export function planRuns(inputs: RunInput[]): DayRidePlan {
     const staff = dedupeById(input.staff)
     const staffIds = new Set(staff.map(s => s.id))
     // On duty wins: someone working the trip needs one seat, not two.
-    const divers = dedupeById(input.divers).filter(d => !staffIds.has(d.id))
+    const divers = mergeDivers(input.divers).filter(d => !staffIds.has(d.id))
     const fleet = dedupeById(input.fleet)
     const plan = planFleet(fleet, divers, staff)
     const usedIds = new Set(plan.cars.map(c => c.vehicle.id))
