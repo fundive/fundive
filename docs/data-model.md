@@ -175,7 +175,9 @@ or by its full price when that is null (see
 
 An `addons` or `rooms` row can be **listed in another currency**: `currency`
 (an ISO 4217 code, never the shop's own) with **`listed_price`**, the price in
-it, set together or not at all (`20261217100000`). It is display only. The
+it, set together or not at all (`20261217100000`). A listed row must also have
+its charged price, or divers would see the listed one and pay nothing; the admin
+form asks for it and a check constraint refuses the row. It is display only. The
 booking is still charged `price` / `added_price` in the shop's currency, and
 nothing converts one into the other: the shop sets both. The pickers of the
 event register form and of the package and scheduled-trip wizards show both

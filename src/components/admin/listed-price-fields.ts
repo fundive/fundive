@@ -32,6 +32,11 @@ function currencyOptions(shopCurrency: string): Array<{ value: string; label: st
   ]
 }
 
+/** Whether the form names a listed currency. The listed price shows only then,
+ *  and the charged price is then required: an item listed at "USD 50" with no
+ *  price would show divers that and charge them nothing. */
+export const hasListedCurrency = (form: Record<string, string>): boolean => form.currency !== ''
+
 /** An add-on or room is charged its price in the shop's currency. A shop that
  *  advertises it in another currency picks that currency and enters the price
  *  in it as well: the app shows both and converts nothing (migration
@@ -43,6 +48,6 @@ export function listedPriceFields<Row extends { currency: string | null; listed_
     { key: 'currency', label: c.listedCurrency, type: 'select', hint: c.listedCurrencyHint(shopCurrency),
       options: currencyOptions(shopCurrency) },
     { key: 'listed_price', label: c.listedPrice, type: 'number', required: true,
-      shownWhen: form => form.currency !== '' },
+      shownWhen: hasListedCurrency },
   ]
 }

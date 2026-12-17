@@ -27,6 +27,8 @@
 --
 -- Both or neither: a currency with no listed price says nothing, and a listed
 -- price with no currency cannot be read. No currency means the shop's own.
+-- And a listed item has a charged price: one listed at "USD 50" with none would
+-- show divers that and charge them nothing.
 --
 -- Existing currency values are cleared. Nothing ever applied them: the admin
 -- list showed them, and every price a diver saw or paid was the bare number in
@@ -45,12 +47,14 @@ update public.rooms  set currency = null where currency is not null;
 alter table public.addons
   add constraint addons_currency_code check (currency ~ '^[A-Z]{3}$'),
   add constraint addons_listed_price_nonnegative check (listed_price >= 0),
-  add constraint addons_listed_price_with_currency check ((currency is null) = (listed_price is null));
+  add constraint addons_listed_price_with_currency check ((currency is null) = (listed_price is null)),
+  add constraint addons_listed_has_price check (currency is null or price is not null);
 
 alter table public.rooms
   add constraint rooms_currency_code check (currency ~ '^[A-Z]{3}$'),
   add constraint rooms_listed_price_nonnegative check (listed_price >= 0),
-  add constraint rooms_listed_price_with_currency check ((currency is null) = (listed_price is null));
+  add constraint rooms_listed_price_with_currency check ((currency is null) = (listed_price is null)),
+  add constraint rooms_listed_has_price check (currency is null or added_price is not null);
 
 comment on column public.addons.currency is
   'The currency listed_price is in; null for the shop''s own. Never summed: price is what is charged.';

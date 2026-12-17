@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CatalogManager, type CatalogField } from './CatalogManager'
-import { listedPriceFields } from './listed-price-fields'
+import { hasListedCurrency, listedPriceFields } from './listed-price-fields'
 import { mockQueryBuilder } from '../../../tests/test-utils'
 
 const { from } = vi.hoisted(() => ({ from: vi.fn() }))
@@ -243,7 +243,7 @@ describe('CatalogManager — listed price', () => {
   interface PricedRow { id: string; name: string | null; price: number | null; currency: string | null; listed_price: number | null }
   const PRICED_FIELDS: CatalogField<PricedRow>[] = [
     { key: 'name', label: 'Name', type: 'text', required: true },
-    { key: 'price', label: 'Price (TWD)', type: 'number' },
+    { key: 'price', label: 'Price (TWD)', type: 'number', required: hasListedCurrency },
     ...listedPriceFields<PricedRow>('TWD'),
   ]
 
@@ -296,6 +296,26 @@ describe('CatalogManager — listed price', () => {
     expect(inserts).toHaveLength(0)
 
     await user.type(screen.getByLabelText(/listed price/i), '30')
+    await user.click(screen.getByRole('button', { name: /create add-on/i }))
+    await waitFor(() => expect(inserts).toHaveLength(1))
+    expect(inserts[0]).toMatchObject({ price: 950, currency: 'USD', listed_price: 30 })
+  })
+
+  // Listed at "USD 30" with no charged price, divers would see that and pay nothing.
+  it('requires the charged price once a listed currency is picked, and only then', async () => {
+    const { inserts } = renderPriced([])
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /new add-on/i }))
+    expect(screen.getByText('Price (TWD)')).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/^name/i), 'Park fee')
+    await user.selectOptions(screen.getByLabelText(/^listed in/i), 'USD')
+    expect(screen.getByText('Price (TWD) *')).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/listed price/i), '30')
+    await user.click(screen.getByRole('button', { name: /create add-on/i }))
+    expect(screen.getByText(/price \(TWD\) is required/i)).toBeInTheDocument()
+    expect(inserts).toHaveLength(0)
+
+    await user.type(screen.getByLabelText(/^price/i), '950')
     await user.click(screen.getByRole('button', { name: /create add-on/i }))
     await waitFor(() => expect(inserts).toHaveLength(1))
     expect(inserts[0]).toMatchObject({ price: 950, currency: 'USD', listed_price: 30 })

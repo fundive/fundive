@@ -40,6 +40,11 @@ describe.each(TABLES)('$table listed in another currency', ({ table, charged }) 
     expect((await insert({ currency: null, listed_price: 30 })).error?.message).toMatch(/listed_price_with_currency/)
   })
 
+  it('refuses an item listed in another currency with no charged price', async () => {
+    expect((await insert({ [charged]: null, currency: 'USD', listed_price: 30 })).error?.message).toMatch(/listed_has_price/)
+    expect((await insert({ [charged]: null, currency: null, listed_price: null })).error).toBeNull()
+  })
+
   it('refuses a currency that is not an ISO 4217 code', async () => {
     expect((await insert({ currency: 'usd', listed_price: 30 })).error?.message).toMatch(/currency_code/)
     expect((await insert({ currency: 'US$', listed_price: 30 })).error?.message).toMatch(/currency_code/)

@@ -3,13 +3,13 @@ import { siteConfig } from '../../config/site'
 import { t } from '../../i18n'
 import type { EORoom } from '../../types/database'
 import { priceWithListed } from '../../lib/money'
-import { listedPriceFields } from '../../components/admin/listed-price-fields'
+import { hasListedCurrency, listedPriceFields } from '../../components/admin/listed-price-fields'
 
 const c = t.admin.catalog
 const fields: CatalogField<EORoom>[] = [
   { key: 'display_title', label: c.displayTitle, type: 'text', required: true, placeholder: c.rooms.displayTitlePh },
   { key: 'admin_title',   label: c.adminTitle,   type: 'text', placeholder: c.rooms.adminTitlePh },
-  { key: 'added_price',  label: c.rooms.addedPrice(siteConfig.locale.currency), type: 'number', placeholder: c.rooms.zeroPh },
+  { key: 'added_price',  label: c.rooms.addedPrice(siteConfig.locale.currency), type: 'number', placeholder: c.rooms.zeroPh, required: hasListedCurrency },
   ...listedPriceFields<EORoom>(),
 ]
 
