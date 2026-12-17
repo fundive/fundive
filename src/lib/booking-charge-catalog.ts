@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { uniqueUuids } from './uuid'
 import { fetchShopPricing } from './shop-pricing'
 import { CONFIG_PRICING } from './pricing-defaults'
 import type { ShopPricing } from './pricing'
@@ -26,8 +27,10 @@ interface AddonRow { id: string; display_title: string | null; admin_title: stri
 export async function fetchChargeCatalog(
   detailsList: Array<BookingDetails | null | undefined>,
 ): Promise<ChargeCatalog> {
-  const roomIds = [...new Set(detailsList.map(d => d?.room?.option_id).filter((x): x is string => !!x))]
-  const addonIds = [...new Set(detailsList.flatMap(d => d?.add_ons ?? []).filter((x): x is string => !!x))]
+  // IDs from booking JSON: one malformed value would fail the whole `.in()`
+  // query and blank every room's or add-on's price and name (see ./uuid).
+  const roomIds = uniqueUuids(detailsList.map(d => d?.room?.option_id))
+  const addonIds = uniqueUuids(detailsList.flatMap(d => d?.add_ons ?? []))
 
   const methodKeys = [...new Set(detailsList.map(d => d?.payment_method).filter((x): x is string => !!x))]
 

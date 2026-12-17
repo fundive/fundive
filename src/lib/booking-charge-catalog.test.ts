@@ -23,51 +23,57 @@ function tableMock(rows: Record<string, { data?: unknown; error?: unknown }>) {
 
 const details = (d: Partial<BookingDetails>): BookingDetails => d as BookingDetails
 
+// Room and add-on ids are uuids: the catalog drops any other value (see ./uuid).
+const R1 = '00000000-0000-4000-8000-00000000000a'
+const R2 = '00000000-0000-4000-8000-00000000000b'
+const A1 = '00000000-0000-4000-8000-00000000001a'
+const A2 = '00000000-0000-4000-8000-00000000001b'
+
 describe('fetchChargeCatalog', () => {
   it('resolves known room and add-on ids to their label + amount', async () => {
     tableMock({
-      rooms: { data: [{ id: 'r1', display_title: 'Deluxe', admin_title: 'deluxe-admin', added_price: 1500 }] },
-      addons: { data: [{ id: 'a1', display_title: 'Camera', admin_title: 'cam-admin', price: 300 }] },
+      rooms: { data: [{ id: R1, display_title: 'Deluxe', admin_title: 'deluxe-admin', added_price: 1500 }] },
+      addons: { data: [{ id: A1, display_title: 'Camera', admin_title: 'cam-admin', price: 300 }] },
     })
     const { fetchChargeCatalog } = await import('./booking-charge-catalog')
 
     const catalog = await fetchChargeCatalog([
-      details({ room: { option_id: 'r1' }, add_ons: ['a1'] }),
+      details({ room: { option_id: R1 }, add_ons: [A1] }),
     ])
 
-    expect(catalog.roomPrices.get('r1')).toEqual({ label: 'Deluxe', amount: 1500 })
-    expect(catalog.addonPrices.get('a1')).toEqual({ label: 'Camera', amount: 300 })
+    expect(catalog.roomPrices.get(R1)).toEqual({ label: 'Deluxe', amount: 1500 })
+    expect(catalog.addonPrices.get(A1)).toEqual({ label: 'Camera', amount: 300 })
   })
 
   it('falls back to admin_title then id when display_title is null/empty', async () => {
     tableMock({
       rooms: {
         data: [
-          { id: 'r1', display_title: null, admin_title: 'Admin Room', added_price: 100 },
-          { id: 'r2', display_title: '', admin_title: null, added_price: 200 },
+          { id: R1, display_title: null, admin_title: 'Admin Room', added_price: 100 },
+          { id: R2, display_title: '', admin_title: null, added_price: 200 },
         ],
       },
       addons: { data: [] },
     })
     const { fetchChargeCatalog } = await import('./booking-charge-catalog')
 
-    const catalog = await fetchChargeCatalog([details({ room: { option_id: 'r1' } }), details({ room: { option_id: 'r2' } })])
+    const catalog = await fetchChargeCatalog([details({ room: { option_id: R1 } }), details({ room: { option_id: R2 } })])
 
-    expect(catalog.roomPrices.get('r1')?.label).toBe('Admin Room')
-    expect(catalog.roomPrices.get('r2')?.label).toBe('r2')
+    expect(catalog.roomPrices.get(R1)?.label).toBe('Admin Room')
+    expect(catalog.roomPrices.get(R2)?.label).toBe(R2)
   })
 
   it('treats a null price/added_price as amount 0', async () => {
     tableMock({
-      rooms: { data: [{ id: 'r1', display_title: 'Free Room', admin_title: null, added_price: null }] },
-      addons: { data: [{ id: 'a1', display_title: 'Free Addon', admin_title: null, price: null }] },
+      rooms: { data: [{ id: R1, display_title: 'Free Room', admin_title: null, added_price: null }] },
+      addons: { data: [{ id: A1, display_title: 'Free Addon', admin_title: null, price: null }] },
     })
     const { fetchChargeCatalog } = await import('./booking-charge-catalog')
 
-    const catalog = await fetchChargeCatalog([details({ room: { option_id: 'r1' }, add_ons: ['a1'] })])
+    const catalog = await fetchChargeCatalog([details({ room: { option_id: R1 }, add_ons: [A1] })])
 
-    expect(catalog.roomPrices.get('r1')).toEqual({ label: 'Free Room', amount: 0 })
-    expect(catalog.addonPrices.get('a1')).toEqual({ label: 'Free Addon', amount: 0 })
+    expect(catalog.roomPrices.get(R1)).toEqual({ label: 'Free Room', amount: 0 })
+    expect(catalog.addonPrices.get(A1)).toEqual({ label: 'Free Addon', amount: 0 })
   })
 
   it('drops ids that are referenced but absent from the fetched rows (no fallback entry)', async () => {
@@ -95,27 +101,27 @@ describe('fetchChargeCatalog', () => {
     const { fetchChargeCatalog } = await import('./booking-charge-catalog')
 
     await fetchChargeCatalog([
-      details({ room: { option_id: 'r1' }, add_ons: ['a1', 'a2'] }),
-      details({ room: { option_id: 'r1' }, add_ons: ['a1'] }),
+      details({ room: { option_id: R1 }, add_ons: [A1, A2] }),
+      details({ room: { option_id: R1 }, add_ons: [A1] }),
     ])
 
-    expect(inSpies.rooms).toHaveBeenCalledWith('id', ['r1'])
-    expect(inSpies.addons).toHaveBeenCalledWith('id', ['a1', 'a2'])
+    expect(inSpies.rooms).toHaveBeenCalledWith('id', [R1])
+    expect(inSpies.addons).toHaveBeenCalledWith('id', [A1, A2])
   })
 
   it('does not query a table when no ids of that kind are referenced', async () => {
     tableMock({
-      addons: { data: [{ id: 'a1', display_title: 'Camera', admin_title: null, price: 300 }] },
+      addons: { data: [{ id: A1, display_title: 'Camera', admin_title: null, price: 300 }] },
     })
     const { fetchChargeCatalog } = await import('./booking-charge-catalog')
 
-    const catalog = await fetchChargeCatalog([details({ add_ons: ['a1'] })])
+    const catalog = await fetchChargeCatalog([details({ add_ons: [A1] })])
 
     expect(from).toHaveBeenCalledWith('addons')
     expect(from).not.toHaveBeenCalledWith('rooms')
     expect(from).not.toHaveBeenCalledWith('payment_methods')
     expect(catalog.roomPrices.size).toBe(0)
-    expect(catalog.addonPrices.get('a1')).toEqual({ label: 'Camera', amount: 300 })
+    expect(catalog.addonPrices.get(A1)).toEqual({ label: 'Camera', amount: 300 })
   })
 
   it('returns empty maps and issues no query when nothing is referenced', async () => {
@@ -130,22 +136,45 @@ describe('fetchChargeCatalog', () => {
 
   it('ignores null/undefined details and falsy ids when collecting', async () => {
     tableMock({
-      rooms: { data: [{ id: 'r1', display_title: 'Deluxe', admin_title: null, added_price: 1500 }] },
-      addons: { data: [{ id: 'a1', display_title: 'Camera', admin_title: null, price: 300 }] },
+      rooms: { data: [{ id: R1, display_title: 'Deluxe', admin_title: null, added_price: 1500 }] },
+      addons: { data: [{ id: A1, display_title: 'Camera', admin_title: null, price: 300 }] },
     })
     const { fetchChargeCatalog } = await import('./booking-charge-catalog')
 
     const catalog = await fetchChargeCatalog([
       null,
       undefined,
-      details({ room: { option_id: null }, add_ons: ['', 'a1'] }),
-      details({ room: { option_id: 'r1' } }),
+      details({ room: { option_id: null }, add_ons: ['', A1] }),
+      details({ room: { option_id: R1 } }),
     ])
 
     expect(catalog.roomPrices.size).toBe(1)
-    expect(catalog.roomPrices.get('r1')?.amount).toBe(1500)
+    expect(catalog.roomPrices.get(R1)?.amount).toBe(1500)
     expect(catalog.addonPrices.size).toBe(1)
-    expect(catalog.addonPrices.get('a1')?.amount).toBe(300)
+    expect(catalog.addonPrices.get(A1)?.amount).toBe(300)
+  })
+
+  // A malformed id would fail the whole .in() query and blank every name and price.
+  it('leaves out an id that is not a uuid, rather than querying with it', async () => {
+    tableMock({
+      rooms: { data: [{ id: R1, display_title: 'Deluxe', admin_title: null, added_price: 1500 }] },
+      addons: { data: [{ id: A1, display_title: 'Camera', admin_title: null, price: 300 }] },
+    })
+    const inArgs: unknown[] = []
+    const real = from.getMockImplementation()!
+    from.mockImplementation((table: string) => {
+      const b = real(table) as Record<string, unknown>
+      const inner = b.in as (...a: unknown[]) => unknown
+      b.in = (...a: unknown[]) => { inArgs.push(a[1]); return inner(...a) }
+      return b
+    })
+    const { fetchChargeCatalog } = await import('./booking-charge-catalog')
+
+    const catalog = await fetchChargeCatalog([details({ room: { option_id: 'legacy-room' }, add_ons: ['nitrox', A1] }), details({ room: { option_id: R1 } })])
+
+    expect(inArgs).toEqual(expect.arrayContaining([[R1], [A1]]))
+    expect(catalog.roomPrices.get(R1)?.label).toBe('Deluxe')
+    expect(catalog.addonPrices.get(A1)?.label).toBe('Camera')
   })
 
   it('yields empty maps when supabase returns null data (e.g. an error response)', async () => {
@@ -155,7 +184,7 @@ describe('fetchChargeCatalog', () => {
     })
     const { fetchChargeCatalog } = await import('./booking-charge-catalog')
 
-    const catalog = await fetchChargeCatalog([details({ room: { option_id: 'r1' }, add_ons: ['a1'] })])
+    const catalog = await fetchChargeCatalog([details({ room: { option_id: R1 }, add_ons: [A1] })])
 
     expect(catalog.roomPrices.size).toBe(0)
     expect(catalog.addonPrices.size).toBe(0)

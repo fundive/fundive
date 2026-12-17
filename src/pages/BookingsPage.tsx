@@ -9,7 +9,6 @@ import { useAuth } from '../hooks/useAuth'
 import { useToast } from '../hooks/useToast'
 import { fetchEventsForBookings, formatEventSpan } from '../lib/events'
 import { fetchAmendmentsForBookings, amendmentsDelta } from '../lib/booking-amendments'
-import { uniqueUuids } from '../lib/uuid'
 import { resolveCharges, type ChargeLine } from '../lib/booking-charges'
 import { fetchChargeCatalog } from '../lib/booking-charge-catalog'
 import { fetchCreditsForUser, openCreditForBooking, cancellationKept } from '../lib/credits'
@@ -58,7 +57,8 @@ function formatRemaining(expiresAt: string, nowMs: number): string {
   return t.bookings.expiringNow
 }
 
-type AddonNameMap = Map<string, string>
+/** Room and add-on IDs → their names, so the breakdown doesn't show UUIDs. */
+type CatalogNames = { rooms: Map<string, string>; addons: Map<string, string> }
 
 
 export function BookingsPage() {
@@ -67,7 +67,7 @@ export function BookingsPage() {
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [expanded, setExpanded] = useState<string | null>(null)
-  const [addonNames, setAddonNames] = useState<AddonNameMap>(new Map())
+  const [names, setNames] = useState<CatalogNames>({ rooms: new Map(), addons: new Map() })
   const [acceptingOfferId, setAcceptingOfferId] = useState<string | null>(null)
 
   async function refetch(uid: string) {
@@ -133,17 +133,9 @@ export function BookingsPage() {
       }
     }))
 
-    // Resolve add-on IDs → display names so the breakdown doesn't show UUIDs.
-    const addonIds = uniqueUuids(bookings.flatMap(b => (b.details as Booking['details'])?.add_ons ?? []))
-    if (addonIds.length) {
-      const { data } = await supabase
-        .from('addons')
-        .select('id, display_title, admin_title')
-        .in('id', addonIds)
-      setAddonNames(new Map((data ?? []).map(a => [a.id, a.display_title || a.admin_title || a.id])))
-    } else {
-      setAddonNames(new Map())
-    }
+    // The charge catalog already read every room and add-on these bookings name.
+    const labels = (m: Map<string, { label: string }>) => new Map([...m].map(([id, v]) => [id, v.label]))
+    setNames({ rooms: labels(catalog.roomPrices), addons: labels(catalog.addonPrices) })
 
     setLoading(false)
   }
@@ -209,7 +201,7 @@ export function BookingsPage() {
                 <Card
                   key={r.id}
                   row={r}
-                  addonNames={addonNames}
+                  names={names}
                   open={expanded === r.id}
                   onToggle={() => setExpanded(expanded === r.id ? null : r.id)}
                   onCancel={cancelBooking}
@@ -230,7 +222,7 @@ export function BookingsPage() {
               <Card
                 key={r.id}
                 row={r}
-                addonNames={addonNames}
+                names={names}
                 open={expanded === r.id}
                 onToggle={() => setExpanded(expanded === r.id ? null : r.id)}
                 onCancel={cancelBooking}
@@ -247,10 +239,10 @@ export function BookingsPage() {
 }
 
 function Card({
-  row, addonNames, open, onToggle, onCancel, onRefund, onAcceptOffer, acceptingOfferId,
+  row, names, open, onToggle, onCancel, onRefund, onAcceptOffer, acceptingOfferId,
 }: {
   row: Row
-  addonNames: AddonNameMap
+  names: CatalogNames
   open: boolean
   onToggle: () => void
   onCancel: (id: string) => void
@@ -357,7 +349,7 @@ function Card({
             </div>
           )}
 
-          <Breakdown details={details} addonNames={addonNames} />
+          <Breakdown details={details} names={names} />
 
           {row.notes && (
             <p className={`text-xs ${TEXT_MUTED} bg-surface-50 rounded p-2`}>📝 {row.notes}</p>
@@ -421,7 +413,7 @@ function WaitlistOfferBanner({
   )
 }
 
-function Breakdown({ details, addonNames }: { details: Booking['details'] | undefined; addonNames: AddonNameMap }) {
+function Breakdown({ details, names }: { details: Booking['details'] | undefined; names: CatalogNames }) {
   const d = details ?? {}
   const items: Array<[string, string | null]> = []
   if (d.gear?.assistance_note) {
@@ -430,9 +422,13 @@ function Breakdown({ details, addonNames }: { details: Booking['details'] | unde
     const extras = d.gear.items?.length ? d.gear.items.join(', ') : null
     items.push([t.bookings.breakdown.gear, extras])
   }
-  if (d.room?.option_id) items.push([t.bookings.breakdown.room, d.room.notes ?? null])
+  if (d.room?.option_id) {
+    // The room's name, then any notes the diver left with it.
+    const room = [names.rooms.get(d.room.option_id), d.room.notes].filter(Boolean).join(' · ')
+    items.push([t.bookings.breakdown.room, room || null])
+  }
   if ((d.add_ons?.length ?? 0) > 0) {
-    const labels = d.add_ons!.map(id => addonNames.get(id) ?? id)
+    const labels = d.add_ons!.map(id => names.addons.get(id) ?? id)
     items.push([t.bookings.breakdown.addons, labels.join(', ')])
   }
   if (d.transportation) items.push([t.bookings.breakdown.transportation, null])
