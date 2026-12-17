@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AdminUsersPage } from './AdminUsersPage'
@@ -12,9 +12,9 @@ import { formatMoney } from '../../lib/money'
 // AdminUsersPage pulls in a large tree (the diver-facing ProfileForm, family
 // panel, notes, charge/credit maths). We only exercise the ?diver deep link
 // here, so the heavy children and data helpers are stubbed to no-ops.
-const { from, useAuthMock, issueTempPasswordMock, toastSuccess } = vi.hoisted(() => ({ from: vi.fn(), useAuthMock: vi.fn(), issueTempPasswordMock: vi.fn(), toastSuccess: vi.fn() }))
+const { from, rpc, useAuthMock, issueTempPasswordMock, toastSuccess } = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), useAuthMock: vi.fn(), issueTempPasswordMock: vi.fn(), toastSuccess: vi.fn() }))
 
-vi.mock('../../lib/supabase', () => ({ supabase: { from: (...a: unknown[]) => from(...a) } }))
+vi.mock('../../lib/supabase', () => ({ supabase: { from: (...a: unknown[]) => from(...a), rpc: (...a: unknown[]) => rpc(...a) } }))
 vi.mock('../../lib/admin-password', () => ({ issueTempPassword: (...a: unknown[]) => issueTempPasswordMock(...a) }))
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => useAuthMock() }))
 vi.mock('../../hooks/useToast', () => ({ useToast: () => ({ success: toastSuccess, error: vi.fn(), info: vi.fn() }) }))
@@ -47,7 +47,8 @@ const profiles = [
 ]
 
 beforeEach(() => {
-  from.mockReset(); useAuthMock.mockReset(); issueTempPasswordMock.mockReset(); toastSuccess.mockReset()
+  from.mockReset(); rpc.mockReset(); useAuthMock.mockReset(); issueTempPasswordMock.mockReset(); toastSuccess.mockReset()
+  rpc.mockResolvedValue({ data: null, error: null })
   vi.mocked(fetchEventsForBookings).mockResolvedValue(new Map())
   useAuthMock.mockReturnValue({ profile: { id: 'admin-1', role: 'admin' }, user: { id: 'admin-1' } })
   from.mockImplementation((table: string) => {
@@ -349,4 +350,104 @@ describe('AdminUsersPage role promotion', () => {
     expect(document.getElementById('diver-admin-1')!.querySelector('select')).toBeNull()
   })
 
+})
+
+describe('AdminUsersPage diver categories', () => {
+  const us = t.admin.users
+  const categories = [
+    { id: 'c-free', label: 'Freediver', description: null, retired: false },
+    { id: 'c-old',  label: 'Old club',  description: null, retired: true },
+    { id: 'c-snork', label: 'Snorkeler', description: null, retired: false },
+  ]
+  const people = [
+    { ...profiles[0], diver_category_id: 'c-snork' },
+    { ...profiles[1], diver_category_id: null },
+    { id: 'u3', name: 'Cy', role: 'diver', email: 'c@x.io', logged_dives: 0, gear_owned: [], diver_category_id: 'c-old' },
+  ]
+
+  async function card(id: string): Promise<HTMLElement> {
+    return waitFor(() => {
+      const el = document.getElementById(`diver-${id}`)
+      expect(el).not.toBeNull()
+      return el!
+    })
+  }
+  const cardPicker = async (id: string) =>
+    within(await card(id)).findByRole('combobox', { name: us.categoryLabel }) as Promise<HTMLSelectElement>
+
+  beforeEach(() => {
+    from.mockImplementation((table: string) => {
+      if (table === 'profiles') return mockQueryBuilder({ data: people })
+      if (table === 'diver_categories') return mockQueryBuilder({ data: categories })
+      return mockQueryBuilder({ data: [] })
+    })
+  })
+
+  it('lists everyone in a category when one is picked, and everyone without one', async () => {
+    const user = userEvent.setup()
+    renderAt('/admin/users')
+    const filter = await screen.findByRole('combobox', { name: us.categoryLabel })
+    await user.selectOptions(filter, 'c-snork')
+    expect(document.getElementById('diver-u1')).not.toBeNull()
+    expect(document.getElementById('diver-u2')).toBeNull()
+
+    await user.selectOptions(filter, us.categoryMatches(us.noCategory))
+    expect(document.getElementById('diver-u1')).toBeNull()
+    expect(document.getElementById('diver-u2')).not.toBeNull()
+    expect(document.getElementById('diver-u3')).toBeNull()
+  })
+
+  it('narrows a name search to the picked category', async () => {
+    const user = userEvent.setup()
+    renderAt('/admin/users')
+    await user.type(screen.getByPlaceholderText(us.searchPlaceholder), 'ad')
+    expect(document.getElementById('diver-u1')).not.toBeNull()
+    // Ada is a Snorkeler, so she drops out under another category.
+    await user.selectOptions(await screen.findByRole('combobox', { name: us.categoryLabel }), 'c-free')
+    expect(document.getElementById('diver-u1')).toBeNull()
+    await user.selectOptions(screen.getByRole('combobox', { name: us.categoryLabel }), 'c-snork')
+    expect(document.getElementById('diver-u1')).not.toBeNull()
+  })
+
+  it('shows the category beside the name on the collapsed card', async () => {
+    renderAt('/admin/users?diver=u1')
+    const ada = await card('u1')
+    await waitFor(() => expect(ada).toHaveTextContent('Snorkeler'))
+  })
+
+  it('lets staff set a category, through the RPC', async () => {
+    useAuthMock.mockReturnValue({ profile: { id: 'staff-1', role: 'staff' }, user: { id: 'staff-1' } })
+    const user = userEvent.setup()
+    renderAt('/admin/users?diver=u2')
+    const picker = await cardPicker('u2')
+    await user.selectOptions(picker, 'c-free')
+    expect(rpc).toHaveBeenCalledWith('set_diver_category', { p_profile: 'u2', p_category: 'c-free' })
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalledWith(us.categoryChanged('Bo', 'Freediver')))
+
+    await user.selectOptions(picker, '')
+    expect(rpc).toHaveBeenLastCalledWith('set_diver_category', { p_profile: 'u2', p_category: null })
+  })
+
+  it('offers a retired category only to the people who already have it', async () => {
+    renderAt('/admin/users?diver=u2')
+    const bo = await cardPicker('u2')
+    expect(Array.from(bo.options).map(o => o.value)).toEqual(['', 'c-free', 'c-snork'])
+  })
+
+  it('keeps a retired category on the person who has it, marked retired', async () => {
+    renderAt('/admin/users?diver=u3')
+    const cy = await cardPicker('u3')
+    expect(cy.value).toBe('c-old')
+    expect(cy.selectedOptions[0].textContent).toBe(us.retiredCategory('Old club'))
+  })
+
+  it('shows no category controls when the shop has no categories', async () => {
+    from.mockImplementation((table: string) => {
+      if (table === 'profiles') return mockQueryBuilder({ data: people })
+      return mockQueryBuilder({ data: [] })
+    })
+    renderAt('/admin/users?diver=u2')
+    await screen.findByRole('link', { name: us.registerForEvent })
+    expect(screen.queryByRole('combobox', { name: us.categoryLabel })).toBeNull()
+  })
 })

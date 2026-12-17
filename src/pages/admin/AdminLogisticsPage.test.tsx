@@ -614,6 +614,18 @@ describe('AdminLogisticsPage — people', () => {
     expect(within(nonDivers).getByText(/Bo/)).toHaveTextContent('Bo · Snorkeler')
   })
 
+  it('shows each person’s diver category beside their name', async () => {
+    const user = userEvent.setup()
+    mockDay({
+      profileRows: profiles.map(p => (p as { id: string }).id === 'u1' ? { ...p, diver_category_id: 'c1' } : p),
+      extra: { diver_categories: [{ id: 'c1', label: 'Freediver', description: null, retired: false }] },
+    })
+    renderPage()
+    const people = await openSection(user, /^people/i)
+    const divers = within(people).getAllByRole('group', { name: t.admin.logistics.diversOnDay })[0]
+    await waitFor(() => expect(within(divers).getByText('Ada').parentElement).toHaveTextContent('Freediver'))
+  })
+
   it('lists on-duty staff per event with their role', async () => {
     const user = userEvent.setup()
     mockDay({

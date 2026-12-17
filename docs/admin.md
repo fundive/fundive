@@ -48,6 +48,7 @@ Write/manage routes — gated by `AdminRoute` (admin only):
 | `/admin/waivers`                        | `AdminWaiversPage`      | Shop-authored waivers: text or uploaded PDF, per-event attach, e-signed by divers |
 | `/admin/cancellation-policies`          | `AdminCancellationPoliciesPage` | Shop-authored cancellation policies, attached per event |
 | `/admin/nondiver-options`               | `AdminNondiverOptionsPage` | The shop's non-diver options (snorkeler, boat passenger…), each with its own price and optional deposit. Events offer them from the event form — see [events-and-bookings.md § Non-diver options](./events-and-bookings.md#non-diver-options) |
+| `/admin/diver-categories`               | `AdminDiverCategoriesPage` | The shop's **diver categories** (diver, snorkeler, freediver…): its own names for the kinds of people it serves. Admins and staff give each person one on their card under [Users](#users); retiring one keeps it on the people who have it — see [Users § Diver categories](#diver-categories) |
 | `/admin/discounts`                      | `AdminDiscountsPage`    | Two halves of one subject: the requests waiting on a decision, and the shop's discount catalog. Approving is the only thing that takes money off a booking — see [payments.md § Discounts](./payments.md#discounts) |
 | `/admin/payment-methods`                | `AdminPaymentMethodsPage` | How divers can pay: the method list, each one's bank account / payment link / surcharge — see [payments.md § Payment methods](./payments.md#payment-methods) |
 | `/admin/contact`                        | `AdminContactPage` | How divers reach the shop: the company email / phone / address / map link, and the ordered list of Contact-tab buttons (LINE, WhatsApp, Telegram, a phone number, …). Replaces what used to be `siteConfig.contact` |
@@ -417,7 +418,8 @@ by trigger so the attribution can't be rewritten.
   personal · emergency contact · certification · sizing · medical notes.
 - Expanded state also fetches the diver's bookings + a payment summary
   (paid vs pending totals).
-- Badge next to the name shows `diver` / `admin`.
+- Badges next to the name show the person's diver category, if any,
+  and their role (`diver` / `staff` / `admin`).
 - **Unfinished profiles name their gaps.** A diver with required fields
   still blank gets a **Profile incomplete** chip on the collapsed card
   (its tooltip lists them); the expanded card opens with a banner naming
@@ -448,6 +450,30 @@ by trigger so the attribution can't be rewritten.
   card, and add a diver note. Editing a profile, changing a role, a
   temporary password, deleting an account, the money actions, registering
   a diver for an event and the family panel are admin-only.
+
+### Diver categories
+
+A shop sorts the people it serves its own way: divers, snorkelers,
+freedivers, boat passengers. **Manage → Diver categories**
+(`/admin/diver-categories`, `diver_categories`) holds the list, and each
+person has at most one (`profiles.diver_category_id`).
+
+- **Setting one.** The **Category** picker on a person's expanded card.
+  Admins and staff both set it, through the `set_diver_category` RPC:
+  staff may not update profiles otherwise. The person never sees it, and
+  `block_self_privileged_profile_change` refuses their own (or a parent's)
+  attempt to change it.
+- **Finding people by it.** The **Category** filter under the search box
+  lists everyone in a category, or everyone with none, and narrows a
+  search.
+- **Seeing it.** A badge beside the name on the Users card, the event's
+  registrants, and the Logistics board's People chips.
+- **Retiring and deleting.** A retired category stays on the people who
+  have it and is offered to no one new. Deleting one leaves its people
+  uncategorized.
+- **What it does not do.** It changes no price and no booking rule. What a
+  person pays as a non-diver is the [non-diver option](./events-and-bookings.md#non-diver-options)
+  they register under, chosen per booking.
 
 ## Business dashboard
 
@@ -632,6 +658,8 @@ with their own test bookings.
 | Approve / reject a discount | no | no | yes |
 | Create / resolve event memos | no | no | yes |
 | Read & insert `admin_notes` (own attribution) | no | yes | yes |
+| Set a person's diver category | no | yes | yes |
+| Manage the diver categories list | no | no | yes |
 | Update / delete `admin_notes` | no | no | yes |
 | Manage the catalog (events / rooms / addons / travel / prices) | no | no | yes |
 | Assign duties | no | no | yes |

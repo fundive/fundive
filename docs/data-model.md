@@ -27,6 +27,8 @@ public.booking_discounts  one diver asking for one discount on one booking;
 public.nondiver_options ─ snorkeler / boat passenger: own price + deposit
                           (offered per event via event_nondiver_options;
                           the choice lives in bookings.details)
+public.diver_categories ─ the shop's kinds of people (diver, snorkeler…);
+                          profiles.diver_category_id, one per person
 
 public.admin_notes ────── event_id XOR booking_id  (operational memos)
 public.diver_notes ────── per-diver standing facts (allergies, accommodations)
@@ -47,7 +49,7 @@ memo to either an event or a booking.
 
 | Table | Key columns | Notes |
 | --- | --- | --- |
-| `profiles` | `id` (= `auth.users.id`), `role` | `role in ('diver','staff','admin')`. Row auto-created by `handle_new_user()` on signup. Personal + cert + sizing + emergency contact + gear-owned + gear sizes + `agreed_to_terms_at`. |
+| `profiles` | `id` (= `auth.users.id`), `role` | `role in ('diver','staff','admin')`. Row auto-created by `handle_new_user()` on signup. Personal + cert + sizing + emergency contact + gear-owned + gear sizes + `agreed_to_terms_at`. `diver_category_id` → `diver_categories` (set by admins and staff through `set_diver_category`; see [admin.md § Diver categories](./admin.md#diver-categories)). |
 | `bookings` | `id`, `user_id`, `event_id`, `status`, `details` (jsonb), `refund_requested_at`, `group_id`, `payer_id`, `created_by`, `continues_booking_id`, `attend_days` | `event_id` is NOT NULL (`20261116120000`) → `events(id)` (ON DELETE CASCADE). `details` shape enforced app-side by `BookingDetails` in `src/types/database.ts`. One live booking per (user, event): the partial unique index `bookings_one_active_per_user_idx` skips cancelled rows. Divers cannot change a booking's details, move it to another event, or set any status but `cancelled` after insert — see [Row-Level Security](#row-level-security). Admins move one with `transfer_booking()` (see [events-and-bookings.md](./events-and-bookings.md#moving-a-booking-to-another-event)). `continues_booking_id` / `attend_days` carry a course finished across two scheduled courses (see [events-and-bookings.md](./events-and-bookings.md#one-course-several-scheduled-courses)). |
 | `payments` | `id`, `user_id`, `booking_id`, `amount`, `status`, `method`, `recorded_by` | Ledger entries, staff-inserted. `status in ('pending','paid','refunded')`. |
 | `diver_notes` | `id`, `profile_id`, `created_by`, `content`, `edited_*` | Per-diver standing facts (allergies, accommodations) — staff/admin can read+insert under their own attribution; admin or own-author can update/delete. `profile_id`/`created_by`/`created_at` frozen by trigger so RLS can't be sidestepped. |
@@ -73,6 +75,7 @@ memo to either an event or a booking.
 | `event_rooms` / `event_addons` / `event_destinations` / `event_discounts` / `event_nondiver_options` | junctions | FK junctions linking rooms / add-ons / destinations / offered discounts to `events` by `event_id`. Reconciled by the `set_event_relations` RPC (the single write path). |
 | `discounts` | `id`, `label`, `description`, `kind`, `value`, `active`, `sort_order` | The shop's discount catalog — `kind` is `percent` (1–100) or `fixed` (a flat amount). Publicly readable so the register form can render the offer before sign-in; admin-written. See [payments.md § Discounts](./payments.md#discounts). |
 | `nondiver_options` | `id`, `label`, `description`, `price`, `deposit_amount`, `active`, `sort_order` | Ways to join an event without diving (snorkeler, boat passenger), each at its own price and optional deposit. Publicly readable so the register form can render them before sign-in; admin-written. Offered per event via `event_nondiver_options`. See [events-and-bookings.md § Non-diver options](./events-and-bookings.md#non-diver-options). |
+| `diver_categories` | `id`, `label`, `description`, `retired` | The shop's names for the kinds of people it serves (diver, snorkeler, freediver). Labels are unique, ignoring case. Read by admins and staff only, written by admins. A person points at one through `profiles.diver_category_id`, which goes back to null if the category is deleted (`20261218100000_diver_categories.sql`; see [admin.md § Diver categories](./admin.md#diver-categories)). |
 | `booking_discounts` | `id`, `booking_id`, `discount_id`, `status`, `amount`, `amendment_id`, `requested_*`, `decided_*` | One diver asking for one discount on one booking. **No write policy at all** — every write goes through `request_booking_discount` / `decide_booking_discount`, so no client can mint an approval. An approval stamps the `amount` and the negative `booking_amendments` row that is the actual money; `discount_id` is `ON DELETE RESTRICT` so a granted discount outlives the shop's decision to stop offering it. |
 | `push_subscriptions` | `endpoint` (unique), `user_id`, `p256dh`, `auth` | One row per device. Diver owns their rows (RLS). |
 | `push_notifications_sent` | `(user_id, event_id, kind)` composite PK | Idempotency ledger for the push cron. Service-role-only. |

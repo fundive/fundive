@@ -37,6 +37,7 @@ const PRIVILEGED_RPCS: ReadonlyArray<{ name: string; args: Record<string, unknow
   { name: 'refresh_event_display_title', args: { p_event_id: '00000000-0000-0000-0000-000000000000' } },
   { name: 'transfer_booking',       args: { p_booking: '00000000-0000-0000-0000-000000000000', p_event_id: '00000000-0000-0000-0000-000000000000' } },
   { name: 'booking_transfer_targets', args: { p_booking: '00000000-0000-0000-0000-000000000000' } },
+  { name: 'set_diver_category',     args: { p_profile: '00000000-0000-0000-0000-000000000000', p_category: null } },
 ]
 
 describe('privileged RPCs are not reachable by an unauthenticated caller', () => {

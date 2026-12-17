@@ -59,6 +59,7 @@ import { AdminDashboardPage } from './pages/admin/AdminDashboardPage'
 import { AdminRefundsPage } from './pages/admin/AdminRefundsPage'
 import { AdminDiscountsPage } from './pages/admin/AdminDiscountsPage'
 import { AdminNondiverOptionsPage } from './pages/admin/AdminNondiverOptionsPage'
+import { AdminDiverCategoriesPage } from './pages/admin/AdminDiverCategoriesPage'
 import { AdminAuditsPage } from './pages/admin/AdminAuditsPage'
 import { AdminBackupPage } from './pages/admin/AdminBackupPage'
 import { AdminShutdownPage } from './pages/admin/AdminShutdownPage'
@@ -250,6 +251,7 @@ export default function App() {
                 <Route path="/admin/refunds" element={<AdminRefundsPage />} />
                 <Route path="/admin/discounts" element={<AdminDiscountsPage />} />
                 <Route path="/admin/nondiver-options" element={<AdminNondiverOptionsPage />} />
+                <Route path="/admin/diver-categories" element={<AdminDiverCategoriesPage />} />
                 <Route path="/admin/audits" element={<AdminAuditsPage />} />
                 <Route path="/admin/history" element={<AdminHistoryPage />} />
               </Route>

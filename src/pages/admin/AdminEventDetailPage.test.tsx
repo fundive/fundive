@@ -162,6 +162,30 @@ describe('AdminEventDetailPage', () => {
     expect(await screen.findByText(/Non-diver: Snorkeler/)).toBeInTheDocument()
   })
 
+  it('shows the registrant’s diver category beside their name', async () => {
+    fetchEventsForBookings.mockResolvedValue(new Map([
+      ['dive_x', { id: 'dive_x', type: 'dive', title: 'Kenting', start_time: new Date().toISOString(), end_time: null, currency: 'TWD' }],
+    ]))
+    const bookings = [{
+      id: 'b1', user_id: 'u1', status: 'confirmed', created_at: '2026-04-20',
+      event_id: 'dive_x', notes: null, refund_requested_at: null,
+      details: { gear: { rent: false } },
+    }]
+    const profiles = [{ id: 'u1', name: 'Ada Lovelace', contact_method: null, contact_id: null, diver_category_id: 'c1' }]
+    from.mockImplementation((table: string) => {
+      if (table === 'bookings') return mockQueryBuilder({ data: bookings })
+      if (table === 'profiles') return mockQueryBuilder({ data: profiles })
+      if (table === 'diver_categories') {
+        return mockQueryBuilder({ data: [{ id: 'c1', label: 'Freediver', description: null, retired: false }] })
+      }
+      return mockQueryBuilder({ data: [] })
+    })
+
+    renderAt('/admin/events/dive_x')
+    const name = await screen.findByText('Ada Lovelace')
+    await waitFor(() => expect(name.parentElement).toHaveTextContent('Freediver'))
+  })
+
   it('gives the diver row one real disclosure button, leaving the name selectable for copy/paste', async () => {
     fetchEventsForBookings.mockResolvedValue(new Map([
       ['dive_x', { id: 'dive_x', type: 'dive', title: 'Kenting', start_time: new Date().toISOString(), end_time: null, currency: 'TWD' }],

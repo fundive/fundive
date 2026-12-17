@@ -64,6 +64,9 @@ export interface CatalogManagerProps<Row extends { id: string }> {
   rowDetail?: (row: Row) => string | null
   /** Friendly singular noun used in confirm/empty messages, e.g. "room option". */
   noun: string
+  /** What deleting a row does, in the confirm dialog. Defaults to the
+   *  catalog wording, which is about bookings keeping their record. */
+  deleteBody?: (label: string) => string
 }
 
 type FormValues = Record<string, string>
@@ -112,7 +115,7 @@ function formToPayload<Row>(form: FormValues, fields: CatalogField<Row>[]): Reco
 }
 
 export function CatalogManager<Row extends { id: string }>({
-  title, table, fields, orderBy, rowLabel, rowDetail, noun,
+  title, table, fields, orderBy, rowLabel, rowDetail, noun, deleteBody,
 }: CatalogManagerProps<Row>) {
   const toast = useToast()
   const [rows, setRows] = useState<Row[]>([])
@@ -304,7 +307,7 @@ export function CatalogManager<Row extends { id: string }>({
       {confirmDelete && (
         <ConfirmDeleteModal
           noun={noun}
-          label={rowLabel(confirmDelete)}
+          body={(deleteBody ?? (l => c.deleteBody(l, noun)))(rowLabel(confirmDelete))}
           inFlight={deleteInFlight}
           error={deleteError}
           onClose={() => setConfirmDelete(null)}
@@ -418,10 +421,10 @@ function FieldRow<Row>({
 }
 
 function ConfirmDeleteModal({
-  noun, label, inFlight, error, onClose, onConfirm,
+  noun, body, inFlight, error, onClose, onConfirm,
 }: {
   noun: string
-  label: string
+  body: string
   inFlight: boolean
   error: string | null
   onClose: () => void
@@ -431,7 +434,7 @@ function ConfirmDeleteModal({
     <Modal labelledBy="catalog-delete-title" onClose={onClose}>
       <h2 id="catalog-delete-title" className="text-lg font-bold text-brand-900">{c.deleteItem(noun)}</h2>
       <p className="text-sm text-brand-900">
-        {c.deleteBody(label, noun)}
+        {body}
       </p>
       {error && (
         <p className={ERROR_NOTE_LIGHT}>{error}</p>

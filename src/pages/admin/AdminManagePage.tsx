@@ -31,6 +31,7 @@ import { AuditIcon } from '../../components/icons/AuditIcon'
 import { RefundIcon } from '../../components/icons/RefundIcon'
 import { DiscountIcon } from '../../components/icons/DiscountIcon'
 import { NondiverIcon } from '../../components/icons/NondiverIcon'
+import { PeopleIcon } from '../../components/icons/PeopleIcon'
 import { DatabaseIcon } from '../../components/icons/DatabaseIcon'
 import { PowerIcon } from '../../components/icons/PowerIcon'
 
@@ -97,6 +98,7 @@ const GROUPS: ManageGroup[] = [
       { to: '/admin/rooms', icon: <BedIcon />, ...m.rooms },
       { to: '/admin/addons', icon: <PlusSquareIcon />, ...m.addons },
       { to: '/admin/nondiver-options', icon: <NondiverIcon />, ...m.nondiverOptions },
+      { to: '/admin/diver-categories', icon: <PeopleIcon />, ...m.diverCategories },
       { to: '/admin/vehicles', icon: <TruckIcon />, ...m.vehicles },
       { to: '/admin/gear-sizing', icon: <RulerIcon />, ...m.gearSizing },
     ],
