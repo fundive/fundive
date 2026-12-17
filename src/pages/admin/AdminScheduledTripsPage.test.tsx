@@ -42,7 +42,7 @@ vi.mock('../../hooks/useToast', () => ({
 
 const trip: ScheduledTrip = {
   id: 's1', created_at: '2026-06-02T00:00:00Z', title: 'Palau Liveaboard', destination: 'Palau',
-  summary: null, description: null, start_date: null, end_date: null, price: 80000, currency: 'TWD',
+  summary: null, description: null, start_date: null, end_date: null, price: 80000, currency: null, listed_price: null,
   hero_image_url: null, highlights: [], addon_ids: [], room_type_ids: [],
   status: 'draft', published_at: null, created_by: null,
 }
@@ -112,5 +112,30 @@ describe('AdminScheduledTripsPage', () => {
       status: 'draft', addon_ids: [], room_type_ids: [],
     })
     expect(existing).toBeUndefined()
+  })
+})
+
+// A trip is priced in the shop's currency; one listed in another needs both
+// prices, as the database does.
+describe('AdminScheduledTripsPage — a trip listed in another currency', () => {
+  it('asks for the listed price once a currency is picked, and saves both', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Palau Liveaboard')
+    await user.click(screen.getByRole('button', { name: /New trip/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Title *'), 'Green Island Weekend')
+    await user.type(within(dialog).getByLabelText('Destination *'), 'Green Island')
+    await user.type(within(dialog).getByLabelText(/^Price/), '12000')
+    expect(within(dialog).queryByLabelText(/Listed price/)).not.toBeInTheDocument()
+
+    await user.selectOptions(within(dialog).getByLabelText(/^Listed in/), 'JPY')
+    await user.click(within(dialog).getByRole('button', { name: /Create trip/ }))
+    expect(saveScheduledTrip).not.toHaveBeenCalled()
+
+    await user.type(within(dialog).getByLabelText(/Listed price/), '56000')
+    await user.click(within(dialog).getByRole('button', { name: /Create trip/ }))
+    await waitFor(() => expect(saveScheduledTrip).toHaveBeenCalled())
+    expect(saveScheduledTrip.mock.calls[0][0]).toMatchObject({ price: 12000, currency: 'JPY', listed_price: 56000 })
   })
 })

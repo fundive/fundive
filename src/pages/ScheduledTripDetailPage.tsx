@@ -16,7 +16,7 @@ import {
 import { ListingHero } from '../components/ListingHero'
 import { ScheduledTripsIcon } from '../components/icons/ScheduledTripsIcon'
 import { t } from '../i18n'
-import { formatMoney } from '../lib/money'
+import { formatMoney, priceWithListed } from '../lib/money'
 
 const tr = t.trips
 const pk = t.packages
@@ -104,7 +104,7 @@ export function ScheduledTripDetailPage() {
           <h1 className={`text-xl ${TEXT_HEADING}`}>{trip.title}</h1>
           <p className={`text-sm ${TEXT_SUBTLE}`}>{trip.destination}{dates ? ` · ${dates}` : ''}</p>
           {trip.price != null && (
-            <p className={`text-sm ${TEXT_HEADING}`}>{pk.fromPrice(formatMoney(trip.price, trip.currency))}</p>
+            <p className={`text-sm ${TEXT_HEADING}`}>{pk.fromPrice(priceWithListed(trip.price, trip, siteConfig.locale.currency))}</p>
           )}
           {trip.summary && <p className={`text-sm ${TEXT_BODY}`}>{trip.summary}</p>}
         </div>
@@ -140,8 +140,9 @@ export function ScheduledTripDetailPage() {
         <RegisterWizard
           title={trip.title}
           subtitle={dates ?? undefined}
-          currency={trip.currency}
+          listedCurrency={trip.currency}
           basePrice={trip.price ?? 0}
+          baseListedPrice={trip.listed_price}
           baseLabel={tr.baseLabel}
           dateMode="fixed"
           fixedStart={trip.start_date}

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { siteConfig } from '../config/site'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
@@ -32,17 +33,17 @@ vi.mock('../hooks/useToast', () => ({
 
 const pkg: PackageBoardItem = {
   id: 'p1', title: 'Raja Ampat Liveaboard', destination: 'Raja Ampat, Indonesia',
-  summary: 'Eight days of world-class reefs.', description: null, currency: 'TWD',
+  summary: 'Eight days of world-class reefs.', description: null, currency: 'JPY',
   hero_image_url: null, highlights: ['Manta cleaning stations'], addon_ids: [], room_type_ids: [],
-  min_price: 50000, tier_count: 2, published_at: '2026-06-01T00:00:00Z', trusted_partner_id: 's1',
+  min_price: 50000, min_listed_price: 230000, tier_count: 2, published_at: '2026-06-01T00:00:00Z', trusted_partner_id: 's1',
   partner_name: 'Blue Manta Divers', partner_country: 'Indonesia', partner_location: 'Raja Ampat',
   partner_website: 'https://partner.example', partner_logo_url: null,
   partner_vouch_notes: 'We have dived with them for years.',
 }
 
 const tiers: PackageTierItem[] = [
-  { id: 't1', package_id: 'p1', name: 'Package A', price: 50000, currency: 'TWD', sort_order: 0 },
-  { id: 't2', package_id: 'p1', name: 'Package B', price: 70000, currency: 'TWD', sort_order: 1 },
+  { id: 't1', package_id: 'p1', name: 'Package A', price: 50000, listed_price: 230000, sort_order: 0 },
+  { id: 't2', package_id: 'p1', name: 'Package B', price: 70000, listed_price: 320000, sort_order: 1 },
 ]
 
 function registration(over: Partial<MyPackageRegistration> = {}): MyPackageRegistration {
@@ -82,7 +83,8 @@ describe('PackageDetailPage', () => {
     expect(await screen.findByRole('heading', { name: 'Raja Ampat Liveaboard' })).toBeInTheDocument()
     expect(screen.getByText('Manta cleaning stations')).toBeInTheDocument()
     expect(screen.getByText('Package A')).toBeInTheDocument()
-    expect(screen.getByText('TWD 50,000')).toBeInTheDocument()
+    // Priced in the shop's currency, with the partner's JPY price beside it.
+    expect(screen.getByText(`JPY 230,000 (${siteConfig.locale.currency} 50,000)`)).toBeInTheDocument()
     expect(screen.getByText(/In cooperation with Blue Manta Divers/)).toBeInTheDocument()
   })
 

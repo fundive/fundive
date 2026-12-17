@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { BTN_SECONDARY } from '../../styles/tokens'
 import { t } from '../../i18n'
+import { currencyOptions } from './listed-price-fields'
+import { FIELD } from './listing-fields'
 
 const c = t.admin.catalog
 
@@ -14,6 +16,26 @@ export function Labelled({ label, children }: { label: string; children: ReactNo
     <label className="block space-y-1">
       <span className="text-xs font-medium text-brand-900">{label}</span>
       {children}
+    </label>
+  )
+}
+
+/** The currency a package's tiers or a trip are listed in, beside their price
+ *  in the shop's: the shop's own (saved as null) or an ISO 4217 code. A stored
+ *  code not among the choices is offered as itself, so the form shows what it
+ *  holds. */
+export function ListedCurrencySelect({ value, onChange, hint }: {
+  value: string; onChange: (v: string) => void; hint: string
+}) {
+  const options = currencyOptions()
+  if (value && !options.some(o => o.value === value)) options.push({ value, label: value })
+  return (
+    <label className="block space-y-1">
+      <span className="text-xs font-medium text-brand-900">{c.listedCurrency}</span>
+      <select className={FIELD} value={value} onChange={e => onChange(e.target.value)}>
+        {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      <span className="block text-xs text-brand-900/70">{hint}</span>
     </label>
   )
 }

@@ -1,5 +1,4 @@
 import { supabase } from './supabase'
-import { siteConfig } from '../config/site'
 import { withPublishStamp } from './publish-stamp'
 import type { Package, PackageInsert, PackageStatus, PackageTier } from '../types/database'
 
@@ -12,7 +11,10 @@ import type { Package, PackageInsert, PackageStatus, PackageTier } from '../type
 export interface TierDraft {
   id?: string
   name: string
+  /** In the shop's currency. */
   price: number
+  /** The partner's price for it, in the package's listed currency. */
+  listed_price?: number | null
 }
 
 export async function fetchPackages(): Promise<Package[]> {
@@ -40,7 +42,7 @@ export async function fetchPackageTiers(packageId: string): Promise<PackageTier[
  * tiers, update kept ones, insert new ones. sort_order follows draft order so
  * the "increasing price tiers" ordering is whatever the admin arranged.
  */
-async function syncTiers(packageId: string, currency: string, tiers: TierDraft[]): Promise<void> {
+async function syncTiers(packageId: string, listed: boolean, tiers: TierDraft[]): Promise<void> {
   const { data: existingRows, error } = await supabase
     .from('package_tiers').select('id').eq('package_id', packageId)
   if (error) throw error
@@ -52,7 +54,8 @@ async function syncTiers(packageId: string, currency: string, tiers: TierDraft[]
   }
   for (let i = 0; i < tiers.length; i++) {
     const t = tiers[i]
-    const row = { package_id: packageId, name: t.name, price: t.price, currency, sort_order: i }
+    // A listed price means nothing without the package's listed currency.
+    const row = { package_id: packageId, name: t.name, price: t.price, listed_price: listed ? (t.listed_price ?? null) : null, sort_order: i }
     if (t.id) {
       const { error: uErr } = await supabase.from('package_tiers').update(row).eq('id', t.id)
       if (uErr) throw uErr
@@ -67,7 +70,6 @@ async function syncTiers(packageId: string, currency: string, tiers: TierDraft[]
  *  the form enforces that). */
 export async function savePackage(values: PackageInsert, tiers: TierDraft[], existing?: Package): Promise<void> {
   const payload = withPublishStamp(values, existing)
-  const currency = values.currency ?? siteConfig.locale.currency
   let packageId: string
   if (existing) {
     const { error } = await supabase.from('packages').update(payload).eq('id', existing.id)
@@ -78,7 +80,7 @@ export async function savePackage(values: PackageInsert, tiers: TierDraft[], exi
     if (error) throw error
     packageId = (data as { id: string }).id
   }
-  await syncTiers(packageId, currency, tiers)
+  await syncTiers(packageId, !!values.currency, tiers)
 }
 
 export async function setPackageStatus(pkg: Package, status: PackageStatus): Promise<void> {

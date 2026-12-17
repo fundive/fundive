@@ -144,12 +144,16 @@ export interface Database {
           destination: string
           summary: string | null
           description: string | null
-          currency: string
+          /** The currency the tiers' listed prices are in; null for the shop's own. */
+          currency: string | null
           hero_image_url: string | null
           highlights: string[]
           addon_ids: string[]
           room_type_ids: string[]
+          /** The cheapest tier's price, in the shop's currency. */
           min_price: number | null
+          /** That tier's listed price, in `currency`. */
+          min_listed_price: number | null
           tier_count: number
           published_at: string | null
           trusted_partner_id: string
@@ -168,8 +172,10 @@ export interface Database {
           id: string
           package_id: string
           name: string
+          /** In the shop's currency. */
           price: number
-          currency: string
+          /** In the package's `currency`; display only. */
+          listed_price: number | null
           sort_order: number
         }>
       }
@@ -213,8 +219,12 @@ export interface Database {
           description: string | null
           start_date: string | null
           end_date: string | null
+          /** In the shop's currency. */
           price: number | null
-          currency: string
+          /** The currency listed_price is in; null for the shop's own. */
+          currency: string | null
+          /** The price the trip is advertised at, in `currency`. Display only. */
+          listed_price: number | null
           hero_image_url: string | null
           highlights: string[]
           addon_ids: string[]
@@ -1641,7 +1651,8 @@ export interface Database {
           destination: string
           summary: string | null
           description: string | null
-          currency: string
+          /** The currency its tiers' listed_price is in; null for the shop's own (20261217200000). */
+          currency: string | null
           hero_image_url: string | null
           highlights: string[]
           addon_ids: string[]
@@ -1659,7 +1670,7 @@ export interface Database {
           destination: string
           summary?: string | null
           description?: string | null
-          currency: string  // no database default: name the shop currency (20261205100000)
+          currency?: string | null
           hero_image_url?: string | null
           highlights?: string[]
           addon_ids?: string[]
@@ -1679,8 +1690,10 @@ export interface Database {
           created_at: string
           package_id: string
           name: string
+          /** What the estimate is made of, in the shop's currency. */
           price: number
-          currency: string
+          /** The partner's price for it, in the package's currency. Display only (20261217200000). */
+          listed_price: number | null
           sort_order: number
         }
         Insert: {
@@ -1689,7 +1702,7 @@ export interface Database {
           package_id: string
           name: string
           price: number
-          currency: string  // no database default: name the shop currency (20261205100000)
+          listed_price?: number | null
           sort_order?: number
         }
         Update: Partial<Database['public']['Tables']['package_tiers']['Insert']>
@@ -1753,8 +1766,12 @@ export interface Database {
           description: string | null
           start_date: string | null
           end_date: string | null
+          /** What the estimate is made of, in the shop's currency. */
           price: number | null
-          currency: string
+          /** The currency listed_price is in; null for the shop's own (20261217200000). */
+          currency: string | null
+          /** The price it is advertised at, in `currency`. Display only. */
+          listed_price: number | null
           hero_image_url: string | null
           highlights: string[]
           addon_ids: string[]
@@ -1773,7 +1790,8 @@ export interface Database {
           start_date?: string | null
           end_date?: string | null
           price?: number | null
-          currency: string  // no database default: name the shop currency (20261205100000)
+          currency?: string | null
+          listed_price?: number | null
           hero_image_url?: string | null
           highlights?: string[]
           addon_ids?: string[]

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { siteConfig } from '../config/site'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { PackagesPage } from './PackagesPage'
@@ -16,8 +17,8 @@ vi.mock('../lib/packages', () => ({
 
 const pkg: PackageBoardItem = {
   id: 'p1', title: 'Raja Ampat Liveaboard', destination: 'Raja Ampat, Indonesia',
-  summary: null, description: null, currency: 'TWD', hero_image_url: null, highlights: [],
-  addon_ids: [], room_type_ids: [], min_price: 60000, tier_count: 2,
+  summary: null, description: null, currency: null, hero_image_url: null, highlights: [],
+  addon_ids: [], room_type_ids: [], min_price: 60000, min_listed_price: null, tier_count: 2,
   published_at: '2026-06-01T00:00:00Z', trusted_partner_id: 's1', partner_name: 'Blue Manta Divers',
   partner_country: 'Indonesia', partner_location: 'Raja Ampat', partner_website: null,
   partner_logo_url: null, partner_vouch_notes: null,
@@ -54,7 +55,7 @@ describe('PackagesPage', () => {
     renderPage()
     expect(await screen.findByText('Raja Ampat Liveaboard')).toBeInTheDocument()
     expect(screen.getByText(/In cooperation with Blue Manta Divers/)).toBeInTheDocument()
-    expect(screen.getByText(/from TWD 60,000/)).toBeInTheDocument()
+    expect(screen.getByText(`from ${siteConfig.locale.currency} 60,000`)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Trusted Partners/ })).toHaveAttribute('href', '/trusted-partners')
   })
 

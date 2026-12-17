@@ -22,6 +22,7 @@ export interface EstimateItem {
 export interface RegistrationEstimateInput {
   baseLabel: string
   basePrice: number
+  baseListed?: string | null
   addons: EstimateItem[]
   room: EstimateItem | null
   days: number
@@ -40,10 +41,10 @@ export function rangeDaysNights(
 }
 
 export function buildRegistrationCharges(input: RegistrationEstimateInput): ChargeLine[] {
-  const { baseLabel, basePrice, addons, room, days, nights } = input
+  const { baseLabel, basePrice, baseListed, addons, room, days, nights } = input
   const dayMult = Math.max(0, days)
   const nightMult = Math.max(0, nights)
-  const lines: ChargeLine[] = [{ kind: 'base', label: baseLabel, amount: basePrice }]
+  const lines: ChargeLine[] = [{ kind: 'base', label: `${baseLabel}${listedSuffix(baseListed)}`, amount: basePrice }]
   const daySuffix = dayMult > 1 ? ` (x${dayMult} days)` : ''
   for (const a of addons) {
     const amount = (a.price || 0) * dayMult

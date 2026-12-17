@@ -11,7 +11,7 @@ import { fetchAllTrustedPartners } from '../../lib/trusted-partners'
 import { countNewRegistrations } from '../../lib/package-registrations'
 import { AdminRegistrationsTab } from '../../components/admin/AdminRegistrationsTab'
 import {
-  Modal, Labelled, ConfirmModal, FormButtons, CatalogPicker, ListingStatusBadge,
+  Modal, Labelled, ConfirmModal, FormButtons, CatalogPicker, ListingStatusBadge, ListedCurrencySelect,
 } from '../../components/admin/listing-ui'
 import { FIELD, catalogLabel } from '../../components/admin/listing-fields'
 import type {
@@ -254,7 +254,8 @@ function PackageForm({
   const [destination, setDestination] = useState(pkg?.destination ?? '')
   const [summary, setSummary] = useState(pkg?.summary ?? '')
   const [description, setDescription] = useState(pkg?.description ?? '')
-  const [currency, setCurrency] = useState(pkg?.currency ?? siteConfig.locale.currency)
+  // The tiers' listed currency: '' for the shop's own, where they have no listed price.
+  const [currency, setCurrency] = useState(pkg?.currency ?? '')
   const [heroImageUrl, setHeroImageUrl] = useState(pkg?.hero_image_url ?? '')
   const [highlights, setHighlights] = useState((pkg?.highlights ?? []).join('\n'))
   const selectedPartner = partners.find(p => p.id === partnerId)
@@ -264,6 +265,7 @@ function PackageForm({
   const [roomIds, setRoomIds] = useState<string[]>(pkg?.room_type_ids ?? [])
   const [tiers, setTiers] = useState<TierDraft[]>([{ name: '', price: 0 }])
   const [tierPrices, setTierPrices] = useState<string[]>([''])
+  const [tierListed, setTierListed] = useState<string[]>([''])
 
   const [allAddons, setAllAddons] = useState<EOAddon[]>([])
   const [allRooms, setAllRooms] = useState<EORoom[]>([])
@@ -287,6 +289,7 @@ function PackageForm({
           if (existing.length) {
             setTiers(existing.map(pt => ({ id: pt.id, name: pt.name, price: pt.price })))
             setTierPrices(existing.map(pt => pt.price.toString()))
+            setTierListed(existing.map(pt => pt.listed_price?.toString() ?? ''))
           }
         }
       } catch (err) {
@@ -306,10 +309,15 @@ function PackageForm({
     setTierPrices(ps => ps.map((p, j) => (j === i ? priceStr : p)))
     setTiers(ts => ts.map((tier, j) => (j === i ? { ...tier, price: Number(priceStr) || 0 } : tier)))
   }
-  const addTier = () => { setTiers(ts => [...ts, { name: '', price: 0 }]); setTierPrices(ps => [...ps, '']) }
+  const setTierListedPrice = (i: number, priceStr: string) =>
+    setTierListed(ps => ps.map((p, j) => (j === i ? priceStr : p)))
+  const addTier = () => {
+    setTiers(ts => [...ts, { name: '', price: 0 }]); setTierPrices(ps => [...ps, '']); setTierListed(ps => [...ps, ''])
+  }
   const removeTier = (i: number) => {
     setTiers(ts => ts.filter((_, j) => j !== i))
     setTierPrices(ps => ps.filter((_, j) => j !== i))
+    setTierListed(ps => ps.filter((_, j) => j !== i))
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -317,10 +325,17 @@ function PackageForm({
     if (!partnerId) { onError(pg.pickPartner); return }
     if (!title.trim() || !destination.trim()) { onError(st.titleDestRequired); return }
     const cleanTiers = tiers
-      .map((tier, i) => ({ ...tier, name: tier.name.trim(), price: Number(tierPrices[i]) || 0 }))
+      .map((tier, i) => ({
+        ...tier, name: tier.name.trim(), price: Number(tierPrices[i]) || 0,
+        listed_price: currency && (tierListed[i] ?? '').trim() !== '' ? Number(tierListed[i]) : null,
+      }))
       .filter(tier => tier.name)
     if (cleanTiers.length === 0) { onError(pg.atLeastOneTier); return }
     if (cleanTiers.some(tier => !(tier.price >= 0))) { onError(pg.everyTierPrice); return }
+    // Listed in another currency, every tier shows its price in it.
+    if (currency && cleanTiers.some(tier => !(tier.listed_price != null && tier.listed_price >= 0))) {
+      onError(pg.everyTierListed(currency)); return
+    }
     setSubmitting(true)
     try {
       const values: PackageInsert = {
@@ -329,7 +344,7 @@ function PackageForm({
         destination: destination.trim(),
         summary: summary.trim() || null,
         description: description.trim() || null,
-        currency: currency.trim() || siteConfig.locale.currency,
+        currency: currency || null,
         hero_image_url: heroImageUrl.trim() || null,
         highlights: highlights.split('\n').map(h => h.trim()).filter(Boolean),
         addon_ids: addonIds,
@@ -364,15 +379,21 @@ function PackageForm({
           <textarea className={`${FIELD} resize-none`} rows={3} value={description} onChange={e => setDescription(e.target.value)} />
         </Labelled>
 
-        {/* Price tiers (Package A/B/C) */}
+        <ListedCurrencySelect value={currency} onChange={setCurrency} hint={pg.listedHint(siteConfig.locale.currency)} />
+
+        {/* Price tiers (Package A/B/C): the shop-currency price, and the listed one */}
         <fieldset className="space-y-2 border border-surface-300 rounded-md p-2">
           <legend className="text-xs font-semibold text-brand-900 px-1">{pg.tiersLegend}</legend>
           {tiers.map((tier, i) => (
             <div key={i} className="flex items-center gap-2">
               <input className={FIELD} placeholder={pg.tierNamePh(String.fromCharCode(65 + i))} value={tier.name}
                 onChange={e => setTierName(i, e.target.value)} aria-label={pg.tierNameAria(i + 1)} />
-              <input className={`${FIELD} w-28`} type="number" step="any" min="0" placeholder={pg.pricePh} value={tierPrices[i] ?? ''}
+              <input className={`${FIELD} w-28`} type="number" step="any" min="0" placeholder={pg.pricePh(siteConfig.locale.currency)} value={tierPrices[i] ?? ''}
                 onChange={e => setTierPrice(i, e.target.value)} aria-label={pg.tierPriceAria(i + 1)} />
+              {currency && (
+                <input className={`${FIELD} w-28`} type="number" step="any" min="0" placeholder={pg.pricePh(currency)} value={tierListed[i] ?? ''}
+                  onChange={e => setTierListedPrice(i, e.target.value)} aria-label={pg.tierListedAria(i + 1, currency)} />
+              )}
               {tiers.length > 1 && (
                 <button type="button" onClick={() => removeTier(i)} aria-label={pg.removeTierAria(i + 1)}
                   className="text-red-700 hover:text-red-900 text-lg leading-none px-1">×</button>
@@ -381,8 +402,6 @@ function PackageForm({
           ))}
           <button type="button" onClick={addTier} className={BTN_XS_GHOST}>{pg.addTier}</button>
         </fieldset>
-
-        <Labelled label={c.currency}><input className={FIELD} value={currency} onChange={e => setCurrency(e.target.value)} /></Labelled>
 
         {/* Catalog add-ons/rooms available to registrants */}
         <CatalogPicker label={st.addonsOffered} items={allAddons.map(a => ({ id: a.id, label: catalogLabel(a) }))}

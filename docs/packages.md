@@ -37,8 +37,32 @@ trigger, and the `express_package_interest` RPC).
   making the package", never exposed to divers), `status` (`draft → published →
   archived`, `published_at` stamped on first publish). **No dates or single
   price** — dates are diver-picked, price lives on tiers.
-- **`package_tiers`** — Package A/B/C: `name`, `price`, `currency`, `sort_order`.
-  One product has many tiers.
+- **`package_tiers`** — Package A/B/C: `name`, `price`, `listed_price`,
+  `sort_order`. One product has many tiers.
+
+### Currency (`20261217200000_packages_shop_currency.sql`)
+
+Every price here is in the **shop's currency** (`locale.currency` in
+`fundive.config.ts`): a tier's `price`, a scheduled trip's `price`, and the
+catalog add-ons and rooms offered with them. An estimate sums them, so it is in
+the shop's currency too, and `estimated_currency` records it. Nothing is
+converted.
+
+A partner's own price can still be shown. `packages.currency` is the currency
+the partner advertises in (null for the shop's own), and each tier's
+`listed_price` is its price in it. Divers see both, "JPY 230,000 (TWD 50,000)",
+and the estimate's base line names the listed one ("Package: A (JPY
+230,000)"); only `price` is summed. A scheduled trip has `currency` and
+`listed_price` the same way, set together or not at all, as add-ons and rooms
+do (see [data-model.md](./data-model.md)). The admin forms ask for the listed
+price only once a listed currency is picked.
+
+Before this, a tier or trip carried its own `currency`, and an estimate added
+shop-currency add-ons to it as though they were in it. The migration keeps
+every existing price as a shop-currency price and clears the old labels; a
+package that really was priced in a partner's currency is re-priced in Manage →
+Packages. Registrations made before keep the `estimated_currency` they were
+made in, so the kickback tally may show more than one currency.
 - **`package_registrations`** — one row per diver-registration; doubles as the
   kickback ledger. Carries `tier_id`, `preferred_start`/`preferred_end`, a frozen
   `details` snapshot (chosen tier, per-day add-on lines, per-night room line, the
@@ -54,15 +78,16 @@ trigger, and the `express_package_interest` RPC).
 
 ## Cost estimate
 
-`src/lib/package-estimate.ts` — the estimate is **non-binding**; the final cost
-is set by the partner shop. From the diver's preferred range: `nights` = the
-span, `days` = `nights + 1`. `buildPackageCharges()` produces `ChargeLine[]`
+`src/lib/registration-estimate.ts` — the estimate is **non-binding**; the final
+cost is set by the partner shop. From the diver's preferred range: `nights` = the
+span, `days` = `nights + 1`. `buildRegistrationCharges()` produces `ChargeLine[]`
 (reusing the bookings `ChargeLine` shape): the tier base, each **add-on × days**,
-and the **room × nights**. The client uses it for the live preview; the edge
+and the **room × nights**, all in the shop's currency, each label naming a listed
+price where there is one. The client uses it for the live preview; the edge
 function recomputes it authoritatively. The two copies (client
-`src/lib/package-estimate.ts` and Deno
-`supabase/functions/_shared/package-estimate.ts`) are duplicated because the Vite
-bundle and Deno can't share a module cleanly — `package-estimate.test.ts`
+`src/lib/registration-estimate.ts` and Deno
+`supabase/functions/_shared/registration-estimate.ts`) are duplicated because the
+Vite bundle and Deno can't share a module cleanly — `registration-estimate.test.ts`
 asserts they stay in sync.
 
 ## Registration + email (`supabase/functions/register-package/`)
@@ -91,9 +116,11 @@ Divers must never see the kickback columns, so **base tables are admin-only**
 DEFINER functions** (pinned `search_path`, owned by `postgres`):
 
 - **`list_package_board()`** — published products whose partner is **active**,
-  joined to the partner, plus `min_price`, `tier_count` and the catalog id
+  joined to the partner, plus `min_price` (the cheapest tier's) and
+  `min_listed_price` (that tier's listed price), `tier_count` and the catalog id
   arrays. No `kickback_rate`.
-- **`list_package_tiers(p_package_id)`** — a published product's tiers.
+- **`list_package_tiers(p_package_id)`** — a published product's tiers, with
+  their listed prices.
 - **`list_my_package_registrations()`** — the caller's own rows (`diver_id =
   auth.uid()`) with labels + estimate, none of the kickback ledger.
 - **`cancel_my_package_registration(p_id)`** — a diver cancels their own row

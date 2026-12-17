@@ -48,7 +48,7 @@ beforeEach(() => {
 const basePackage: Package = {
   id: 'p1', created_at: '2026-06-01T00:00:00Z', trusted_partner_id: 's1',
   title: 'Raja Ampat', destination: 'Indonesia', summary: null, description: null,
-  currency: 'TWD', hero_image_url: null, highlights: [], addon_ids: [], room_type_ids: [],
+  currency: null, hero_image_url: null, highlights: [], addon_ids: [], room_type_ids: [],
   kickback_rate: 0.05, status: 'draft', published_at: null, created_by: null,
 }
 const oneTier = [{ name: 'A', price: 1000 }]
@@ -78,12 +78,12 @@ describe('savePackage tier reconciliation', () => {
   it('inserts tiers for a new package with sort_order following draft order', async () => {
     const { savePackage } = await import('./package-admin')
     await savePackage(
-      { trusted_partner_id: 's1', title: 'X', destination: 'Y', status: 'draft', currency: 'TWD' },
+      { trusted_partner_id: 's1', title: 'X', destination: 'Y', status: 'draft' },
       [{ name: 'A', price: 1000 }, { name: 'B', price: 2000 }],
     )
     expect(tierInserts).toEqual([
-      { package_id: 'new-pkg', name: 'A', price: 1000, currency: 'TWD', sort_order: 0 },
-      { package_id: 'new-pkg', name: 'B', price: 2000, currency: 'TWD', sort_order: 1 },
+      { package_id: 'new-pkg', name: 'A', price: 1000, listed_price: null, sort_order: 0 },
+      { package_id: 'new-pkg', name: 'B', price: 2000, listed_price: null, sort_order: 1 },
     ])
   })
 
@@ -96,8 +96,28 @@ describe('savePackage tier reconciliation', () => {
       basePackage,
     )
     expect(tierDeletes).toEqual(['gone'])
-    expect(tierUpdates).toEqual([{ package_id: 'p1', name: 'A', price: 1500, currency: 'TWD', sort_order: 0 }])
-    expect(tierInserts).toEqual([{ package_id: 'p1', name: 'C', price: 3000, currency: 'TWD', sort_order: 1 }])
+    expect(tierUpdates).toEqual([{ package_id: 'p1', name: 'A', price: 1500, listed_price: null, sort_order: 0 }])
+    expect(tierInserts).toEqual([{ package_id: 'p1', name: 'C', price: 3000, listed_price: null, sort_order: 1 }])
+  })
+})
+
+// A tier's listed price is in its package's listed currency: without one it
+// means nothing, so it is saved only while the package names a currency.
+describe('savePackage listed prices', () => {
+  it("saves each tier's listed price when the package names a currency, and none when it does not", async () => {
+    const { savePackage } = await import('./package-admin')
+    await savePackage(
+      { trusted_partner_id: 's1', title: 'X', destination: 'Y', status: 'draft', currency: 'JPY' },
+      [{ name: 'A', price: 1000, listed_price: 4600 }],
+    )
+    expect(tierInserts).toEqual([{ package_id: 'new-pkg', name: 'A', price: 1000, listed_price: 4600, sort_order: 0 }])
+
+    tierInserts.length = 0
+    await savePackage(
+      { trusted_partner_id: 's1', title: 'X', destination: 'Y', status: 'draft', currency: null },
+      [{ name: 'A', price: 1000, listed_price: 4600 }],
+    )
+    expect(tierInserts).toEqual([{ package_id: 'new-pkg', name: 'A', price: 1000, listed_price: null, sort_order: 0 }])
   })
 })
 

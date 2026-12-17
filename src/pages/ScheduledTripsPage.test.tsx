@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { siteConfig } from '../config/site'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { ScheduledTripsPage } from './ScheduledTripsPage'
@@ -15,7 +16,7 @@ vi.mock('../lib/scheduled-trips', () => ({
 
 const trip = (over: Partial<ScheduledTripItem> = {}): ScheduledTripItem => ({
   id: 's1', title: 'Palau Liveaboard', destination: 'Palau', summary: null, description: null,
-  start_date: '2026-09-01', end_date: '2026-09-07', price: 80000, currency: 'TWD',
+  start_date: '2026-09-01', end_date: '2026-09-07', price: 80000, currency: null, listed_price: null,
   hero_image_url: null, highlights: [], addon_ids: [], room_type_ids: [],
   published_at: '2026-06-01T00:00:00Z', ...over,
 })
@@ -39,7 +40,7 @@ describe('ScheduledTripsPage', () => {
 
     const link = await screen.findByRole('link', { name: /Palau Liveaboard/ })
     expect(link).toHaveAttribute('href', '/scheduled-trips/s1')
-    expect(screen.getByText(/from TWD 80,000/)).toBeInTheDocument()
+    expect(screen.getByText(`from ${siteConfig.locale.currency} 80,000`)).toBeInTheDocument()
     expect(screen.getByText('Tap to register')).toBeInTheDocument()
   })
 

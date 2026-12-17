@@ -16,7 +16,7 @@ import {
 import { ListingHero } from '../components/ListingHero'
 import { PackagesIcon } from '../components/icons/PackagesIcon'
 import { t } from '../i18n'
-import { formatMoney } from '../lib/money'
+import { formatMoney, priceWithListed } from '../lib/money'
 
 const pk = t.packages
 
@@ -117,7 +117,7 @@ export function PackageDetailPage() {
             {tiers.map(tier => (
               <li key={tier.id} className="flex justify-between text-sm">
                 <span className={TEXT_BODY}>{tier.name}</span>
-                <span className={TEXT_HEADING}>{formatMoney(tier.price, tier.currency)}</span>
+                <span className={TEXT_HEADING}>{priceWithListed(tier.price, { currency: pkg.currency, listed_price: tier.listed_price }, siteConfig.locale.currency)}</span>
               </li>
             ))}
           </ul>
@@ -170,7 +170,7 @@ export function PackageDetailPage() {
         <RegisterWizard
           title={pkg.title}
           subtitle={pk.withPartner(pkg.partner_name)}
-          currency={pkg.currency}
+          listedCurrency={pkg.currency}
           tiers={tiers}
           baseLabel={pk.baseLabel}
           dateMode="pick"

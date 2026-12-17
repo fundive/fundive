@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { siteConfig } from '../config/site'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
@@ -34,7 +35,7 @@ vi.mock('../hooks/useToast', () => ({
 const trip: ScheduledTripItem = {
   id: 's1', title: 'Palau Liveaboard', destination: 'Palau', summary: 'Seven days of walls and mantas.',
   description: 'A full boat week.', start_date: '2026-09-01', end_date: '2026-09-07',
-  price: 80000, currency: 'TWD', hero_image_url: null, highlights: ['Blue Corner drift'],
+  price: 80000, currency: 'JPY', listed_price: 370000, hero_image_url: null, highlights: ['Blue Corner drift'],
   addon_ids: ['a1'], room_type_ids: ['r1'], published_at: '2026-06-01T00:00:00Z',
 }
 
@@ -69,7 +70,7 @@ describe('ScheduledTripDetailPage', () => {
     renderAt()
     expect(await screen.findByRole('heading', { name: 'Palau Liveaboard' })).toBeInTheDocument()
     expect(screen.getByText('Seven days of walls and mantas.')).toBeInTheDocument()
-    expect(screen.getByText('from TWD 80,000')).toBeInTheDocument()
+    expect(screen.getByText(`from JPY 370,000 (${siteConfig.locale.currency} 80,000)`)).toBeInTheDocument()
     expect(screen.getByText('Blue Corner drift')).toBeInTheDocument()
   })
 
