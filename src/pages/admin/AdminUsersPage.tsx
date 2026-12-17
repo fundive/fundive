@@ -28,6 +28,9 @@ import { fetchActorNames, actorLabel, type ActorNames } from '../../lib/actor-na
 import { issueTempPassword } from '../../lib/admin-password'
 import { ProfileForm } from '../ProfilePage'
 import { DiverNotes } from '../../components/admin/DiverNotes'
+import { setDiverCategory, useDiverCategories } from '../../lib/diver-categories'
+import { DiverCategoryBadge } from '../../components/admin/DiverCategoryBadge'
+import type { DiverCategory } from '../../types/database'
 import { DiverWaivers } from '../../components/admin/DiverWaivers'
 import { DiverTermsConsent } from '../../components/admin/DiverTermsConsent'
 import { AdminFamilyPanel } from '../../components/admin/AdminFamilyPanel'
@@ -36,6 +39,14 @@ import type { AppEvent, Booking, BookingAmendment, BookingDetails, Credit, Payme
 import { t } from '../../i18n'
 
 const us = t.admin.users
+
+// The category filter's value for people with no category (never a uuid).
+const NO_CATEGORY = 'none'
+
+/** A category's name, marked when it is retired. */
+function categoryName(c: DiverCategory): string {
+  return c.retired ? us.retiredCategory(c.label) : c.label
+}
 const cm = t.admin.completeness
 
 interface UserExtras {
@@ -81,6 +92,9 @@ export function AdminUsersPage() {
   const isAdmin = profile?.role === 'admin'
   const [users, setUsers] = useState<Profile[]>([])
   const [filter, setFilter] = useState('')
+  // '' = any category; NO_CATEGORY = people without one; else a category id.
+  const [categoryFilter, setCategoryFilter] = useState('')
+  const categories = useDiverCategories()
   const [expanded, setExpanded] = useState<string | null>(null)
   // null = nobody editing; userId = inline ProfileForm visible for that user.
   // Only one row can be in edit mode at a time so unsaved fields don't get
@@ -406,6 +420,20 @@ export function AdminUsersPage() {
     }
   }
 
+  // Admins and staff both set a person's category; the RPC lets staff change
+  // that one column without the general admin update on profiles.
+  async function handleSetCategory(target: Profile, categoryId: string | null) {
+    if (categoryId === target.diver_category_id) return
+    const name = target.name || target.contact_id || target.id
+    try {
+      await setDiverCategory(target.id, categoryId)
+      setUsers(prev => prev.map(u => (u.id === target.id ? { ...u, diver_category_id: categoryId } : u)))
+      toast.success(us.categoryChanged(name, categoryId ? (categories.get(categoryId)?.label ?? '') : us.noCategory))
+    } catch (err) {
+      toast.error(us.couldNotSetCategory(errorMessage(err)))
+    }
+  }
+
   // Issue a temporary password for a diver and hand the plaintext back to the
   // card so the admin can relay it. The password is generated + set entirely
   // server-side (admin-set-temp-password edge function); we never see or store
@@ -461,11 +489,15 @@ export function AdminUsersPage() {
   // No roster is shown until the admin searches — a shop with hundreds of
   // divers doesn't want the whole list dumped on open. A deep-linked diver
   // (?diver=<id>) is the one exception, so a Profile button still lands here.
+  // Picking a category is a search too: it lists everyone in it.
   const query = filter.trim().toLowerCase()
-  const searching = query.length > 0
+  const searching = query.length > 0 || categoryFilter !== ''
   const visible = users.filter(u => {
     if (deepLinkId && u.id === deepLinkId) return true
     if (!searching) return false
+    if (categoryFilter === NO_CATEGORY ? u.diver_category_id != null
+        : categoryFilter !== '' && u.diver_category_id !== categoryFilter) return false
+    if (!query) return true
     const haystack = [u.name, u.contact_id]
       .filter(Boolean).join(' ').toLowerCase()
     return haystack.includes(query)
@@ -487,6 +519,20 @@ export function AdminUsersPage() {
         placeholder={us.searchPlaceholder}
         className="w-full bg-white border border-surface-300 rounded-lg px-3 py-2 text-brand-900 text-sm focus:outline-none focus:border-brand-900"
       />
+      {categories.size > 0 && (
+        <select
+          aria-label={us.categoryLabel}
+          value={categoryFilter}
+          onChange={e => setCategoryFilter(e.target.value)}
+          className="w-full bg-white border border-surface-300 rounded-lg px-3 py-2 text-brand-900 text-sm focus:outline-none focus:border-brand-900"
+        >
+          <option value="">{us.everyCategory}</option>
+          {[...categories.values()].map(c => (
+            <option key={c.id} value={c.id}>{us.categoryMatches(categoryName(c))}</option>
+          ))}
+          <option value={NO_CATEGORY}>{us.categoryMatches(us.noCategory)}</option>
+        </select>
+      )}
 
       <div className="space-y-2">
         {visible.map(u => (
@@ -512,6 +558,8 @@ export function AdminUsersPage() {
             onApplyCredit={(bookingId, amount) => handleApplyCredit(u.id, bookingId, amount)}
             onDelete={() => handleDeleteUser(u)}
             onChangeRole={(role) => handleChangeRole(u, role)}
+            categories={categories}
+            onSetCategory={(id) => handleSetCategory(u, id)}
             onIssueTempPassword={() => handleIssueTempPassword(u)}
             isAdmin={isAdmin}
             isSelf={profile?.id === u.id}
@@ -531,6 +579,7 @@ export function AdminUsersPage() {
 function UserCard({
   user, allUsers, onFamilyChanged, open, extras, loading, editing, onToggle, onEdit, onCancelEdit, onProfileSaved,
   onRecordPayment, onVoidPayment, onMarkDepositPaid, onCreateCredit, onCreateCharge, onCreateRefund, onApplyCredit, onDelete, onChangeRole, onIssueTempPassword, isAdmin, isSelf,
+  categories, onSetCategory,
 }: {
   user: Profile
   allUsers: Profile[]
@@ -555,6 +604,8 @@ function UserCard({
   onIssueTempPassword: () => Promise<string>
   isAdmin: boolean
   isSelf: boolean
+  categories: Map<string, DiverCategory>
+  onSetCategory: (categoryId: string | null) => Promise<void>
 }) {
   const { user: authUser } = useAuth()
   // The freshly-issued temp password to reveal to the admin, plus per-card
@@ -597,6 +648,9 @@ function UserCard({
         <div className="flex-1 min-w-0">
           <p className="font-medium text-brand-900 text-sm">
             {user.name ?? t.admin.family.unnamed}
+            {/* Beside the name, not with the badges on the right: those
+                don't shrink, and one more there squeezes the name on a phone. */}
+            <DiverCategoryBadge categoryId={user.diver_category_id} categories={categories} className="ml-1.5" />
           </p>
           <p className="text-xs text-brand-900 font-medium">
             {user.cert_agency && user.cert_level ? `${user.cert_agency} ${user.cert_level}` : t.profile.family.uncertified}
@@ -664,6 +718,21 @@ function UserCard({
                   <button type="button" onClick={onEdit} className={BTN_XS_GHOST}>
                     {us.editProfile}
                   </button>
+                )}
+                {categories.size > 0 && (
+                  <label className="flex items-center gap-1.5 text-xs text-brand-700">
+                    {us.categoryLabel}
+                    <select
+                      value={user.diver_category_id ?? ''}
+                      onChange={e => onSetCategory(e.target.value || null)}
+                      className="text-xs rounded-lg px-2 py-1 bg-white text-brand-900 border border-surface-300"
+                    >
+                      <option value="">{us.noCategory}</option>
+                      {[...categories.values()]
+                        .filter(c => !c.retired || c.id === user.diver_category_id)
+                        .map(c => <option key={c.id} value={c.id}>{categoryName(c)}</option>)}
+                    </select>
+                  </label>
                 )}
                 {isAdmin && !isSelf && (
                   <label className="flex items-center gap-1.5 text-xs text-brand-700">

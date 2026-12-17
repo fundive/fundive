@@ -25,6 +25,7 @@ const SIGNED_IN_ONLY: Array<[string, Record<string, unknown>]> = [
   ['transfer_booking', { p_booking: NO_ROW, p_event_id: NO_ROW }],
   ['booking_transfer_targets', { p_booking: NO_ROW }],
   ['event_is_full', { p_event_id: NO_ROW }],
+  ['set_diver_category', { p_profile: NO_ROW, p_category: null }],
 ]
 
 describe('privileged SECURITY DEFINER functions refuse anon', () => {

@@ -51,10 +51,12 @@ import { useCardPhotoUrls } from '../../hooks/useCardPhotoUrls'
 import { CardThumbs } from '../../components/admin/CardThumbs'
 import { ShareEventButton } from '../../components/ShareEventButton'
 import { AddToGoogleCalendarButton } from '../../components/AddToGoogleCalendarButton'
-import type { AppEvent, Booking, BookingAmendment, BookingDetails, BookingDiscount, Credit, Discount, DiverNote, Payment, PaymentMethod, Profile, EventKind } from '../../types/database'
+import type { AppEvent, Booking, BookingAmendment, BookingDetails, BookingDiscount, Credit, Discount, DiverCategory, DiverNote, Payment, PaymentMethod, Profile, EventKind } from '../../types/database'
 import { BTN_SECONDARY, BTN_XS_BASE, BTN_XS_GHOST, ERROR_NOTE_LIGHT, TEXT_CONTINUES, TEXT_DANGER, TEXT_ORIGIN, TEXT_PROXY, TEXT_SUCCESS, TEXT_WARNING, pick } from '../../styles/tokens'
 import { t } from '../../i18n'
 import { ProfileButton } from '../../components/admin/ProfileButton'
+import { DiverCategoryBadge } from '../../components/admin/DiverCategoryBadge'
+import { useDiverCategories } from '../../lib/diver-categories'
 import { formatMoney } from '../../lib/money'
 
 const ed = t.admin.eventDetail
@@ -89,6 +91,7 @@ export function AdminEventDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const { profile } = useAuth()
+  const categories = useDiverCategories()
   const toast = useToast()
   const isAdmin = profile?.role === 'admin'
   const [event, setEvent] = useState<AppEvent | null>(null)
@@ -614,6 +617,7 @@ export function AdminEventDetailPage() {
     <RegistrantCard
       key={r.booking.id}
       r={r}
+      categories={categories}
       waiverMissing={missingByDiver[r.booking.user_id] ?? []}
       prereqShort={prereqShortOf(r)}
       cards={cardsByBooking.get(r.booking.id) ?? NO_CARDS}
@@ -1460,8 +1464,10 @@ function registrantBalance(r: Registrant) {
 
 const NO_CARDS: CardToCheck[] = []
 
-function RegistrantCard({ r, waiverMissing, prereqShort, cards, cardUrls, cardsPending, waiverState, addonNames, roomNames, currency, actorName, onStatusChange, onApproveRefund, onRejectRefund, onEdit, onTransfer, onAddAmendment, discountCatalog, onRequestDiscount, onDecideDiscount, onRecordPayment, onApplyCredit, onVoidPayment, onMarkDepositPaid, onBillToDiver, onRecordGroupPayment, onMarkWaiversInPerson, readOnly }: {
+function RegistrantCard({ r, categories, waiverMissing, prereqShort, cards, cardUrls, cardsPending, waiverState, addonNames, roomNames, currency, actorName, onStatusChange, onApproveRefund, onRejectRefund, onEdit, onTransfer, onAddAmendment, discountCatalog, onRequestDiscount, onDecideDiscount, onRecordPayment, onApplyCredit, onVoidPayment, onMarkDepositPaid, onBillToDiver, onRecordGroupPayment, onMarkWaiversInPerson, readOnly }: {
   r: Registrant
+  /** The shop's diver categories, for the badge beside the name. */
+  categories: Map<string, DiverCategory>
   waiverMissing: WaiverDef[]
   /** The event prerequisites this diver's profile doesn't show. */
   prereqShort: string[]
@@ -1578,6 +1584,7 @@ function RegistrantCard({ r, waiverMissing, prereqShort, cards, cardUrls, cardsP
             >
               {diverName}
             </span>
+            <DiverCategoryBadge categoryId={r.profile?.diver_category_id} categories={categories} className="ml-2" />
             <ProfileButton profileId={r.profile?.id} name={diverName} className="ml-2" />
             {r.diverNotes.length > 0 && (
               <span className={`ml-2 text-xs font-semibold ${TEXT_DANGER}`}>

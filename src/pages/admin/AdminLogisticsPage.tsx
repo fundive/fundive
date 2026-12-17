@@ -18,6 +18,8 @@ import { GuestPackCard } from '../../components/admin/GuestPackCard'
 import { TransportGroup } from '../../components/admin/TransportGroup'
 import { StaffDutyGroup, type StaffDutyRow } from '../../components/admin/StaffDutyGroup'
 import { PaymentsDueGroup } from '../../components/admin/PaymentsDueGroup'
+import { DiverCategoryBadge } from '../../components/admin/DiverCategoryBadge'
+import { useDiverCategories } from '../../lib/diver-categories'
 import { ProfileButton } from '../../components/admin/ProfileButton'
 import { TransportFleetPlan } from '../../components/admin/TransportFleetPlan'
 import { EventVehicleGroup } from '../../components/admin/EventVehicleGroup'
@@ -38,7 +40,7 @@ import { cardsToCheck, type CardToCheck } from '../../lib/card-photos'
 import { CardThumbs } from '../../components/admin/CardThumbs'
 import { useOffline } from '../../hooks/useOffline'
 import { usePackedGear } from '../../hooks/usePackedGear'
-import type { AppEvent, BookingDetails, EventRideGroup, EventVehicle, Profile, Vehicle } from '../../types/database'
+import type { AppEvent, BookingDetails, DiverCategory, EventRideGroup, EventVehicle, Profile, Vehicle } from '../../types/database'
 import { t } from '../../i18n'
 import { formatMoney } from '../../lib/money'
 
@@ -89,9 +91,11 @@ const PIECE_PLAIN = pick(
  * Profile button beside it (ProfileButton: none for a row with no profile)
  * and, ahead of the name, anything to check about them (`lead`: card photos).
  */
-function PersonChip({ name, profileId, className, lead, children }: {
+function PersonChip({ name, profileId, categoryId, categories, className, lead, children }: {
   name: string
   profileId: string | null
+  categoryId: string | null | undefined
+  categories: Map<string, DiverCategory>
   className: string
   lead?: ReactNode
   children?: ReactNode
@@ -100,6 +104,7 @@ function PersonChip({ name, profileId, className, lead, children }: {
     <span className={`${className} inline-flex items-center gap-1.5`}>
       {lead}
       <span className="select-text">{children ?? name}</span>
+      <DiverCategoryBadge categoryId={categoryId} categories={categories} />
       <ProfileButton profileId={profileId} name={name} />
     </span>
   )
@@ -127,6 +132,7 @@ type PackView = 'guest' | 'item'
 
 export function AdminLogisticsPage() {
   const { profile } = useAuth()
+  const categories = useDiverCategories()
   const offline = useOffline()
   const isAdmin = profile?.role === 'admin'
   const online = offline?.online ?? true
@@ -751,6 +757,7 @@ export function AdminLogisticsPage() {
                   const cards = showCards ? cardsByBooking.get(r.booking.id) ?? [] : []
                   return (
                     <PersonChip key={r.booking.id} name={name} profileId={r.profile?.id ?? null} className={className}
+                      categoryId={r.profile?.diver_category_id} categories={categories}
                       lead={cards.length > 0
                         ? <CardThumbs cards={cards} urls={cardPhotos.urls} pending={cardPhotos.pending} diverName={name} />
                         : undefined}>
@@ -787,6 +794,8 @@ export function AdminLogisticsPage() {
                               key={r.booking.id}
                               name={personName(r.profile?.name) || tp.noProfile}
                               profileId={r.profile?.id ?? null}
+                              categoryId={r.profile?.diver_category_id}
+                              categories={categories}
                               className={WAITLIST_CHIP}
                             />
                           ))}

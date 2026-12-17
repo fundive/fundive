@@ -305,6 +305,12 @@ export interface Database {
       // Defined in 20261203100000_transfer_booking.sql; security-definer,
       // admin-only. Moves a booking to a like-for-like event and returns the
       // status it landed in ('waitlisted' when that event is full).
+      // Admins and staff set a person's category (null clears it). Staff may
+      // not update profiles otherwise (20261218100000).
+      set_diver_category: {
+        Args: { p_profile: string; p_category: string | null }
+        Returns: void
+      }
       transfer_booking: {
         Args: { p_booking: string; p_event_id: string }
         Returns: 'pending' | 'confirmed' | 'waitlisted'
@@ -907,6 +913,11 @@ export interface Database {
            *  One-level only — enforced by the trg_profiles_one_level_family
            *  trigger (20260514030000_parent_child_accounts.sql). */
           parent_account: string | null
+          /** The shop's category for this person (diver_categories), set by
+           *  admins and staff through set_diver_category — never by the
+           *  person, whose own writes the guard trigger refuses
+           *  (20261218100000). Null = uncategorized. */
+          diver_category_id: string | null
         }
         Insert: {
           id: string
@@ -944,6 +955,7 @@ export interface Database {
           application_submitted_at?: string | null
           status?: 'pending' | 'active' | 'rejected'
           parent_account?: string | null
+          diver_category_id?: string | null
         }
         Update: {
           id?: string
@@ -980,6 +992,7 @@ export interface Database {
           application_submitted_at?: string | null
           status?: 'pending' | 'active' | 'rejected'
           parent_account?: string | null
+          diver_category_id?: string | null
         }
         Relationships: []
       }
@@ -1501,6 +1514,29 @@ export interface Database {
       }
       // Non-diver options (20261021100000): a snorkeler or boat passenger
       // registering at their own fee instead of the diver price.
+      // The shop's categories of people (Diver, Snorkeler…). Readable by
+      // admins and staff only; written by admins (20261218100000).
+      diver_categories: {
+        Row: {
+          id: string
+          created_at: string
+          created_by: string | null
+          label: string
+          description: string | null
+          /** Kept on the people who have it; offered to no one new. */
+          retired: boolean
+        }
+        Insert: {
+          id?: string
+          created_at?: string
+          created_by?: string | null
+          label: string
+          description?: string | null
+          retired?: boolean
+        }
+        Update: Partial<Database['public']['Tables']['diver_categories']['Insert']>
+        Relationships: []
+      }
       nondiver_options: {
         Row: {
           id: string
@@ -3089,6 +3125,7 @@ export type Discount = Database['public']['Tables']['discounts']['Row']
 export type DiscountInsert = Database['public']['Tables']['discounts']['Insert']
 export type EventDiscount = Database['public']['Tables']['event_discounts']['Row']
 export type NondiverOption = Database['public']['Tables']['nondiver_options']['Row']
+export type DiverCategory = Database['public']['Tables']['diver_categories']['Row']
 export type NondiverOptionInsert = Database['public']['Tables']['nondiver_options']['Insert']
 export type BookingDiscount = Database['public']['Tables']['booking_discounts']['Row']
 export type WaiverRow = Database['public']['Tables']['waivers']['Row']
