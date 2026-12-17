@@ -24,11 +24,14 @@ import {
 } from '../styles/tokens'
 import { t } from '../i18n'
 import { formatMoney } from '../lib/money'
+import { paymentMethodName } from '../lib/payment-method-format'
 
 interface BookingLine {
   booking: Booking
   event: AppEvent | null
   payments: Payment[]
+  /** Payment method key → the shop's name for it, for the payment history. */
+  methodLabels: Map<string, string>
   charges: ChargeLine[]
   amendments: AmendmentLine[]
   /** Discounts asked for on this booking. A pending one has changed no figure
@@ -135,6 +138,12 @@ export function PaymentsPage() {
       fetchDiscounts().catch(() => [] as Discount[]),
     ])
     const payRows = (paymentsRes.data ?? []) as Payment[]
+    // The shop's names for the methods payments were recorded with.
+    const methodKeys = [...new Set(payRows.map(p => p.method).filter((m): m is string => !!m))]
+    const { data: methodRows } = methodKeys.length
+      ? await supabase.from('payment_methods').select('key, label').in('key', methodKeys)
+      : { data: [] }
+    const methodLabels = new Map((methodRows ?? []).map(m => [m.key, m.label] as const))
     const nameById = new Map<string, string>(
       (profilesRes.data ?? []).map(p => [p.id, personName(p.name) || '(diver)']),
     )
@@ -176,6 +185,7 @@ export function PaymentsPage() {
         booking: b,
         event,
         payments: bookingPayments,
+        methodLabels,
         charges: resolveCharges({ details: b.details as BookingDetails, event, ...catalog }),
         amendments: rows.map(a => ({ label: a.note, amount: a.amount })),
         discounts: (discountsByBooking.get(b.id) ?? []).map(r => ({
@@ -515,7 +525,7 @@ function LineCard({
   onRefund: (id: string) => void
   onApplyCredit: (id: string, amount: number) => void
 }) {
-  const { booking, event, charges, amendments, discounts, total, owed, deposit, paid, credit, feeKept, due, depositDue, payments } = line
+  const { booking, event, charges, amendments, discounts, total, owed, deposit, paid, credit, feeKept, due, depositDue, payments, methodLabels } = line
   const label = event?.title ?? t.payments.eventFallback
   const refundRequested = !!booking.refund_requested_at
   // Mirror BookingsPage: no refund request on an already-cancelled booking —
@@ -545,7 +555,7 @@ function LineCard({
           {event && (
             <p className={`text-xs ${TEXT_MUTED} mt-0.5`}>{formatEventSpan(event, { withYear: true })}</p>
           )}
-          <p className={`text-xs capitalize mt-0.5 font-medium ${STATUS_STYLES[booking.status]}`}>{booking.status}</p>
+          <p className={`text-xs mt-0.5 font-medium ${STATUS_STYLES[booking.status]}`}>{t.payments.bookingStatus[booking.status]}</p>
           {/* A shop-side cancellation never touches booking.status, so without
               this the card reads as an ordinary live booking — and the credit
               that appears alongside it has no visible explanation. */}
@@ -560,8 +570,8 @@ function LineCard({
           {total > 0 ? (
             <>
               <p className={`text-sm font-semibold ${TEXT_HEADING}`}>{formatMoney(total, currency)}</p>
-              {bal.state === 'due' && <p className={`text-xs ${TEXT_ERROR}`}>{formatMoney(bal.amount, currency)} {t.bookings.due}</p>}
-              {bal.state === 'credit' && <p className="text-xs text-emerald-700 font-semibold">{formatMoney(bal.amount, currency)} {t.bookings.creditWord}</p>}
+              {bal.state === 'due' && <p className={`text-xs ${TEXT_ERROR}`}>{formatMoney(bal.amount, currency)} {t.payments.toPay}</p>}
+              {bal.state === 'credit' && <p className="text-xs text-emerald-700 font-semibold">{formatMoney(bal.amount, currency)} {t.payments.owedToYou}</p>}
               {bal.state === 'settled' && <p className="text-xs text-brand-900 font-semibold">{t.payments.paidInFull}</p>}
             </>
           ) : <p className={`text-xs ${TEXT_SUBTLE}`}>—</p>}
@@ -614,7 +624,7 @@ function LineCard({
                     applied. A discount can clamp it below the frozen figure, so
                     showing `deposit` here would claim more was paid than was. */}
                 {depositDue > 0
-                  ? `${formatMoney(depositDue, currency)} ${t.bookings.due}`
+                  ? `${formatMoney(depositDue, currency)} ${t.payments.toPay}`
                   : `${formatMoney(Math.min(deposit, owed), currency)} ${t.payments.paidCheck}`}
               </span>
             </div>
@@ -627,7 +637,7 @@ function LineCard({
           )}
           {credit > 0 && (
             <div className={`flex justify-between ${TEXT_BODY}`}>
-              <span>{t.bookings.creditThisEvent}</span>
+              <span>{t.payments.creditOnBooking}</span>
               <span className="text-emerald-700 font-semibold">{formatMoney(credit, currency)}</span>
             </div>
           )}
@@ -642,10 +652,11 @@ function LineCard({
           )}
           {total > 0 && (
             <div className={`flex justify-between font-semibold pt-1 border-t border-surface-200 ${TEXT_BODY}`}>
-              <span>{t.bookings.balance}</span>
-              {bal.state === 'due' && <span className={TEXT_ERROR}>{formatMoney(bal.amount, currency)} {t.bookings.due}</span>}
-              {bal.state === 'credit' && <span className="text-emerald-700">{formatMoney(bal.amount, currency)} {t.bookings.creditWord}</span>}
-              {bal.state === 'settled' && <span className="text-brand-900">{t.bookings.settled}</span>}
+              <span>{t.payments.leftToPay}</span>
+              {/* The label says what the amount is; "to pay" again would repeat it. */}
+              {bal.state === 'due' && <span className={TEXT_ERROR}>{formatMoney(bal.amount, currency)}</span>}
+              {bal.state === 'credit' && <span className="text-emerald-700">{formatMoney(bal.amount, currency)} {t.payments.owedToYou}</span>}
+              {bal.state === 'settled' && <span className="text-brand-900">{t.payments.nothingLeft}</span>}
             </div>
           )}
 
@@ -666,11 +677,11 @@ function LineCard({
                       what lets them match a line here to their own bank or
                       PayPal statement without asking the shop. */}
                   <span className={`${TEXT_MUTED} min-w-0 break-words`}>
-                    {format(shopZoned(new Date(p.created_at)), 'MMM d')}{p.method && ` · ${p.method}`}
-                    {p.reference && ` · ${t.admin.bookingPayments.refShort(p.reference)}`}
+                    {format(shopZoned(new Date(p.created_at)), 'MMM d')}{p.method && ` · ${paymentMethodName(p.method, methodLabels, t.payments.methodCredit)}`}
+                    {p.reference && ` · ${t.payments.reference(p.reference)}`}
                   </span>
-                  <span className={`${PAYMENT_STATUS_STYLES[p.status]} capitalize`}>
-                    {formatMoney(p.amount, currency)} · {p.status}
+                  <span className={PAYMENT_STATUS_STYLES[p.status]}>
+                    {formatMoney(p.amount, currency)} · {t.payments.paymentStatus[p.status]}
                   </span>
                 </div>
               ))}
@@ -729,8 +740,8 @@ function GroupCard({
         </div>
         <div className="text-right shrink-0 ml-3">
           <p className={`text-sm font-semibold ${TEXT_HEADING}`}>{formatMoney(owed, currency)}</p>
-          {bal.state === 'due' && <p className={`text-xs ${TEXT_ERROR}`}>{formatMoney(bal.amount, currency)} {t.bookings.due}</p>}
-          {bal.state === 'credit' && <p className="text-xs text-emerald-700 font-semibold">{formatMoney(bal.amount, currency)} {t.bookings.creditWord}</p>}
+          {bal.state === 'due' && <p className={`text-xs ${TEXT_ERROR}`}>{formatMoney(bal.amount, currency)} {t.payments.toPay}</p>}
+          {bal.state === 'credit' && <p className="text-xs text-emerald-700 font-semibold">{formatMoney(bal.amount, currency)} {t.payments.owedToYou}</p>}
           {bal.state === 'settled' && <p className="text-xs text-brand-900 font-semibold">{t.payments.paidInFull}</p>}
           <p className={`text-xs ${TEXT_SUBTLE} mt-0.5`}>{open ? '▲' : '▼'}</p>
         </div>
@@ -747,18 +758,18 @@ function GroupCard({
                   <span className={`${TEXT_SUBTLE} text-xs`}> · {(selfId && l.booking.user_id === selfId) ? t.payments.you : l.ownerName}</span>
                 </span>
                 <span className="shrink-0 text-xs">
-                  {lb.state === 'due' && <span className={TEXT_ERROR}>{formatMoney(lb.amount, currency)} {t.bookings.due}</span>}
+                  {lb.state === 'due' && <span className={TEXT_ERROR}>{formatMoney(lb.amount, currency)} {t.payments.toPay}</span>}
                   {lb.state === 'settled' && <span className="text-brand-900 font-semibold">{t.payments.paidShort}</span>}
-                  {lb.state === 'credit' && <span className="text-emerald-700 font-semibold">{formatMoney(lb.amount, currency)} {t.bookings.creditWord}</span>}
+                  {lb.state === 'credit' && <span className="text-emerald-700 font-semibold">{formatMoney(lb.amount, currency)} {t.payments.owedToYou}</span>}
                 </span>
               </div>
             )
           })}
           <div className={`flex justify-between font-semibold pt-2 border-t border-surface-200 ${TEXT_BODY}`}>
             <span>{t.payments.groupBalance}</span>
-            {bal.state === 'due' && <span className={TEXT_ERROR}>{formatMoney(bal.amount, currency)} {t.bookings.due}</span>}
-            {bal.state === 'credit' && <span className="text-emerald-700">{formatMoney(bal.amount, currency)} {t.bookings.creditWord}</span>}
-            {bal.state === 'settled' && <span className="text-brand-900">{t.bookings.settled}</span>}
+            {bal.state === 'due' && <span className={TEXT_ERROR}>{formatMoney(bal.amount, currency)}</span>}
+            {bal.state === 'credit' && <span className="text-emerald-700">{formatMoney(bal.amount, currency)} {t.payments.owedToYou}</span>}
+            {bal.state === 'settled' && <span className="text-brand-900">{t.payments.nothingLeft}</span>}
           </div>
           <p className={`text-xs ${TEXT_SUBTLE}`}>
             {t.payments.groupFooter}

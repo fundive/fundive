@@ -25,6 +25,7 @@ import {
 import { t } from '../i18n'
 import { EVENT_KIND_LABELS } from '../lib/event-kind-labels'
 import { formatMoney } from '../lib/money'
+import { paymentMethodName } from '../lib/payment-method-format'
 
 type Row = Booking & {
   event: AppEvent | null
@@ -57,8 +58,9 @@ function formatRemaining(expiresAt: string, nowMs: number): string {
   return t.bookings.expiringNow
 }
 
-/** Room and add-on IDs → their names, so the breakdown doesn't show UUIDs. */
-type CatalogNames = { rooms: Map<string, string>; addons: Map<string, string> }
+/** Room and add-on IDs, and payment method keys, → their names, so the
+ *  breakdown shows no UUIDs or keys. */
+type CatalogNames = { rooms: Map<string, string>; addons: Map<string, string>; methods: Map<string, string> }
 
 
 export function BookingsPage() {
@@ -67,7 +69,7 @@ export function BookingsPage() {
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(true)
   const [expanded, setExpanded] = useState<string | null>(null)
-  const [names, setNames] = useState<CatalogNames>({ rooms: new Map(), addons: new Map() })
+  const [names, setNames] = useState<CatalogNames>({ rooms: new Map(), addons: new Map(), methods: new Map() })
   const [acceptingOfferId, setAcceptingOfferId] = useState<string | null>(null)
 
   async function refetch(uid: string) {
@@ -135,7 +137,10 @@ export function BookingsPage() {
 
     // The charge catalog already read every room and add-on these bookings name.
     const labels = (m: Map<string, { label: string }>) => new Map([...m].map(([id, v]) => [id, v.label]))
-    setNames({ rooms: labels(catalog.roomPrices), addons: labels(catalog.addonPrices) })
+    setNames({
+      rooms: labels(catalog.roomPrices), addons: labels(catalog.addonPrices),
+      methods: new Map([...catalog.paymentMethods].map(([key, m]) => [key, m.label])),
+    })
 
     setLoading(false)
   }
@@ -295,7 +300,7 @@ function Card({
           )}
         </div>
         <div className="text-right shrink-0 ml-3">
-          <span className={`text-xs font-medium capitalize ${STATUS_STYLES[row.status]}`}>{row.status}</span>
+          <span className={`text-xs font-medium ${STATUS_STYLES[row.status]}`}>{t.payments.bookingStatus[row.status]}</span>
           <p className={`text-xs ${TEXT_SUBTLE} mt-0.5`}>{open ? '▲' : '▼'}</p>
         </div>
       </button>
@@ -314,7 +319,7 @@ function Card({
             <div className={`flex justify-between ${TEXT_BODY}`}>
               <span>{t.bookings.deposit}</span>
               <span className={depositIsCovered ? 'text-brand-900 font-semibold' : TEXT_ERROR}>
-                {formatMoney(Math.min(deposit, owed), currency)} {depositIsCovered ? t.payments.paidCheck : t.bookings.due}
+                {formatMoney(Math.min(deposit, owed), currency)} {depositIsCovered ? t.payments.paidCheck : t.payments.toPay}
               </span>
             </div>
           )}
@@ -327,7 +332,7 @@ function Card({
           )}
           {row.credit > 0 && (
             <div className={`flex justify-between ${TEXT_BODY}`}>
-              <span>{t.bookings.creditThisEvent}</span>
+              <span>{t.payments.creditOnBooking}</span>
               <span className="text-emerald-700 font-semibold">{formatMoney(row.credit, currency)}</span>
             </div>
           )}
@@ -342,10 +347,11 @@ function Card({
           )}
           {total > 0 && (
             <div className={`flex justify-between font-semibold pt-1 border-t border-surface-200 ${TEXT_BODY}`}>
-              <span>{t.bookings.balance}</span>
-              {bal.state === 'due' && <span className={TEXT_ERROR}>{formatMoney(bal.amount, currency)} {t.bookings.due}</span>}
-              {bal.state === 'credit' && <span className="text-emerald-700">{formatMoney(bal.amount, currency)} {t.bookings.creditWord}</span>}
-              {bal.state === 'settled' && <span className="text-brand-900">{t.bookings.settled}</span>}
+              <span>{t.payments.leftToPay}</span>
+              {/* The label says what the amount is; "to pay" again would repeat it. */}
+              {bal.state === 'due' && <span className={TEXT_ERROR}>{formatMoney(bal.amount, currency)}</span>}
+              {bal.state === 'credit' && <span className="text-emerald-700">{formatMoney(bal.amount, currency)} {t.payments.owedToYou}</span>}
+              {bal.state === 'settled' && <span className="text-brand-900">{t.payments.nothingLeft}</span>}
             </div>
           )}
 
@@ -433,7 +439,7 @@ function Breakdown({ details, names }: { details: Booking['details'] | undefined
   }
   if (d.transportation) items.push([t.bookings.breakdown.transportation, null])
   if (d.nitrox_course_addon) items.push([t.bookings.breakdown.nitroxAddon, null])
-  if (d.payment_method) items.push([t.bookings.breakdown.payment, d.payment_method.replace('_', ' ')])
+  if (d.payment_method) items.push([t.bookings.breakdown.payment, paymentMethodName(d.payment_method, names.methods, t.payments.methodCredit)])
 
   if (items.length === 0) return null
   return (

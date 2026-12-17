@@ -77,6 +77,15 @@ export function paymentMethodLabel(
   return pct > 0 ? `${method.label} (+${pct}%)` : method.label
 }
 
+/** How a recorded payment's or booking's method reads to a diver: the shop's
+ *  name for it (`labels`, key → label), `creditLabel` for one paid from account
+ *  credit, else what was recorded, with underscores read as spaces. Never the
+ *  raw key: "bank_transfer" means nothing to a diver. */
+export function paymentMethodName(key: string, labels: Map<string, string>, creditLabel: string): string {
+  if (key === 'account_credit') return creditLabel
+  return labels.get(key) ?? key.replace(/_/g, ' ')
+}
+
 /** True once the shop has published anything a diver could transfer money to. */
 export function hasTransferDetails(method: PaymentMethodDetails): boolean {
   return !!(
