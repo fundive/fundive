@@ -124,6 +124,20 @@ describe('handleGroupSummary', () => {
     expect(recipients).toContain('ada@example.com')
   })
 
+  it('says which way each diver rides', async () => {
+    const booking = (id: string, user_id: string, ride: Record<string, unknown>) => ({
+      id, user_id, status: 'pending', event_id: 'd1', group_id: 'g1', payer_id: 'u1', created_at: `2030-01-0${id.slice(1)}`,
+      details: { total: 2800, deposit: 1000, payment_method: 'bank_transfer', gear: { rent: false }, ...ride },
+    })
+    const { deps, buildGroupPdfBase64 } = makeDeps({ bookings: [
+      booking('b1', 'u1', { transportation: true, transport_leg: 'out' }),
+      booking('b2', 'c1', { transportation: true }),
+    ] })
+    await handleGroupSummary(post({ group_id: 'g1' }), deps)
+    const rides = buildGroupPdfBase64.mock.calls[0][0].divers.map((d: { ride: string }) => d.ride)
+    expect(rides).toEqual(['Riding with the shop there only', 'Riding with the shop'])
+  })
+
   it('rejects a caller with no Bearer token', async () => {
     const { deps, buildGroupPdfBase64 } = makeDeps()
     const res = await handleGroupSummary(post({ group_id: 'g1' }, false), deps)

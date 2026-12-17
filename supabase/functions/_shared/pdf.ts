@@ -127,6 +127,9 @@ export interface RegistrationPdfPayload {
   weight: number | string | null
   shoeSize: string | null
   needsRide: boolean
+  /** With needsRide, a one-way ride's leg: 'out' (there only) or 'back' (back
+   *  only). Null is the round trip. */
+  rideLeg?: "out" | "back" | null
   /** True when the linked prices tier had no transport surcharge — the PDF
    *  renders "Included with base price" instead of yes/no. */
   transportIncluded: boolean
@@ -360,7 +363,10 @@ export async function buildPdfBase64(p: RegistrationPdfPayload): Promise<string>
     y = row(doc, y, d.sizing, d.sizingValue(String(p.height || ""), String(p.weight || ""), String(p.shoeSize || "")), altState)
   }
   y = row(doc, y, d.transportation,
-    p.needsRide ? d.ridingWithShop : d.drivingThemselves,
+    !p.needsRide ? d.drivingThemselves
+      : p.rideLeg === "out" ? d.ridingThereOnly
+      : p.rideLeg === "back" ? d.ridingBackOnly
+      : d.ridingWithShop,
     altState)
   if (p.notes) y = row(doc, y, d.note, p.notes, altState)
   y += 4

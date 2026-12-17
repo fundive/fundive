@@ -254,8 +254,20 @@ describe('event payloads carry every NOT NULL column', () => {
     expect(payloads()[0].has_transport).toBe(true)
   })
 
+  it('createEvents sends one_way_transport too, off unless asked for', async () => {
+    await createEvents({ form: dive(), createdBy: null })
+    expect(payloads()[0].one_way_transport).toBe(false)
+    await createEvents({ form: dive(), oneWayTransport: true, createdBy: null })
+    expect(payloads()[0].one_way_transport).toBe(true)
+  })
+
+  it('createEvents offers no one-way rides on an event with no transport', async () => {
+    await createEvents({ form: dive(), hasTransport: false, oneWayTransport: true, createdBy: null })
+    expect(payloads()[0].one_way_transport).toBe(false)
+  })
+
   it('extendSeries carries has_transport from the occurrence it continues', async () => {
-    const last = row({ id: 'e2', start_date: '2026-08-15', has_transport: false })
+    const last = row({ id: 'e2', start_date: '2026-08-15', has_transport: false, one_way_transport: true })
     from.mockImplementation((table: string) => {
       if (table === 'event_series') {
         return { select: () => ({ eq: () => ({ maybeSingle: () =>
@@ -268,5 +280,6 @@ describe('event payloads carry every NOT NULL column', () => {
 
     expect(payloads()).toHaveLength(2)
     expect(payloads().every(p => p.has_transport === false)).toBe(true)
+    expect(payloads().every(p => p.one_way_transport === true)).toBe(true)
   })
 })

@@ -121,6 +121,7 @@ XOR).
 | `price` → `prices`, `cancel_policy` → `cancellation_policies`, `prereq_cert_id` → `cert_levels`, `trip_template_id` → `trip_templates` | catalog links |
 | `capacity`, `fully_booked`, `full_payment_deadline`, `cancel_date`, `cancelled_at`, `dive_days`, `prereqs`, `req_dives`, `featured_image` | shared |
 | `has_transport` (NOT NULL, default true) | shared. False when the shop drives nobody to this event — a dry course held at the shop. The register forms then put no ride question and fetch no seat tally, and `create-registration` forces `details.transportation` false. Set in the vehicle section of the admin event form; see [admin.md](./admin.md#transport-runs-seats-riders). Every payload to `create_events_with_relations` must carry it: `jsonb_populate_record` leaves an absent key NULL rather than falling back to the default |
+| `one_way_transport` (NOT NULL, default false) | shared. True when divers may book a ride there only or back only as well as the round trip; only meaningful with `has_transport`. Carried in every `create_events_with_relations` payload for the same NOT NULL reason as `has_transport`. See [admin.md](./admin.md#one-way-rides) (20261219100000) |
 | `involves_scuba` (NOT NULL, default true) | shared. False when nobody who registers scuba dives — an EFR/CPR class, an equipment course, a BBQ. It means "no scuba", not "nobody gets wet": non-divers may still snorkel or swim. Named `enters_water` until 20261022100000. The Logistics board then lists those registrants as **non-divers** rather than divers, which is the split the shop's insurer asks for; see [admin.md](./admin.md#divers-and-non-divers). Ask it through `eventInvolvesScuba()` (`src/lib/participants.ts`), never raw: an adventure answers no by kind whatever the column says. Set on the admin event form, and carried in every `create_events_with_relations` payload for the same NOT NULL reason as `has_transport` (20260925100000, renamed 20261022100000) |
 | **date-envelope kinds:** `start_date`, `end_date`, `start_time` | dives and adventures carry a scalar start/end envelope |
 | **dive-only:** `nitrox_required`, `is_boat_dive` | the genuinely diving-specific flags |
@@ -466,7 +467,9 @@ Everything after it is a forward migration:
 - **Transport.** `20260724000000_ride_groups_shared_transport` adds
   `event_ride_groups` and measures `event_ride_seats()` across the whole run;
   `20260724010000_server_side_ride_waitlist` computes
-  `details.ride_waitlisted` in the database. See
+  `details.ride_waitlisted` in the database;
+  `20261219100000_one_way_transport` adds one-way rides and counts seats per
+  leg. See
   [admin.md](./admin.md#transport-runs-seats-riders).
 - **Dive logs.** `20260726000000`, `20260730000000`, `20260801000000` and
   `20260809000000`: a pinned trigger `search_path`, a title and arbitrary
@@ -558,6 +561,10 @@ interface BookingDetails {
                                     //   booking_discounts row and strips the
                                     //   key. Never present on a stored booking
   transportation?: boolean
+  transport_leg?: 'out' | 'back'    // with a ride on an event offering one-way
+                                    //   rides: there only / back only. Absent
+                                    //   is the round trip; the DB drops it
+                                    //   anywhere else (see admin.md)
   ride_waitlisted?: boolean         // computed by a DB trigger, never trusted
                                     //   from the client (see admin.md)
   payment_method?: string           // payment_methods.key the diver chose

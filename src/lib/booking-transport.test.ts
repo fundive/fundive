@@ -32,6 +32,14 @@ describe('setBookingTransportation', () => {
     expect(next.transportation).toBe(true)
   })
 
+  it('ends a one-way ride when the ride is turned off, and books the round trip when it is turned on', async () => {
+    from.mockReturnValue(mockQueryBuilder({ error: null }))
+    const off = await setBookingTransportation('b1', { transportation: true, transport_leg: 'out' }, false)
+    expect(off).toEqual({ transportation: false })
+    const on = await setBookingTransportation('b1', { transportation: false, transport_leg: 'out' }, true)
+    expect(on).toEqual({ transportation: true })
+  })
+
   it('handles null current details', async () => {
     from.mockReturnValue(mockQueryBuilder({ error: null }))
     const next = await setBookingTransportation('b1', null, true)

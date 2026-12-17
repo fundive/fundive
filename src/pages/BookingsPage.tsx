@@ -437,7 +437,12 @@ function Breakdown({ details, names }: { details: Booking['details'] | undefined
     const labels = d.add_ons!.map(id => names.addons.get(id) ?? id)
     items.push([t.bookings.breakdown.addons, labels.join(', ')])
   }
-  if (d.transportation) items.push([t.bookings.breakdown.transportation, null])
+  if (d.transportation) {
+    const leg = d.transport_leg === 'out' ? t.bookings.breakdown.transportOut
+      : d.transport_leg === 'back' ? t.bookings.breakdown.transportBack
+      : null
+    items.push([t.bookings.breakdown.transportation, leg])
+  }
   if (d.nitrox_course_addon) items.push([t.bookings.breakdown.nitroxAddon, null])
   if (d.payment_method) items.push([t.bookings.breakdown.payment, paymentMethodName(d.payment_method, names.methods, t.payments.methodCredit)])
 

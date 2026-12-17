@@ -513,6 +513,34 @@ describe('AdminLogisticsPage — rides', () => {
     expect(within(dayPlan(rides)).queryByText(/No car assigned/i)).not.toBeInTheDocument()
   })
 
+  it('plans one-way riders with the rest, one seat for a ride each way, and says which way', async () => {
+    fetchEventsInRange.mockResolvedValue([{ ...diveEvent, one_way_transport: true }])
+    mockDay({
+      bookingRows: [
+        { id: 'b1', user_id: 'u1', event_id: 'e1', status: 'pending', details: { transportation: true } },
+        { id: 'b2', user_id: 'u2', event_id: 'e1', status: 'pending', details: { transportation: true, transport_leg: 'back' } },
+        { id: 'b3', user_id: 'u3', event_id: 'e1', status: 'pending', details: { transportation: true, transport_leg: 'out' } },
+      ],
+      profileRows: [...profiles, { id: 'u3', name: 'Cy', contact_id: '0902', gear_owned: [] }],
+      extra: {
+        vehicles: [{ ...delica, passenger_seats: 2 }],
+        event_vehicles: [{ id: 'ev1', vehicle_id: 'v1', event_id: 'e1' }],
+      },
+    })
+    const user = userEvent.setup()
+    renderPage()
+    expect(await screen.findByRole('tab', { name: /^rides, 3 need a ride/i })).toBeInTheDocument()
+    const rides = await openSection(user, /^rides/i)
+
+    // Three riders, two seats: Bo back only and Cy there only share one.
+    expect(await within(rides).findByText(/Take 1 vehicle — 2 seats for 3 riders/i)).toBeInTheDocument()
+    expect(within(rides).getByText(/1 seat shared by a rider there only and a rider back only/i)).toBeInTheDocument()
+    expect(within(rides).getByText('(2/2)')).toBeInTheDocument()
+    const riders = within(rides).getByRole('group', { name: /needs ride/i })
+    expect(within(riders).getByText('Cy').closest('li')).toHaveTextContent('there only')
+    expect(within(riders).getByText('Bo').closest('li')).toHaveTextContent('back only')
+  })
+
   it('lets an admin put two events on the same run', async () => {
     const user = userEvent.setup()
     twoEventDay()

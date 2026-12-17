@@ -1966,7 +1966,12 @@ function renderDetails(d: BookingDetails, names: { addonNames: AddonNameMap; roo
     const labels = d.add_ons.map(id => names.addonNames.get(id) ?? id)
     bits.push(<p key="addons">➕ {ed.detailAddons(labels.join(', '))}</p>)
   }
-  if (d.transportation) bits.push(<p key="transport">🚐 {ed.detailNeedsRide}</p>)
+  if (d.transportation) {
+    const ride = d.transport_leg === 'out' ? ed.detailRideOut
+      : d.transport_leg === 'back' ? ed.detailRideBack
+      : ed.detailNeedsRide
+    bits.push(<p key="transport">🚐 {ride}</p>)
+  }
   if (d.nitrox_course_addon) bits.push(<p key="nitrox">🟢 {ed.detailNitrox}</p>)
   if (d.payment_method) bits.push(<p key="pay">💳 {d.payment_method.replace('_', ' ')}</p>)
   return bits.length ? bits : null

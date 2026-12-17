@@ -187,7 +187,10 @@ export async function handleGroupSummary(req: Request, deps: Deps): Promise<Resp
       certOrg:     (profile?.cert_agency as string | null) ?? null,
       nitrox:      !!profile?.nitrox_certified,
       gearLabel:   gearLabel(details),
-      ride:        details.transportation ? t.pdf.ridingWithShop : t.pdf.drivingThemselves,
+      ride:        !details.transportation ? t.pdf.drivingThemselves
+        : details.transport_leg === "out" ? t.pdf.ridingThereOnly
+        : details.transport_leg === "back" ? t.pdf.ridingBackOnly
+        : t.pdf.ridingWithShop,
       room,
       addons,
       status:      b.status,

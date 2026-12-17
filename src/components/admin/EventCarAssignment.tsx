@@ -3,7 +3,7 @@ import { EventVehicleGroup } from './EventVehicleGroup'
 import { fetchVehicles } from '../../lib/vehicles'
 import {
   fetchVehiclesForEvent, fetchRideSeats, availableVehicles,
-  fetchEventHasTransport, setEventHasTransport, type RideSeats,
+  fetchEventHasTransport, setEventHasTransport, fetchEventOneWayTransport, setEventOneWayTransport, type RideSeats,
 } from '../../lib/event-vehicles'
 import { fetchRidePartnerTitles } from '../../lib/ride-groups'
 import { t } from '../../i18n'
@@ -43,6 +43,7 @@ export function EventCarAssignment({ event, isAdmin, createdBy }: Props) {
   const [partners, setPartners] = useState<string[]>([])
   const [reload, setReload] = useState(0)
   const [hasTransport, setHasTransport] = useState(true)
+  const [oneWay, setOneWay] = useState(false)
   const [transportErr, setTransportErr] = useState('')
 
 
@@ -81,6 +82,9 @@ export function EventCarAssignment({ event, isAdmin, createdBy }: Props) {
     fetchEventHasTransport(event.id)
       .then(v => { if (!cancelled) setHasTransport(v) })
       .catch(() => { /* fall back to offering transport, the column's own default */ })
+    fetchEventOneWayTransport(event.id)
+      .then(v => { if (!cancelled) setOneWay(v) })
+      .catch(() => { /* fall back to round trips only, the column's own default */ })
     return () => { cancelled = true }
   }, [event.id])
 
@@ -113,6 +117,18 @@ export function EventCarAssignment({ event, isAdmin, createdBy }: Props) {
     }
   }
 
+  // The same, for offering one-way rides.
+  async function toggleOneWay(next: boolean) {
+    setTransportErr('')
+    setOneWay(next)
+    try {
+      await setEventOneWayTransport(event.id, next)
+    } catch {
+      setOneWay(!next)
+      setTransportErr(tp.noTransportFailed)
+    }
+  }
+
   return (
     <div className="space-y-2">
       {isAdmin ? (
@@ -127,10 +143,26 @@ export function EventCarAssignment({ event, isAdmin, createdBy }: Props) {
             <span className="flex-1">{tp.noTransportLabel}</span>
           </label>
           <p className="text-xs text-brand-950/70 font-medium pl-6">{tp.noTransportHint}</p>
+          {hasTransport && (
+            <>
+              <label className="flex items-start gap-2 text-sm text-brand-950 font-medium">
+                <input
+                  type="checkbox"
+                  checked={oneWay}
+                  onChange={e => toggleOneWay(e.target.checked)}
+                  className="accent-brand-900 mt-0.5"
+                />
+                <span className="flex-1">{tp.oneWayLabel}</span>
+              </label>
+              <p className="text-xs text-brand-950/70 font-medium pl-6">{tp.oneWayHint}</p>
+            </>
+          )}
           {transportErr && <p className={`text-xs ${pick(TEXT_ERROR, 'text-red-600 font-semibold')} pl-6`}>{transportErr}</p>}
         </div>
-      ) : !hasTransport && (
+      ) : !hasTransport ? (
         <p className="text-xs text-brand-950 font-medium bg-white/70 rounded-md p-2">{tp.noTransportOn}</p>
+      ) : oneWay && (
+        <p className="text-xs text-brand-950 font-medium bg-white/70 rounded-md p-2">{tp.oneWayOn}</p>
       )}
 
       {!hasTransport ? (

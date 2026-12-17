@@ -236,7 +236,8 @@ or one person (staff or diver) expected on two runs at once.
 
 The same arithmetic backs the diver-facing "N ride seats left" on the
 registration form, via the `event_ride_seats` RPC — `capacity = seats −
-staff`, `claimed` = distinct divers holding a ride anywhere on the run.
+staff`, `claimed` = distinct divers holding a ride anywhere on the run, on
+the busier leg when some ride one way only (see [One-way rides](#one-way-rides)).
 
 **A ride is never a question about the event's kind.** `event_vehicles`
 accepts any event, `event_ride_tally` matches ride days against
@@ -268,6 +269,47 @@ question about the event rather than its kind.
 Turning it off leaves any cars already assigned to the event in place;
 the section says how many are still there, so nothing is silently
 orphaned and switching back on restores what was picked.
+
+### One-way rides
+
+On a longer trip a diver may want the van one way only: driven out and
+home on their own, or the reverse. The **Offer one-way rides** switch, under
+the transport switch in the same vehicle section, writes
+`events.one_way_transport` (off by default). With it on, the register forms
+ask the ride question with four answers: there and back, there only, back
+only, or no ride. The booking keeps `details.transportation` true for any
+ride, so everything that asks "does this diver ride?" keeps working, and adds
+`details.transport_leg`: `'out'` for there only, `'back'` for back only,
+absent for the round trip.
+
+A one-way ride costs the price tier's **one-way transport** price
+(`prices.transport_one_way`, set on **Manage → Price tiers** or the event
+form's new-tier form). Blank charges the round-trip price; 0 makes it
+included. The charge line and the registration PDF name the leg.
+
+Seats are counted **per leg**. `event_ride_seats` returns `claimed_out`
+(round trips and rides there only) and `claimed_back` (round trips and rides
+back only); `claimed` is the busier of the two, so a ride there only and a
+ride back only share one seat. On a run of several days each leg is judged
+on its own worst day. The ride waitlist is decided per leg too: a ride is
+waitlisted when a leg it takes is full. The database drops a `transport_leg`
+on a booking with no ride, when it is neither `'out'` nor `'back'`, and when
+a booking takes a new one on an event that doesn't offer one-way rides;
+`create-registration` prices that booking as a round trip.
+
+Like a round trip, a one-way rider holds their seat on every ride day of the
+run, and is planned on the Logistics board's day for the event. That board
+lists a trip on its first day, so riders back only are planned there with the
+rest; the car planner seats a rider there only and a rider back only in one
+seat, as the tally does, and says how many seats are shared that way. The
+rider lists tag a one-way rider "there only" or "back only".
+
+Turning the switch off leaves existing one-way bookings as they were booked
+and billed: the database keeps a leg a booking already had, and editing that
+booking offers the round trip and the one-way ride it was booked on. Turning
+an admin's **Needs ride** toggle off and on again books the round trip. A
+booking riding one way can be moved only to an event that also offers
+one-way rides.
 
 A ride requested when the run is full is not refused: the booking goes
 through flagged `details.ride_waitlisted`, and every admin gets an "add a

@@ -151,7 +151,7 @@ describe('RegisterPage', () => {
       nitroxCertified: false, deepCertified: false, emergencyName: '', emergencyPhone: '',
       guestEmail: '', guestAgreedTerms: false, gearChoice: null, gearHelpNote: '',
       editedGearItems: null, shoeSize: '', heightCm: '', weightKg: '', roomId: '', roomNotes: '',
-      addonIds: [], needsTransport: null, addNitroxCourse: false, payment: 'bank_transfer',
+      addonIds: [], needsTransport: null, transportLeg: null, addNitroxCourse: false, payment: 'bank_transfer',
       creditCardInvoiceEmail: '', payForEveryone: true, useAccountCredit: true,
       payDepositOnly: false, notes: '',
     })

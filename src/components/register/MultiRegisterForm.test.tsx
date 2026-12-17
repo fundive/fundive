@@ -611,6 +611,36 @@ describe('MultiRegisterForm parent diver picker', () => {
     expect(screen.getByRole('button', { name: /confirm 1 booking/i })).toBeEnabled()
   })
 
+  it('books a ride there only on a trip that offers one-way rides, at the one-way price', async () => {
+    setupFrom([])
+    const user = userEvent.setup()
+    const trip: AppEvent = {
+      ...sampleEvent('e1', 'Green Island'),
+      transport_price: 1200, transport_one_way_price: 600, one_way_transport: true,
+    }
+    render(
+      <MultiRegisterForm
+        events={[trip]}
+        profile={parentProfile} userId="p1"
+        onClose={() => {}} onAllBooked={() => {}}
+      />
+    )
+    await waitFor(() => expect(from).toHaveBeenCalledWith('profiles'))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+
+    expect(screen.getByLabelText(/yes, there and back/i).closest('label')).toHaveTextContent('+TWD 1,200')
+    await user.click(screen.getByLabelText(/ride with the shop there only/i))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    expect(await screen.findByText('Transport (there only)')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /confirm/i }))
+    await waitFor(() => expect(invoke).toHaveBeenCalled())
+    const details = (invoke.mock.calls[0][1] as { body: { details: Record<string, unknown> } }).body.details
+    expect(details.transportation).toBe(true)
+    expect(details.transport_leg).toBe('out')
+  })
+
   it('waitlists a dive\'s ride (still selectable) when its assigned cars are full', async () => {
     setupFrom([])
     rpc.mockImplementation((name: string) =>

@@ -14,6 +14,8 @@ interface Props {
   onChange: (vehicleIds: string[]) => void
   /** Reports the has_transport column the new event row should carry. */
   onTransportChange: (hasTransport: boolean) => void
+  /** Reports the one_way_transport column the new event row should carry. */
+  onOneWayChange?: (oneWay: boolean) => void
 }
 
 /**
@@ -28,10 +30,11 @@ interface Props {
  * update. Off means the registration form asks no diver about a ride, so the
  * car picker has nothing left to pick for and hides.
  */
-export function CreateEventVehiclePicker({ onChange, onTransportChange }: Props) {
+export function CreateEventVehiclePicker({ onChange, onTransportChange, onOneWayChange }: Props) {
   const [vehicles, setVehicles] = useState<Vehicle[]>([])
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [hasTransport, setHasTransport] = useState(true)
+  const [oneWay, setOneWay] = useState(false)
   const [loading, setLoading] = useState(true)
   // Adding a car from here, rather than sending the admin to Manage → Vehicles
   // and back: leaving this page abandons a half-filled event form.
@@ -65,6 +68,11 @@ export function CreateEventVehiclePicker({ onChange, onTransportChange }: Props)
     onTransportChange(hasTransport)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasTransport])
+
+  useEffect(() => {
+    onOneWayChange?.(hasTransport && oneWay)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasTransport, oneWay])
 
   async function addVehicle() {
     const name = newName.trim()
@@ -119,6 +127,20 @@ export function CreateEventVehiclePicker({ onChange, onTransportChange }: Props)
         <span className="flex-1">{tp.noTransportLabel}</span>
       </label>
       <p className="text-xs text-white/60 pl-6">{tp.noTransportHint}</p>
+      {hasTransport && (
+        <>
+          <label className="flex items-start gap-2 text-sm text-white/80 font-medium">
+            <input
+              type="checkbox"
+              checked={oneWay}
+              onChange={e => setOneWay(e.target.checked)}
+              className="accent-brand-900 mt-0.5"
+            />
+            <span className="flex-1">{tp.oneWayLabel}</span>
+          </label>
+          <p className="text-xs text-white/60 pl-6">{tp.oneWayHint}</p>
+        </>
+      )}
       {!hasTransport ? null : loading ? (
         <p className="text-sm text-white/60">{tp.loadingCars}</p>
       ) : (

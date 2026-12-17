@@ -392,6 +392,58 @@ describe('RegisterForm', () => {
     expect(screen.getByLabelText(/yes, i'll ride with the shop/i)).not.toBeDisabled()
   })
 
+  it('offers a ride there only or back only on an event that allows one-way rides, priced and seated per leg', async () => {
+    setupFrom()
+    // The way out is full; the way home has four seats left.
+    rpc.mockImplementation((name: string) =>
+      Promise.resolve(name === 'event_ride_seats'
+        ? { data: [{ capacity: 7, claimed: 7, claimed_out: 7, claimed_back: 3 }], error: null }
+        : { data: 0, error: null }))
+    const user = userEvent.setup()
+    const trip: AppEvent = { ...sampleEvent, one_way_transport: true, transport_one_way_price: 700 }
+    render(
+      <RegisterForm event={trip} profile={sampleProfile} userId="u1"
+        onClose={() => {}} onBooked={() => {}} />
+    )
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+
+    const roundTrip = screen.getByLabelText(/there and back/i)
+    const thereOnly = screen.getByLabelText(/ride with the shop there only/i)
+    const backOnly = screen.getByLabelText(/ride with the shop back only/i)
+    expect(roundTrip.closest('label')).toHaveTextContent('+TWD 1,300')
+    expect(thereOnly.closest('label')).toHaveTextContent('+TWD 700')
+    expect(thereOnly.closest('label')).toHaveTextContent(/join the ride waitlist/i)
+    expect(backOnly.closest('label')).toHaveTextContent(/4 ride seats left/i)
+
+    await user.click(backOnly)
+    await user.click(screen.getByLabelText(/i have all the required gear/i))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    expect(await screen.findByText('Transport (back only)')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /confirm booking/i }))
+
+    await waitFor(() => expect(invoke).toHaveBeenCalledOnce())
+    const details = (invoke.mock.calls[0][1] as { body: { details: Record<string, unknown> } }).body.details
+    expect(details.transportation).toBe(true)
+    expect(details.transport_leg).toBe('back')
+    expect(details.ride_waitlisted).toBe(false)
+  })
+
+  it('asks only the plain ride question where one-way rides are not offered', async () => {
+    setupFrom()
+    const user = userEvent.setup()
+    render(
+      <RegisterForm event={{ ...sampleEvent, transport_one_way_price: 700 }} profile={sampleProfile} userId="u1"
+        onClose={() => {}} onBooked={() => {}} />
+    )
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+
+    expect(screen.getByLabelText(/yes, i'll ride with the shop from the dive shop/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/there only/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/back only/i)).not.toBeInTheDocument()
+  })
+
   it('warns about missing waivers on step 4 without blocking submit', async () => {
     setupFrom() // event_waivers / waiver_signatures default to empty → all required waivers missing
     const user = userEvent.setup()
@@ -1939,6 +1991,39 @@ describe('RegisterForm', () => {
     expect(invoke).not.toHaveBeenCalled()
   })
 
+  it('keeps a one-way ride, and its price, on an edit after the event stops offering them', async () => {
+    setupFrom()
+    const user = userEvent.setup()
+    const existing = {
+      id: 'b-existing', user_id: 'u1', status: 'pending', notes: '',
+      details: {
+        gear: { rent: false }, add_ons: [], transportation: true, transport_leg: 'out',
+        payment_method: 'cash', total: 3000,
+      },
+    } as unknown as Parameters<typeof RegisterForm>[0]['existingBooking']
+    render(
+      <RegisterForm event={{ ...sampleEvent, transport_one_way_price: 700 }} profile={sampleProfile} userId="u1"
+        onClose={() => {}} onBooked={() => {}} existingBooking={existing} />
+    )
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+
+    // The ride it was booked on stays picked, beside the round trip; the other
+    // way is no longer offered.
+    const thereOnly = screen.getByLabelText(/ride with the shop there only/i) as HTMLInputElement
+    expect(thereOnly.checked).toBe(true)
+    expect(thereOnly.closest('label')).toHaveTextContent('+TWD 700')
+    expect(screen.getByLabelText(/there and back/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/back only/i)).not.toBeInTheDocument()
+
+    await user.click(screen.getByLabelText(/i have all the required gear/i))
+    await user.click(screen.getByRole('button', { name: /next/i }))
+    await user.click(screen.getByRole('button', { name: /save changes/i }))
+    await waitFor(() => expect(update).toHaveBeenCalledOnce())
+    const details = (update.mock.calls[0][0] as { details: Record<string, unknown> }).details
+    expect(details.transport_leg).toBe('out')
+  })
+
   it('admin "register on behalf of": submits target_user_id and runs as authed (no email/password)', async () => {
     setupFrom()
     const onBooked = vi.fn()
@@ -2609,7 +2694,7 @@ describe('RegisterForm resume draft', () => {
       emergencyName: '', emergencyPhone: '', guestEmail: '', guestAgreedTerms: false,
       gearChoice: null, gearHelpNote: '', editedGearItems: null,
       shoeSize: '', heightCm: '', weightKg: '',
-      roomId: '', roomNotes: '', addonIds: [], needsTransport: null, addNitroxCourse: false,
+      roomId: '', roomNotes: '', addonIds: [], needsTransport: null, transportLeg: null, addNitroxCourse: false,
       payment: 'bank_transfer', creditCardInvoiceEmail: '',
       payForEveryone: true, useAccountCredit: true, payDepositOnly: false, notes: '',
       ...over,
@@ -3055,7 +3140,7 @@ describe('RegisterForm guest captcha freshness', () => {
       guestEmail: 'back@diver.test', guestAgreedTerms: true,
       gearChoice: null, gearHelpNote: '', editedGearItems: null,
       shoeSize: '', heightCm: '', weightKg: '',
-      roomId: '', roomNotes: '', addonIds: [], needsTransport: null, addNitroxCourse: false,
+      roomId: '', roomNotes: '', addonIds: [], needsTransport: null, transportLeg: null, addNitroxCourse: false,
       payment: 'bank_transfer', creditCardInvoiceEmail: '',
       payForEveryone: false, useAccountCredit: false, payDepositOnly: false, notes: '',
     })

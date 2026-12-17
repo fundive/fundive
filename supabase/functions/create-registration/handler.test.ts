@@ -66,11 +66,13 @@ interface MockOpts {
   eventPriceId?: string | null
   eventDiveDays?: number
   eventHasTransport?: boolean
+  eventOneWayTransport?: boolean
   /** The event bundles gear (or needs none), so no gear reaches the price. */
   eventGearIncluded?: boolean
   priceStartingAt?: number
   priceDeposit?: number
   priceTransport?: number
+  priceTransportOneWay?: number | null
   /** The payment_methods row the posted payment_method key resolves to. The
    *  surcharge is read from here, never from the request. */
   paymentMethodSurcharge?: number
@@ -138,6 +140,7 @@ function makeDeps(opts: MockOpts = {}): { deps: Deps; captured: CapturedWrites }
             price: opts.eventPriceId ?? null,
             dive_days: opts.eventDiveDays ?? 1,
             has_transport: opts.eventHasTransport ?? true,
+            one_way_transport: opts.eventOneWayTransport ?? false,
             gear_included: opts.eventGearIncluded ?? false,
             ...(opts.eventPast
               ? { start_date: '2020-01-01', end_date: '2020-01-03', course_days: ['2020-01-01', '2020-01-02'] }
@@ -166,6 +169,7 @@ function makeDeps(opts: MockOpts = {}): { deps: Deps; captured: CapturedWrites }
             starting_at: opts.priceStartingAt ?? 0,
             deposit_amount: opts.priceDeposit ?? 0,
             transport: opts.priceTransport ?? 0,
+            transport_one_way: opts.priceTransportOneWay ?? null,
           }
         default:           return null
       }
@@ -1184,6 +1188,52 @@ describe('handleRegistration — email behavior', () => {
     const details = captured.bookingInsert[0].details as { transportation: boolean; total: number }
     expect(details.transportation).toBe(true)
     expect(details.total).toBe(4000)
+  })
+
+  describe('one-way rides', () => {
+    const ride = async (opts: Parameters<typeof makeDeps>[0], details: Record<string, unknown>) => {
+      const { deps, captured } = makeDeps({ eventPriceId: 'p1', priceStartingAt: 3200, priceTransport: 800, ...opts })
+      await handleRegistration(postJson({
+        ...goodBody,
+        email:    'g@example.com',
+        password: 'hunter2hunter2',
+        turnstile_token: 'tk',
+        details:  { total: 0, ...details },
+      }), deps)
+      return captured.bookingInsert[0].details as {
+        transportation: boolean; transport_leg?: string; total: number
+        charges: Array<{ kind: string; label: string; amount: number }>
+      }
+    }
+
+    it("bills a one-way ride at the tier's one-way price and names the leg", async () => {
+      const d = await ride({ eventOneWayTransport: true, priceTransportOneWay: 500 }, { transportation: true, transport_leg: 'back' })
+      expect(d.transport_leg).toBe('back')
+      expect(d.total).toBe(3700)
+      expect(d.charges.find(c => c.kind === 'transport')).toMatchObject({ amount: 500, label: 'Transport (back only)' })
+    })
+
+    it('bills a one-way ride at the round-trip price when the tier sets no one-way price', async () => {
+      const d = await ride({ eventOneWayTransport: true, priceTransportOneWay: null }, { transportation: true, transport_leg: 'out' })
+      expect(d.transport_leg).toBe('out')
+      expect(d.total).toBe(4000)
+    })
+
+    it('treats a leg on an event that offers no one-way rides as the round trip', async () => {
+      const d = await ride({ eventOneWayTransport: false, priceTransportOneWay: 500 }, { transportation: true, transport_leg: 'out' })
+      expect(d.transport_leg).toBeUndefined()
+      expect(d.total).toBe(4000)
+      expect(d.charges.find(c => c.kind === 'transport')?.label).toBe('Transport')
+    })
+
+    it('drops a leg sent without a ride, or one that is neither way', async () => {
+      const none = await ride({ eventOneWayTransport: true, priceTransportOneWay: 500 }, { transportation: false, transport_leg: 'out' })
+      expect(none.transport_leg).toBeUndefined()
+      expect(none.total).toBe(3200)
+      const odd = await ride({ eventOneWayTransport: true, priceTransportOneWay: 500 }, { transportation: true, transport_leg: 'sideways' })
+      expect(odd.transport_leg).toBeUndefined()
+      expect(odd.total).toBe(4000)
+    })
   })
 
   it("recomputes details.deposit (face + the method's surcharge) from the catalog", async () => {

@@ -30,6 +30,8 @@ export function AdminNewEventPage() {
   // Whether the shop drives anybody to these events at all — off for a dry
   // course, which then asks no diver about a ride.
   const [hasTransport, setHasTransport] = useState(true)
+  // Whether divers may also book a ride there only or back only.
+  const [oneWayTransport, setOneWayTransport] = useState(false)
   const [rule, setRule] = useState<RecurrenceRule | null>(null)
   const [seriesLabel, setSeriesLabel] = useState('')
 
@@ -43,6 +45,7 @@ export function AdminNewEventPage() {
         label: seriesLabel,
         vehicleIds,
         hasTransport,
+        oneWayTransport,
         createdBy: profile?.id ?? null,
       })
       eventIds = result.eventIds
@@ -79,7 +82,7 @@ export function AdminNewEventPage() {
             {/* Every kind, not dives only: cars attach to any event — the shop
                 drives Open Water students out to their shore days — and the
                 switch that says an event carries nobody lives in here. */}
-            <CreateEventVehiclePicker onChange={setVehicleIds} onTransportChange={setHasTransport} />
+            <CreateEventVehiclePicker onChange={setVehicleIds} onTransportChange={setHasTransport} onOneWayChange={setOneWayTransport} />
             <RecurrenceFields
               anchor={seriesAnchor(form)}
               onChange={(next, label) => { setRule(next); setSeriesLabel(label) }}

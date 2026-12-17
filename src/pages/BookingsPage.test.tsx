@@ -214,6 +214,28 @@ describe('BookingsPage', () => {
     expect(screen.getByText(`— ${shown}`)).toBeInTheDocument()
   })
 
+  // A one-way ride says which way; the round trip reads as before.
+  it.each([
+    [{ transportation: true, transport_leg: 'out' }, '— There only'],
+    [{ transportation: true, transport_leg: 'back' }, '— Back only'],
+  ])('names the leg of a one-way ride in the breakdown (%o)', async (ride, shown) => {
+    useAuthMock.mockReturnValue({ user: { id: 'u1' } })
+    from.mockImplementation((table: string) => table === 'bookings'
+      ? mockQueryBuilder({
+          data: [{ id: 'b1', user_id: 'u1', event_id: 'd1', status: 'pending', notes: null, created_at: new Date().toISOString(), details: { total: 2800, ...ride }, refund_requested_at: null }],
+        })
+      : mockQueryBuilder({ data: [] }))
+    fetchEventsForBookings.mockResolvedValue(new Map<string, AppEvent>([
+      ['d1', ev({ id: 'd1', type: 'dive', title: 'Kenting Dive', start_time: future() })],
+    ]))
+
+    const user = userEvent.setup()
+    renderWithRouter(<BookingsPage />)
+    await user.click(await screen.findByText('Kenting Dive'))
+    expect(screen.getByText('Transportation')).toBeInTheDocument()
+    expect(screen.getByText(shown)).toBeInTheDocument()
+  })
+
   it('renders a fallback label when the event no longer exists', async () => {
     useAuthMock.mockReturnValue({ user: { id: 'u1' } })
     from.mockReturnValue(mockQueryBuilder({

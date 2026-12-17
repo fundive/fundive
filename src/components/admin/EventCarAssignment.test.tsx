@@ -7,7 +7,10 @@ import type { EventVehicle, Vehicle } from '../../types/database'
 const {
   fetchVehicles, fetchVehiclesForEvent, fetchRideSeats,
   fetchEventHasTransport, setEventHasTransport, fetchRidePartnerTitles,
+  fetchEventOneWayTransport, setEventOneWayTransport,
 } = vi.hoisted(() => ({
+  fetchEventOneWayTransport: vi.fn(),
+  setEventOneWayTransport: vi.fn(),
   fetchVehicles: vi.fn(),
   fetchVehiclesForEvent: vi.fn(),
   fetchRideSeats: vi.fn(),
@@ -25,6 +28,8 @@ vi.mock('../../lib/event-vehicles', async (orig) => ({
   fetchRideSeats: (...a: unknown[]) => fetchRideSeats(...a),
   fetchEventHasTransport: (...a: unknown[]) => fetchEventHasTransport(...a),
   setEventHasTransport: (...a: unknown[]) => setEventHasTransport(...a),
+  fetchEventOneWayTransport: (...a: unknown[]) => fetchEventOneWayTransport(...a),
+  setEventOneWayTransport: (...a: unknown[]) => setEventOneWayTransport(...a),
 }))
 vi.mock('../../lib/ride-groups', () => ({
   fetchRidePartnerTitles: (...a: unknown[]) => fetchRidePartnerTitles(...a),
@@ -46,6 +51,8 @@ beforeEach(() => {
   fetchRideSeats.mockResolvedValue({ capacity: 7, claimed: 0, available: 7, seats: 7, staff: 0 })
   fetchEventHasTransport.mockResolvedValue(true)
   setEventHasTransport.mockResolvedValue(undefined)
+  fetchEventOneWayTransport.mockResolvedValue(false)
+  setEventOneWayTransport.mockResolvedValue(undefined)
   fetchRidePartnerTitles.mockResolvedValue([])
 })
 
@@ -54,6 +61,39 @@ describe('EventCarAssignment', () => {
     render(<EventCarAssignment event={event} isAdmin createdBy="admin-1" />)
     expect(await screen.findByRole('group', { name: /assigned cars/i })).toBeInTheDocument()
     expect((screen.getByLabelText(/transport not needed/i) as HTMLInputElement).checked).toBe(false)
+  })
+
+  it('offers one-way rides at a tick, and saves it to the event', async () => {
+    const user = userEvent.setup()
+    render(<EventCarAssignment event={event} isAdmin createdBy="admin-1" />)
+    const oneWay = await screen.findByLabelText(/offer one-way rides/i)
+    expect((oneWay as HTMLInputElement).checked).toBe(false)
+    await user.click(oneWay)
+    expect(setEventOneWayTransport).toHaveBeenCalledWith('ev1', true)
+    expect((oneWay as HTMLInputElement).checked).toBe(true)
+  })
+
+  it('rolls the one-way tick back when the write fails', async () => {
+    setEventOneWayTransport.mockRejectedValue(new Error('rls'))
+    const user = userEvent.setup()
+    render(<EventCarAssignment event={event} isAdmin createdBy="admin-1" />)
+    const oneWay = await screen.findByLabelText(/offer one-way rides/i)
+    await user.click(oneWay)
+    await waitFor(() => expect((oneWay as HTMLInputElement).checked).toBe(false))
+    expect(screen.getByText(/could not save that/i)).toBeInTheDocument()
+  })
+
+  it('asks nothing about one-way rides on an event that carries nobody', async () => {
+    fetchEventHasTransport.mockResolvedValue(false)
+    render(<EventCarAssignment event={event} isAdmin createdBy="admin-1" />)
+    await waitFor(() => expect((screen.getByLabelText(/transport not needed/i) as HTMLInputElement).checked).toBe(true))
+    expect(screen.queryByLabelText(/offer one-way rides/i)).not.toBeInTheDocument()
+  })
+
+  it('tells staff when the event offers one-way rides', async () => {
+    fetchEventOneWayTransport.mockResolvedValue(true)
+    render(<EventCarAssignment event={event} isAdmin={false} createdBy="staff-1" />)
+    expect(await screen.findByText(/may book a ride there only or back only/i)).toBeInTheDocument()
   })
 
   it('switches transport off and withdraws the car picker with it', async () => {

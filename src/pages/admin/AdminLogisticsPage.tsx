@@ -499,10 +499,13 @@ export function AdminLogisticsPage() {
       events: members.map(g => ({ id: g.event.id, title: eventTitle(g.event) })),
       // Only seated divers hold a seat, so only they get planned into a car —
       // a waitlisted diver isn't given van space they may never use.
+      // A one-way rider carries their leg, so the planner can sit a ride there
+      // only and a ride back only in one seat, as event_ride_seats counts them.
       divers: members.flatMap(g => splitByTransport(partitionByWaitlist(g.rows).seated).needsRide.map((r): Rider => ({
         id: r.profile?.id ?? r.booking.id,
         name: personName(r.profile?.name) || tp.noProfile,
         kind: 'diver',
+        leg: (r.booking.details as BookingDetails | undefined)?.transport_leg,
       }))),
       staff: members.flatMap(g => g.staff.map((s): Rider => ({
         id: s.profile?.id ?? s.dutyId,

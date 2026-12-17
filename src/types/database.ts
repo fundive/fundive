@@ -48,6 +48,10 @@ export interface BookingDetails {
    *  booking. */
   discount_requests?: string[]
   transportation?: boolean
+  /** With transportation true on an event offering one-way rides: 'out' rides
+   *  there only, 'back' rides back only. Absent means the round trip. The
+   *  database drops it anywhere else (bookings_set_ride_waitlist). */
+  transport_leg?: TransportLeg
   /** True when the diver opted into a shop ride while the assigned cars were
    *  already full — the ride booking stands but lands on a ride waitlist, and
    *  admins are notified (notify_admins_ride_waitlist trigger). */
@@ -344,7 +348,9 @@ export interface Database {
       // registration form can read it as a plain diver.
       event_ride_seats: {
         Args: { p_event_id: string }
-        Returns: Array<{ seats: number; staff: number; capacity: number; claimed: number }>
+        // claimed is the busier leg; claimed_out and claimed_back count the
+        // riders each way (20261219100000_one_way_transport.sql).
+        Returns: Array<{ seats: number; staff: number; capacity: number; claimed: number; claimed_out: number; claimed_back: number }>
       }
       // Both defined in 20260912100000_event_discounts.sql.
       // `request` records a diver (or an admin, on their behalf) asking for one
@@ -1899,6 +1905,7 @@ export interface Database {
            *  held at the shop (20260821000000). The registration form then
            *  puts no ride question and the event takes no cars. */
           has_transport: boolean
+          one_way_transport: boolean
           /** False when nobody registered for this event scuba dives —
            *  EFR/CPR, an equipment class, a BBQ (20260925100000). The logistics
            *  board counts those registrants as non-divers. Means "no scuba",
@@ -1948,6 +1955,7 @@ export interface Database {
           course_days?: string[] | null
           is_private?: boolean
           has_transport?: boolean
+          one_way_transport?: boolean
           involves_scuba?: boolean
           is_boat_dive?: boolean | null
           is_trip?: boolean | null
@@ -2129,6 +2137,9 @@ export interface Database {
           /** Per-tier transportation surcharge in the shop currency. NULL or 0 means
            *  transportation is bundled into the base price. */
           transport: number | null
+          /** One-way transport price, on events that offer one-way rides. NULL
+           *  means the same as transport (20261219100000). */
+          transport_one_way: number | null
         }
         Insert: {
           id: string
@@ -2136,6 +2147,7 @@ export interface Database {
           starting_at?: number | null
           deposit_amount?: number | null
           transport?: number | null
+          transport_one_way?: number | null
         }
         Update: Partial<Database['public']['Tables']['prices']['Insert']>
         Relationships: []
@@ -3078,6 +3090,9 @@ export type TrustedPartnerRow = Database['public']['Tables']['trusted_partners']
 export type TrustedPartnerInsert = Database['public']['Tables']['trusted_partners']['Insert']
 export type TrustedPartner = Database['public']['Functions']['list_trusted_partners']['Returns'][number]
 export type EventRow = Database['public']['Tables']['events']['Row']
+
+/** Which way a one-way ride goes: 'out' is there only, 'back' is back only. */
+export type TransportLeg = 'out' | 'back'
 export type EventSeries = Database['public']['Tables']['event_series']['Row']
 export type EOPrice = Database['public']['Tables']['prices']['Row']
 export type EORoom = Database['public']['Tables']['rooms']['Row']
@@ -3244,6 +3259,10 @@ export interface AppEvent {
    *  0 means transportation is bundled into the base price; the registration
    *  form hides the opt-in checkbox in that case. */
   transport_price: number | null
+  /** One-way transport price from prices.transport_one_way, falling back to
+   *  transport_price when the tier sets none. Only asked on an event with
+   *  one_way_transport. */
+  transport_one_way_price: number | null
   currency: string
   /** Gating flags computed from the event_rooms / event_addons junctions. */
   has_rooms: boolean
@@ -3274,6 +3293,9 @@ export interface AppEvent {
    *  form then puts no ride question at all and no car is assigned. True for
    *  everything else, including the courses that do travel to open water. */
   has_transport: boolean
+  /** Admin-set: divers may book a ride there only or back only, as well as the
+   *  round trip. Only meaningful with has_transport. */
+  one_way_transport: boolean
   /** Dive-only, independent of is_trip: this dive is a boat dive. */
   is_boat_dive?: boolean
   /** Dive-only, independent of is_boat_dive: surfaced under Scheduled Trips. */

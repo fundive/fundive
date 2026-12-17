@@ -23,7 +23,9 @@ import { fetchActivePaymentMethods } from '../../lib/payment-methods'
 import { fetchCreditsForUser, openCreditBalance, applyCreditToBooking } from '../../lib/credits'
 import { invokeWithRetry, edgeErrorMessage } from '../../lib/edge-invoke'
 import { readSignupFailure } from '../../lib/signup-errors'
-import { fetchRideSeats, canRequestRide, type RideSeats } from '../../lib/event-vehicles'
+import { fetchRideSeats, type RideSeats } from '../../lib/event-vehicles'
+import { heldLegs, offeredRides, rideOpenFor, transportDetails, transportPriceFor } from '../../lib/transport-choice'
+import { TransportQuestion } from './TransportQuestion'
 import { missingWaivers, fetchEventWaiverOverrides, fetchDiverSignatures, fetchWaivers } from '../../lib/waivers'
 import { WaiverSignDialog } from '../waivers/WaiverSignDialog'
 import type { WaiverDef } from '../../config/waivers'
@@ -48,7 +50,7 @@ import {
   clearRegistrationDraft,
   type RegistrationDraft,
 } from '../../lib/registration-draft'
-import type { AppEvent, Booking, BookingDetails, CancellationPolicy, Database, Discount, EOAddon, EORoom, NondiverOption, PaymentMethod as PaymentMethodRow, Profile } from '../../types/database'
+import type { AppEvent, Booking, BookingDetails, CancellationPolicy, Database, Discount, EOAddon, EORoom, NondiverOption, PaymentMethod as PaymentMethodRow, Profile, TransportLeg } from '../../types/database'
 import { formatMoney, listedPrice, priceWithListed } from '../../lib/money'
 
 type ProfileUpdate = Database['public']['Tables']['profiles']['Update']
@@ -614,6 +616,11 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   const [needsTransport, setNeedsTransport] = useState<boolean | null>(
     initialDetails?.transportation ?? null
   )
+  // With a ride on an event offering one-way rides: 'out' is there only, 'back'
+  // back only, null the round trip.
+  const [transportLeg, setTransportLeg] = useState<TransportLeg | null>(
+    initialDetails?.transportation === true ? initialDetails.transport_leg ?? null : null
+  )
   // Ride-seat tally from the cars assigned to this dive — gates the "I need a
   // ride" option when the assigned fleet is full. null until loaded.
   const [rideSeats, setRideSeats] = useState<RideSeats | null>(null)
@@ -845,7 +852,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
       gearChoice, gearHelpNote, editedGearItems,
       shoeSize, heightCm, weightKg,
       roomId, roomNotes, addonIds: Array.from(addonIds),
-      needsTransport, addNitroxCourse,
+      needsTransport, transportLeg, addNitroxCourse,
       payment, creditCardInvoiceEmail, payForEveryone, useAccountCredit, payDepositOnly,
       notes,
     }
@@ -857,7 +864,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
     nitroxCertified, deepCertified, emergencyName, emergencyPhone,
     guestEmail, guestAgreedTerms, gearChoice, gearHelpNote, editedGearItems,
     shoeSize, heightCm, weightKg, roomId, roomNotes, addonIds,
-    needsTransport, addNitroxCourse, payment, creditCardInvoiceEmail,
+    needsTransport, transportLeg, addNitroxCourse, payment, creditCardInvoiceEmail,
     payForEveryone, useAccountCredit, payDepositOnly, notes,
   ])
 
@@ -896,6 +903,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
     setRoomNotes(d.roomNotes)
     setAddonIds(new Set(d.addonIds))
     setNeedsTransport(d.needsTransport)
+    setTransportLeg(d.transportLeg)
     setAddNitroxCourse(d.addNitroxCourse)
     setPayment(d.payment)
     setCreditCardInvoiceEmail(d.creditCardInvoiceEmail)
@@ -1070,21 +1078,17 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
   // the methods load, and 0 for a method that carries none.
   const selectedMethod = paymentMethods?.find(m => m.key === payment) ?? null
   const paymentSurcharge = surchargeRateFor(selectedMethod)
-  // Transport pricing comes from the linked prices row. NULL or 0 means
-  // it's bundled into the base price — the form hides the opt-in checkbox
-  // and the cost calc skips the surcharge entirely.
-  const transportSurcharge = event.transport_price ?? 0
-  const transportIncluded = transportSurcharge <= 0
-  const transportCost = !transportIncluded && needsTransport === true ? transportSurcharge : 0
-  // Gate the ride opt-in on assigned-car seats. Fail open while loading (null).
-  // A diver editing a booking that already holds a ride keeps the option.
-  const rideAllowed = rideSeats == null
-    ? true
-    : canRequestRide({
-      capacity: rideSeats.capacity,
-      claimed: rideSeats.claimed,
-      alreadyHasRide: initialDetails?.transportation === true,
-    })
+  // Transport pricing comes from the linked prices row: the round-trip price,
+  // or the one-way price for a one-way ride. NULL or 0 means it's bundled into
+  // the base price, and the cost calc skips the surcharge entirely.
+  const rideOptions = offeredRides(event, initialDetails)
+  const rideLeg = rideOptions.includes(transportLeg) ? transportLeg : null
+  const transportCost = needsTransport === true ? transportPriceFor(event, rideLeg) : 0
+  // Gate the ride opt-in on assigned-car seats, on the legs the ride takes.
+  // Fail open while loading (null). A diver editing a booking that already
+  // holds those legs keeps the option.
+  const heldRideLegs = heldLegs(initialDetails)
+  const rideAllowed = rideOpenFor(rideSeats, rideLeg, heldRideLegs)
   // The diver opted into a ride with no free seat left → a ride-waitlist
   // request. The booking still goes through; the shop is notified to add a car.
   // What we send is only what we show them: the DB recomputes the flag on insert
@@ -1230,6 +1234,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
           })
         : [],
       transport: transportCost,
+      transportLeg: rideLeg,
       nitroxCourse: money.nitroxCourse ? shopPricing.nitroxCourseFee : 0,
       surcharge: paymentSurcharge > 0 && selectedMethod
         ? {
@@ -1354,7 +1359,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
       add_ons: showAddons ? [...addonIds] : [],
       nondiver_option: nondiverRef(participant),
       discount_requests: [...discountIds],
-      transportation: needsTransport === true,
+      ...transportDetails(needsTransport, rideLeg, rideOptions),
       ride_waitlisted: rideWaitlisted,
       payment_method: payment,
       credit_card_invoice_email: selectedMethod?.collects_invoice_email && creditCardInvoiceEmail.trim()
@@ -2323,45 +2328,17 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
           )}
 
           {event.has_transport && (
-          <fieldset className="space-y-2">
-            <legend className="text-sm font-semibold text-brand-900">{t.register.transport.legend}</legend>
-            <label className="flex gap-2 text-sm font-medium items-start text-brand-950">
-              <input type="radio" name="transport" checked={needsTransport === true} onChange={() => setNeedsTransport(true)} className="accent-brand-900 mt-1" />
-              <span className="flex-1">
-                <span className="block">{t.register.transport.yesSolo}</span>
-                {!transportIncluded && transportSurcharge > 0 && (
-                  <span className="block text-xs text-brand-950 font-medium">{t.register.transport.surcharge(formatMoney(transportSurcharge, event.currency))}</span>
-                )}
-                {transportIncluded && rideAllowed && (
-                  <span className="block text-xs text-brand-950 font-medium">{t.register.transport.included}</span>
-                )}
-                {rideAllowed && rideSeats != null && rideSeats.capacity > 0 && (
-                  <span className="block text-xs text-brand-950/70 font-medium">
-                    {t.register.transport.seatsLeft(rideSeats.available)}
-                  </span>
-                )}
-                {!rideAllowed && (
-                  <span className={`block text-xs font-semibold ${rideWaitlisted ? 'text-amber-700' : 'text-brand-950/70'}`}>
-                    {rideSeats != null && rideSeats.capacity > 0
-                      ? t.register.transport.rideFullSolo
-                      : t.register.transport.rideNotSetup}{' '}
-                    {rideWaitlisted
-                      ? t.register.transport.waitlistedSolo
-                      : t.register.transport.selectToWaitlist}
-                  </span>
-                )}
-              </span>
-            </label>
-            <label className="flex gap-2 text-sm text-brand-950 font-medium items-start">
-              <input type="radio" name="transport" checked={needsTransport === false} onChange={() => setNeedsTransport(false)} className="accent-brand-900 mt-1" />
-              <span className="flex-1">
-                <span className="block">{t.register.transport.noSolo}</span>
-                <span className="block text-xs text-brand-950 font-medium">
-                  {t.register.transport.noSoloDetail}
-                </span>
-              </span>
-            </label>
-          </fieldset>
+            <TransportQuestion
+              name="transport"
+              event={event}
+              needsTransport={needsTransport}
+              leg={rideLeg}
+              rides={rideOptions}
+              onChange={(needs, leg) => { setNeedsTransport(needs); setTransportLeg(leg) }}
+              seats={rideSeats}
+              held={heldRideLegs}
+              variant="solo"
+            />
           )}
 
           {showNitroxAddon && (

@@ -65,10 +65,12 @@ interface PriceFormState {
   // Per-event room options live in the event_rooms junction table. prices
   // no longer carries a room_options column.
   transport: string
+  // One-way rides, on events that offer them; blank is the round-trip price.
+  transport_one_way: string
 }
 
 const EMPTY_PRICE_FORM: PriceFormState = {
-  admin_title: '', price: '', starting_at: '', deposit_amount: '', transport: '',
+  admin_title: '', price: '', starting_at: '', deposit_amount: '', transport: '', transport_one_way: '',
 }
 
 // Sub-form state for inline rooms / addons / trip_templates inserts.
@@ -353,6 +355,7 @@ export function EventForm({ mode, initial, onSubmit, onCancel, submitLabel, rend
         starting_at: priceForm.starting_at ? Number(priceForm.starting_at) : null,
         deposit_amount: priceForm.deposit_amount ? Number(priceForm.deposit_amount) : null,
         transport: priceForm.transport ? Number(priceForm.transport) : null,
+        transport_one_way: priceForm.transport_one_way !== '' ? Number(priceForm.transport_one_way) : null,
       }
       const { error: insErr } = await supabase.from('prices').insert(payload as never)
       if (insErr) throw insErr
@@ -677,6 +680,9 @@ export function EventForm({ mode, initial, onSubmit, onCancel, submitLabel, rend
             </div>
             <Field label={ef.transportField(CUR)}>
               <Input type="number" value={priceForm.transport} onChange={v => setPriceForm(f => ({ ...f, transport: v }))} />
+            </Field>
+            <Field label={ef.transportOneWayField(CUR)}>
+              <Input type="number" value={priceForm.transport_one_way} onChange={v => setPriceForm(f => ({ ...f, transport_one_way: v }))} />
             </Field>
             {priceError && (
               <p className={ERROR_NOTE}>{priceError}</p>

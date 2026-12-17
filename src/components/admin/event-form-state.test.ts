@@ -48,6 +48,7 @@ function baseRow(overrides: Partial<EventRow> = {}): EventRow {
     site_id: null,
     series_id: null,
     has_transport: true,
+    one_way_transport: false,
     involves_scuba: true,
     is_boat_dive: null,
     is_trip: null,

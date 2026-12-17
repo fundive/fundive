@@ -45,6 +45,8 @@ export interface RegistrationDraft {
   roomNotes: string
   addonIds: string[]
   needsTransport: boolean | null
+  /** A one-way ride's leg; null is the round trip (or no ride). */
+  transportLeg: 'out' | 'back' | null
   addNitroxCourse: boolean
   // Step 4 — payment
   payment: string
@@ -198,6 +200,7 @@ function normalizeDraft(v: Partial<RegistrationDraft>): RegistrationDraft {
     roomNotes: str(v.roomNotes),
     addonIds: Array.isArray(v.addonIds) ? v.addonIds.filter(x => typeof x === 'string') : [],
     needsTransport: typeof v.needsTransport === 'boolean' ? v.needsTransport : null,
+    transportLeg: v.transportLeg === 'out' || v.transportLeg === 'back' ? v.transportLeg : null,
     addNitroxCourse: bool(v.addNitroxCourse),
     payment: str(v.payment),
     creditCardInvoiceEmail: str(v.creditCardInvoiceEmail),

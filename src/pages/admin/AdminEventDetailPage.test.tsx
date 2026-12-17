@@ -162,6 +162,29 @@ describe('AdminEventDetailPage', () => {
     expect(await screen.findByText(/Non-diver: Snorkeler/)).toBeInTheDocument()
   })
 
+  it('says which way a one-way rider rides on the expanded card', async () => {
+    fetchEventsForBookings.mockResolvedValue(new Map([
+      ['dive_x', { id: 'dive_x', type: 'dive', title: 'Kenting', start_time: new Date().toISOString(), end_time: null, currency: 'TWD' }],
+    ]))
+    const bookings = [{
+      id: 'b1', user_id: 'u1', status: 'confirmed', created_at: '2026-04-20',
+      event_id: 'dive_x', notes: null, refund_requested_at: null,
+      details: { gear: { rent: false }, transportation: true, transport_leg: 'back' },
+    }]
+    const profiles = [{ id: 'u1', name: 'Ada Lovelace', contact_method: null, contact_id: null }]
+    from.mockImplementation((table: string) => {
+      if (table === 'bookings') return mockQueryBuilder({ data: bookings })
+      if (table === 'profiles') return mockQueryBuilder({ data: profiles })
+      return mockQueryBuilder({ data: [] })
+    })
+
+    const user = userEvent.setup()
+    renderAt('/admin/events/dive_x')
+    await screen.findByText('Ada Lovelace')
+    await user.click(screen.getByRole('button', { expanded: false, name: /Ada Lovelace/ }))
+    expect(await screen.findByText(/Needs ride back only/)).toBeInTheDocument()
+  })
+
   it('shows the registrant’s diver category beside their name', async () => {
     fetchEventsForBookings.mockResolvedValue(new Map([
       ['dive_x', { id: 'dive_x', type: 'dive', title: 'Kenting', start_time: new Date().toISOString(), end_time: null, currency: 'TWD' }],

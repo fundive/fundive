@@ -51,6 +51,18 @@ describe('transportHeadcount', () => {
   })
 })
 
+describe('one-way rides on the day board', () => {
+  it('needs a ride whichever way the diver rides', () => {
+    const leg = (id: string, transport_leg?: 'out' | 'back') => ({
+      booking: { id, event_id: 'trip', details: { transportation: true, transport_leg } } as unknown as Booking,
+      profile: { id } as unknown as Profile,
+    })
+    const rows = [leg('p1'), leg('p2', 'out'), leg('p3', 'back')]
+    expect(splitByTransport(rows).needsRide.map(r => r.profile.id)).toEqual(['p1', 'p2', 'p3'])
+    expect(transportHeadcount(rows)).toEqual({ needsRide: 3, selfTransport: 0, unspecified: 0 })
+  })
+})
+
 describe('partitionByWaitlist', () => {
   const statusRow = (id: string, status: string) => ({
     booking: { id, status } as unknown as Booking,
