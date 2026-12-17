@@ -7,7 +7,7 @@
 # with the repo — every fork and CI run gets it, with no per-machine setup.
 export DO_NOT_TRACK := 1
 
-.PHONY: help dev studio mail start stop status reset diff test test-only security scenario preflight check-edge lint lint-fix typecheck
+.PHONY: help dev studio mail functions-env start stop status reset diff test test-only security scenario preflight check-edge lint lint-fix typecheck
 
 # The local Supabase stack names its Docker containers supabase_<svc>_<project_id>,
 # so derive the prefix from config.toml — a fork only changes project_id there.
@@ -60,10 +60,18 @@ REQUIRE_LOCAL = \
 	fi
 
 # The edge functions the stack serves read supabase/functions/.env, which is
-# gitignored: a first start copies it from the template (local mail to Mailpit).
+# gitignored: whatever boots the stack copies it from the template first (local
+# mail to Mailpit). The functions read it only as they start, so a copy made
+# while the stack is already up needs a restart to take effect.
 FUNCTIONS_ENV := supabase/functions/.env
-start:
-	@[ -f $(FUNCTIONS_ENV) ] || { cp $(FUNCTIONS_ENV).example $(FUNCTIONS_ENV) && echo "Created $(FUNCTIONS_ENV) from $(FUNCTIONS_ENV).example"; }
+functions-env:
+	@if [ ! -f $(FUNCTIONS_ENV) ]; then \
+	  cp $(FUNCTIONS_ENV).example $(FUNCTIONS_ENV) && echo "Created $(FUNCTIONS_ENV) from $(FUNCTIONS_ENV).example"; \
+	  if docker ps --format '{{.Names}}' | grep -qx supabase_edge_runtime_$(PROJECT_ID); then \
+	    echo "The stack is already running: restart it (make stop && make start) so the edge functions read it."; \
+	  fi; \
+	fi
+start: functions-env
 	@npm run db:start
 stop:       ; @npm run db:stop
 status:     ; @npm run db:status
@@ -110,7 +118,7 @@ typecheck:  ; @npx tsc -b
 check-edge: ; @bash scripts/check-edge.sh
 
 
-dev:
+dev: functions-env
 	@if ! docker ps --format '{{.Names}}' | grep -q supabase_db_$(PROJECT_ID); then \
 	  echo "Local supabase stack not running — starting it first…"; \
 	  npm run db:start; \

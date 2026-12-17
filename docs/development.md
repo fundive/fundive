@@ -119,7 +119,8 @@ stack, at `http://127.0.0.1:64421/functions/v1/<name>`; there is nothing else to
 run.
 
 They read their settings from `supabase/functions/.env`, which is gitignored.
-The first `make start` creates it from `supabase/functions/.env.example`:
+`make start` (or `make dev`, which starts the stack when it is down) creates it
+from `supabase/functions/.env.example`:
 
 - **Mail goes to Mailpit.** `SMTP_HOST=inbucket` sends every email a function
   writes, PDF attachments included, to Mailpit at http://127.0.0.1:64424
