@@ -13,7 +13,7 @@
 // Returns: 200 { ok: true, sent, recipients }
 
 import { createClient } from "jsr:@supabase/supabase-js@2.103.2"
-import nodemailer from "npm:nodemailer@6.9.14"
+import { mailTransport } from "../_shared/mail-transport.ts"
 import { corsOk, jsonResponse, safeError, bearerToken } from "../_shared/responses.ts"
 import { buildCancellationEmail } from "../_shared/event-cancellation-email.ts"
 import { siteConfig } from "../_shared/config.ts"
@@ -81,10 +81,7 @@ Deno.serve(async (req) => {
 
   const { subject, text } = buildCancellationEmail(eventTitle)
 
-  const transporter = nodemailer.createTransport({
-    host: "smtp.gmail.com", port: 465, secure: true,
-    auth: { user: GMAIL_USER, pass: GMAIL_PASS },
-  })
+  const transporter = mailTransport(GMAIL_USER, GMAIL_PASS)
 
   let sent = 0
   for (const to of uniqueEmails) {

@@ -28,7 +28,7 @@
 //          500 on database / email failure
 
 import { createClient } from "jsr:@supabase/supabase-js@2.103.2"
-import nodemailer from "npm:nodemailer@6.9.14"
+import { mailTransport } from "../_shared/mail-transport.ts"
 import { Buffer } from "node:buffer"
 import { buildEventDiversXlsxBase64, type EventDiverRow } from "../_shared/event-divers-xlsx.ts"
 import { roleToZh } from "../_shared/event-divers-manifest.ts"
@@ -223,10 +223,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const transporter = nodemailer.createTransport({
-      host: "smtp.gmail.com", port: 465, secure: true,
-      auth: { user: GMAIL_USER, pass: GMAIL_PASS },
-    })
+    const transporter = mailTransport(GMAIL_USER, GMAIL_PASS)
     const stamp = eventStartDate ?? new Date().toISOString().slice(0, 10)
     const subject  = `manifest--${eventTitle}--${stamp}`
     const filename = `manifest-${stamp}.xlsx`

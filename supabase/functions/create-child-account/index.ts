@@ -15,7 +15,7 @@
 // Returns: { ok: true, user_id, email_sent }
 
 import { createClient } from "jsr:@supabase/supabase-js@2.103.2"
-import nodemailer from "npm:nodemailer@6.9.14"
+import { mailTransport } from "../_shared/mail-transport.ts"
 import { corsOk, jsonResponse, safeError, bearerToken } from "../_shared/responses.ts"
 import { takeActionSlot, rateLimitedBody } from "../_shared/rate-limit.ts"
 import { siteConfig } from "../_shared/config.ts"
@@ -155,10 +155,7 @@ Deno.serve(async (req) => {
   let emailSent = false
   if (GMAIL_USER && GMAIL_PASS) {
     try {
-      const transporter = nodemailer.createTransport({
-        host: "smtp.gmail.com", port: 465, secure: true,
-        auth: { user: GMAIL_USER, pass: GMAIL_PASS },
-      })
+      const transporter = mailTransport(GMAIL_USER, GMAIL_PASS)
       const shopMail = await shopEmail(admin)
       const m = t.emails.childAccount
       await transporter.sendMail({

@@ -5,7 +5,7 @@
 // forward the Request to the handler.
 
 import { createClient } from "jsr:@supabase/supabase-js@2.103.2"
-import nodemailer from "npm:nodemailer@6.9.14"
+import { mailTransport } from "../_shared/mail-transport.ts"
 import { buildPdfBase64 } from "../_shared/pdf.ts"
 import { handleRegistration, type Deps } from "./handler.ts"
 import { siteConfig } from "../_shared/config.ts"
@@ -74,10 +74,7 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: `Bearer ${token}` } },
       auth:   { persistSession: false },
     }),
-    transporter: (GMAIL_USER && GMAIL_PASS) ? nodemailer.createTransport({
-      host: "smtp.gmail.com", port: 465, secure: true,
-      auth: { user: GMAIL_USER, pass: GMAIL_PASS },
-    }) : null,
+    transporter: (GMAIL_USER && GMAIL_PASS) ? mailTransport(GMAIL_USER, GMAIL_PASS) : null,
     buildPdfBase64,
     env: {
       // The address the shop reads its own mail at — a row an admin edits, so

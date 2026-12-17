@@ -48,8 +48,8 @@ None of these are secrets:
 - The **Turnstile site key** is Cloudflare's published always-pass test key, so
   the captcha on guest registration renders and clears without a Cloudflare
   account. Its paired always-pass secret is
-  `1x0000000000000000000000000000000AA`, which you only need when running the
-  edge functions locally (step 6).
+  `1x0000000000000000000000000000000AA`; the edge functions get it from their
+  own file (step 6).
 
 If `supabase start` ever reports different ports, `make status` prints the real
 ones.
@@ -62,7 +62,8 @@ make start
 
 First run pulls the Postgres, Auth, PostgREST and Studio containers, so give it
 a few minutes. It then applies every migration in `supabase/migrations/` and the
-seed files listed in `supabase/config.toml`.
+seed files listed in `supabase/config.toml`, and starts the edge functions
+(step 6).
 
 You now have:
 
@@ -110,25 +111,40 @@ update public.profiles set role = 'admin' where email = 'you@example.com';
 (On a deployed shop this is [self-hosting.md Part 8](./self-hosting.md), which
 does the same thing through the hosted Supabase dashboard.)
 
-## 6. Optional: run the edge functions
+## 6. The edge functions
 
 Registration, account creation, and the emails and PDFs that go with them run as
-Supabase Edge Functions. The app works without them — you can browse, create
-events and manage divers — but a booking that would email a PDF needs one
-running:
+Supabase Edge Functions. `make start` serves all of them with the rest of the
+stack, at `http://127.0.0.1:64421/functions/v1/<name>`; there is nothing else to
+run.
+
+They read their settings from `supabase/functions/.env`, which is gitignored.
+`make start` (or `make dev`, which starts the stack when it is down) creates it
+from `supabase/functions/.env.example`:
+
+- **Mail goes to Mailpit.** `SMTP_HOST=inbucket` sends every email a function
+  writes, PDF attachments included, to Mailpit at http://127.0.0.1:64424
+  instead of a real inbox. The Gmail values are only the sender's address and a
+  placeholder password, so they need not be real.
+- **Turnstile** gets Cloudflare's always-pass test secret.
+
+After changing the file, restart the stack (`make stop && make start`): the
+functions read it once, when they start.
+
+A live shop sets neither the file nor the `SMTP_*` values: its functions send
+through Gmail with the secrets in
+[deployment.md § The edge functions](./deployment.md#the-edge-functions).
+
+**Don't use `supabase functions serve` here.** `make start` already does its
+job, and in this repository it stops with `FileWatcherError`. It watches every
+file under the project folder, `node_modules` included (about 60,000), and
+runs into Linux's limit on watched files (`fs.inotify.max_user_watches`,
+65,536 by default), which an editor's own watches use part of. If you do need
+it, raise the limit first:
 
 ```sh
-supabase functions serve --env-file .env.local
+sudo sysctl fs.inotify.max_user_watches=524288
 ```
-
-This serves every function; the CLI no longer takes a function's name here.
-
-`.env.local` already carries what the functions read: Cloudflare's always-pass
-`TURNSTILE_SECRET` and placeholder Gmail values. The Gmail values are only read
-when a function actually sends; with the local stack up, mail is captured by
-Mailpit rather than delivered, so they need not be real. See
-[deployment.md § The edge functions](./deployment.md#the-edge-functions) for the
-secrets a live shop sets.
 
 Push notifications need VAPID keys and a deployed Cloudflare Worker; they stay
 off locally, which is deliberate — see [push-notifications.md](./push-notifications.md).
