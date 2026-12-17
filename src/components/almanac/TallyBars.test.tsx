@@ -11,7 +11,7 @@ describe('TallyBars', () => {
       <TallyBars
         label={t.almanac.current}
         entries={tallyOrdered(['light', 'light', 'moderate'], ALMANAC_CURRENT_STRENGTHS)}
-        labelOf={v => t.almanac.currentStrengths[v]}
+        labelOf={v => t.almanac.currentStrengths[v as keyof typeof t.almanac.currentStrengths]}
         ordered
       />
     )
@@ -28,7 +28,7 @@ describe('TallyBars', () => {
       <TallyBars
         label={t.almanac.weather}
         entries={tallyByCount(['rain', 'clear', 'clear'])}
-        labelOf={v => t.almanac.weathers[v]}
+        labelOf={v => t.almanac.weathers[v as keyof typeof t.almanac.weathers]}
       />
     )
 
@@ -42,7 +42,7 @@ describe('TallyBars', () => {
       <TallyBars
         label={t.almanac.weather}
         entries={tallyByCount([null, null])}
-        labelOf={v => t.almanac.weathers[v]}
+        labelOf={v => t.almanac.weathers[v as keyof typeof t.almanac.weathers]}
       />
     )
 

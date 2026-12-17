@@ -65,7 +65,7 @@ describe('fetchRideGroups', () => {
 describe('shareRideWith', () => {
   it('joins the target event\'s existing group, inserting one row', async () => {
     const b = mockQueryBuilder()
-    const upsert = vi.fn(() => b); b.upsert = upsert
+    const upsert = vi.fn<(rows: unknown) => typeof b>(() => b); b.upsert = upsert
     from.mockReturnValue(b)
     await shareRideWith({
       day: '2026-07-26', eventId: 'e2', withEventId: 'e1',
@@ -79,7 +79,7 @@ describe('shareRideWith', () => {
 
   it('starts a new group carrying both events when the target rides alone', async () => {
     const b = mockQueryBuilder()
-    const upsert = vi.fn(() => b); b.upsert = upsert
+    const upsert = vi.fn<(rows: unknown) => typeof b>(() => b); b.upsert = upsert
     from.mockReturnValue(b)
     await shareRideWith({
       day: '2026-07-26', eventId: 'e2', withEventId: 'e1', rows: [], createdBy: null,

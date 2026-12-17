@@ -53,7 +53,7 @@ const basePaid: Payment = {
   user_id: 'u1', booking_id: 'b1',
   amount: 5000, currency: 'TWD',
   status: 'paid', method: 'bank_transfer',
-  note: 'Deposit', recorded_by: 'admin',
+  note: 'Deposit', reference: null, recorded_by: 'admin',
 }
 
 describe('voidPayment', () => {

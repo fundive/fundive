@@ -29,7 +29,9 @@ const tryDive: WaiverEventRef = { id: 'C2', type: 'course', title: 'Discover Scu
 const now = new Date('2026-06-30T00:00:00Z')
 const sig = (over: Partial<WaiverSignature>): WaiverSignature => ({
   id: 's', created_at: '', diver_id: 'u1', waiver_code: 'x', waiver_version: 1,
-  signed_name: 'Jane', signed_at: now.toISOString(), event_id: null, ...over,
+  signed_name: 'Jane', signed_at: now.toISOString(), event_id: null,
+  signed_title: null, signed_body: null, signed_pdf_path: null, content_sha256: null,
+  method: 'e_signed', recorded_by: null, ...over,
 })
 
 describe('globalRuleMatches', () => {

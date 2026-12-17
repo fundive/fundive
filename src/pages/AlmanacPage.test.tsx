@@ -100,7 +100,7 @@ const ownSightings = [{ record_id: 'own-1', taxon_id: 'taxon-turtle', raw_label:
 vi.mock('../lib/supabase', () => ({
   supabase: {
     rpc: (...args: unknown[]) => rpc(...args),
-    from: (...args: unknown[]) => from(...args),
+    from: (table: string) => from(table),
   },
 }))
 

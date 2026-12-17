@@ -16,13 +16,13 @@ const events = new Map<string, AppEvent>([
 ])
 const profiles = [{ id: 'd1', name: 'Alice Diver' }]
 
-type B = Pick<Booking, 'id' | 'user_id' | 'event_id' | 'status' | 'cancellation_settled_at'>
+type B = Pick<Booking, 'id' | 'user_id' | 'event_id' | 'status' | 'cancellation_settled_at' | 'cancelled_at' | 'cancelled_by'>
 type P = Pick<Payment, 'booking_id' | 'amount' | 'status'>
 type C = Pick<Credit, 'booking_id' | 'source' | 'amount'>
 
 const booking = (over: Partial<B> = {}): B =>
   ({ id: 'b1', user_id: 'd1', event_id: 'ev1', status: 'cancelled',
-     cancellation_settled_at: null, ...over }) as B
+     cancellation_settled_at: null, cancelled_at: null, cancelled_by: null, ...over }) as B
 
 function run(opts: { bookings?: B[]; payments?: P[]; credits?: C[] } = {}) {
   return selectUnreconciled({

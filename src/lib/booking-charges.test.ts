@@ -313,7 +313,7 @@ describe('surcharge comes from the chosen method', () => {
       gearItems: [], gearPrices: CONFIG_PRICING.gearPrices, roomAddedPrice: 0, addonsTotal: 0,
       needsTransport: false, nitroxCourse: false,
       nitroxCourseFee: siteConfig.business.nitroxCourseFee,
-      surchargeRate: rate, payDepositOnly: false,
+      courseDeposit: 0, surchargeRate: rate, payDepositOnly: false,
     }).total
     expect(at(0.03)).toBe(2060)
     expect(at(0.05)).toBe(2100)

@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { ShopContactContext } from '../../hooks/shop-contact-context'
 import { ShopPricingContext } from '../../hooks/shop-pricing-context'
 import { RegisterForm, RegisterFormBody } from './RegisterForm'
-import { mockQueryBuilder } from '../../../tests/test-utils'
+import { eventFixture, mockQueryBuilder, profileFixture } from '../../../tests/test-utils'
 import {
   registrationDraftKey, saveRegistrationDraft, loadRegistrationDraft,
   type RegistrationDraft,
@@ -74,7 +74,7 @@ vi.mock('./TurnstileWidget', () => ({
   },
 }))
 
-const sampleEvent: AppEvent = {
+const sampleEvent: AppEvent = eventFixture({
   id: 'dive_abc', type: 'dive', title: 'Kenting 2-dive',
   start_time: '2027-05-15T00:00:00.000Z',
   end_time: null, start_time_hhmm: null,
@@ -89,9 +89,9 @@ const sampleEvent: AppEvent = {
   full_payment_deadline: '2027-05-08',
   cancel_policy: null,
   cancel_date: null,
-}
+})
 
-const noExtrasEvent: AppEvent = {
+const noExtrasEvent: AppEvent = eventFixture({
   id: 'dive_noextras', type: 'dive', title: 'Quiet shore dive',
   start_time: '2027-05-15T00:00:00.000Z',
   end_time: null, start_time_hhmm: null,
@@ -106,15 +106,14 @@ const noExtrasEvent: AppEvent = {
   cancelled_at: null,
   full_payment_deadline: null,
   cancel_policy: null, cancel_date: null,
-}
+})
 
-const sampleProfile: Profile = {
+const sampleProfile: Profile = profileFixture({
   id: 'u1', created_at: '', updated_at: '',
   name: 'Ada', 
   date_of_birth: '1987-05-03', nationality: 'British', id_number: null,
   emergency_contact_name: null, emergency_contact_phone: null,
   cert_agency: 'PADI', cert_level: 'Advanced Open Water',
-  cert_number: null, cert_date: null,
   cert_card_path: 'u1/existing-card.jpg',
   nitrox_card_path: null, medical_notes: null,
   avatar_url: null, role: 'diver',
@@ -122,13 +121,13 @@ const sampleProfile: Profile = {
   gender: 'female', contact_method: 'line', contact_id: 'ada-line',
   nitrox_certified: false, logged_dives: 12, last_dive_date: null,
   gear_owned: [],
-}
+})
 
 const sampleRooms: EORoom[] = [
-  { id: 'room-a', admin_title: 'kenting_double', display_title: 'Kenting Double', added_price: 1700, currency: 'NTD' },
+  { id: 'room-a', admin_title: 'kenting_double', display_title: 'Kenting Double', added_price: 1700, currency: 'NTD', listed_price: null },
 ]
 const sampleAddons: EOAddon[] = [
-  { id: 'addon-a', admin_title: 'SMB 1 Day', display_title: null, price: 100, currency: 'NTD', kind: 'gear', deposit_amount: null },
+  { id: 'addon-a', admin_title: 'SMB 1 Day', display_title: null, price: 100, currency: 'NTD', kind: 'gear', deposit_amount: null, listed_price: null },
 ]
 
 // The waiver catalog rows the app fetches from the `waivers` table (was
@@ -1143,7 +1142,7 @@ describe('RegisterForm', () => {
     )
     await user.click(screen.getByRole('button', { name: /next/i }))
     for (const label of [/^legal name/i, /date of birth/i, /nationality/i, /^gender/i]) {
-      expect(screen.getByLabelText(label).labels![0].textContent).not.toContain('*')
+      expect((screen.getByLabelText(label) as HTMLInputElement).labels![0].textContent).not.toContain('*')
     }
   })
 

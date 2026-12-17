@@ -15,12 +15,12 @@ beforeEach(() => { from.mockReset() })
 
 const t0 = '2026-05-05T00:00:00.000Z'
 const t1 = '2026-05-05T01:00:00.000Z'
-const sample = [
+const sample: Array<Record<string, unknown> & { url: string | null }> = [
   { id: 'n1', user_id: 'u', title: 'Trip in 3 days', body: 'Pay deposit',  url: '/bookings', kind: 'reminder',  event_id: 'e1', created_at: t1, read_at: null },
   { id: 'n2', user_id: 'u', title: 'Welcome',         body: 'Hi diver',     url: null,        kind: 'broadcast', event_id: null, created_at: t0, read_at: t0   },
 ]
 
-function setup(rows = sample, updateSpy?: ReturnType<typeof vi.fn>) {
+function setup(rows = sample, updateSpy?: (...a: unknown[]) => unknown) {
   from.mockImplementation(() => {
     const b = mockQueryBuilder({ data: rows }) as Record<string, unknown>
     if (updateSpy) {

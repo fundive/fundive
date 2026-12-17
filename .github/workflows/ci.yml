@@ -53,10 +53,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm ci
+        working-directory: workers/push
       - run: npx tsc -b
       # The tests are a separate pass: nothing builds them, and Vitest strips
       # their types without checking them.
       - run: npx tsc -p tsconfig.test.json --noEmit
+      # The push worker has its own dependencies and tsconfig.
+      - run: npx tsc -p tsconfig.json
+        working-directory: workers/push
 
   unit:
     name: Unit tests

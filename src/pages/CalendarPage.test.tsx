@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from 'vites
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CalendarPage } from './CalendarPage'
-import { renderWithRouter, mockQueryBuilder } from '../../tests/test-utils'
+import { eventFixture, mockQueryBuilder, renderWithRouter } from '../../tests/test-utils'
 import type { AppEvent } from '../types/database'
 
 const { from, insert, update, invoke, useAuthMock, fetchEventsInRange } = vi.hoisted(() => ({
@@ -56,7 +56,7 @@ function future(daysAhead = 7) {
 }
 
 function buildEvent(overrides: Partial<AppEvent> = {}): AppEvent {
-  return {
+  return eventFixture({
     id: overrides.id ?? 'dive_a1',
     type: overrides.type ?? 'dive',
     title: overrides.title ?? 'Green Island Dive',
@@ -72,7 +72,7 @@ function buildEvent(overrides: Partial<AppEvent> = {}): AppEvent {
     gear_included: overrides.gear_included ?? true,
     price: overrides.price ?? 1500,
     currency: overrides.currency ?? 'TWD',
-  }
+  })
 }
 
 // `payments` is dispatched separately: the cancel control reads net paid per

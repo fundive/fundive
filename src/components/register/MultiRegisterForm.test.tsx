@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MultiRegisterForm } from './MultiRegisterForm'
-import { mockQueryBuilder } from '../../../tests/test-utils'
+import { eventFixture, mockQueryBuilder, profileFixture } from '../../../tests/test-utils'
 import { t } from '../../i18n'
 import type { AppEvent, Profile } from '../../types/database'
 
@@ -20,7 +20,7 @@ vi.mock('../../lib/supabase', () => ({
   },
 }))
 
-const sampleEvent = (id: string, title: string): AppEvent => ({
+const sampleEvent = (id: string, title: string): AppEvent => eventFixture({
   id, type: 'dive', title,
   start_time: '2027-05-15T00:00:00.000Z',
   end_time: null, start_time_hhmm: null,
@@ -35,25 +35,25 @@ const sampleEvent = (id: string, title: string): AppEvent => ({
   cancel_policy: null, cancel_date: null,
 })
 
-const parentProfile: Profile = {
+const parentProfile: Profile = profileFixture({
   id: 'p1', created_at: '', updated_at: '',
   name: 'Parent Pat', 
   date_of_birth: '1987-05-03', nationality: 'Taiwanese', id_number: null,
   emergency_contact_name: null, emergency_contact_phone: null,
   cert_agency: 'PADI', cert_level: 'AOW',
-  cert_number: null, cert_date: null, cert_card_path: 'p1/c.jpg',
+  cert_card_path: 'p1/c.jpg',
   nitrox_card_path: null, medical_notes: null,
   avatar_url: null, role: 'diver',
   height_cm: 170, weight_kg: 65, shoe_size: null,
   gender: 'male', contact_method: null, contact_id: null,
   nitrox_certified: false, logged_dives: 50, last_dive_date: null,
   gear_owned: [],
-}
+})
 
-const childProfile: Profile = {
+const childProfile: Profile = profileFixture({
   ...parentProfile, id: 'c1', name: 'Kid Junior', 
   cert_level: null, cert_card_path: null,
-}
+})
 
 // The waiver catalog rows the app fetches (was src/config/waivers.ts).
 const WAIVER_ROWS = [

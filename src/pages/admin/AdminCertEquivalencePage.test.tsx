@@ -10,7 +10,7 @@ const ce = t.admin.certEquivalence
 const { fetchCertEquivalences, fetchStandardsOrganizations, profileRef } = vi.hoisted(() => ({
   fetchCertEquivalences: vi.fn(),
   fetchStandardsOrganizations: vi.fn(),
-  profileRef: { current: { ...({} as Record<string, never>) } },
+  profileRef: { current: {} as { org?: string } },
 }))
 
 vi.mock('../../lib/shop-profile', async importOriginal => ({
@@ -20,7 +20,7 @@ vi.mock('../../lib/shop-profile', async importOriginal => ({
 }))
 vi.mock('../../hooks/useShopProfile', () => ({
   useShopProfile: () => ({
-    profile: { ...NO_SHOP_PROFILE, standardsOrg: (profileRef.current as { org?: string }).org ?? null },
+    profile: { ...NO_SHOP_PROFILE, standardsOrg: profileRef.current.org ?? null },
     loading: false,
     refresh: vi.fn(),
   }),

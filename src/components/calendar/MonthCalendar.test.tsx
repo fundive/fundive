@@ -164,7 +164,7 @@ describe('MonthCalendar staff-busy overlay', () => {
   })
 
   it('overlays a violet duty stripe on a day the viewer is on duty for, leaving the base type color underneath', () => {
-    const ev = {
+    const ev = mkEvent({
       id: 'D1', type: 'dive' as const, title: 'Reef trip',
       calendar_title: null,
       start_time: '2030-06-12T09:00:00Z',
@@ -177,7 +177,7 @@ describe('MonthCalendar staff-busy overlay', () => {
       has_addons: false, addon_ids: [],
       gear_rental_info: null, has_transport: true, nitrox_required: false, dive_days: null,
       cancelled_at: null,
-    }
+    })
     const { rerender } = render(
       <MonthCalendar
         month={new Date('2030-06-15')}
@@ -212,7 +212,7 @@ describe('MonthCalendar staff-busy overlay', () => {
   })
 
   it('only stripes the specific duty day on a multi-day event', () => {
-    const ev = {
+    const ev = mkEvent({
       id: 'D1', type: 'dive' as const, title: 'Reef trip',
       calendar_title: null,
       start_time: '2030-06-10T09:00:00Z',
@@ -225,7 +225,7 @@ describe('MonthCalendar staff-busy overlay', () => {
       has_addons: false, addon_ids: [],
       gear_rental_info: null, has_transport: true, nitrox_required: false, dive_days: null,
       cancelled_at: null,
-    }
+    })
     render(
       <MonthCalendar
         month={new Date('2030-06-15')}
@@ -294,7 +294,7 @@ describe('MonthCalendar staff-busy overlay', () => {
 
 describe('MonthCalendar course color buckets', () => {
   function makeCourse(id: string, title: string) {
-    return {
+    return mkEvent({
       id, type: 'course' as const, title, calendar_title: null,
       start_time: '2030-06-12T09:00:00Z',
       end_time:   '2030-06-12T15:00:00Z',
@@ -306,7 +306,7 @@ describe('MonthCalendar course color buckets', () => {
       has_addons: false, addon_ids: [] as string[],
       gear_rental_info: null, has_transport: true, nitrox_required: false, dive_days: null,
       cancelled_at: null,
-    }
+    })
   }
 
   it('renders Open Water Course bars in blue (OW bucket)', () => {
@@ -411,7 +411,7 @@ describe('MonthCalendar course color buckets', () => {
 
 describe('MonthCalendar course filter', () => {
   function makeCourse(id: string, title: string, course_category: string | null) {
-    return {
+    return mkEvent({
       id, type: 'course' as const, title, calendar_title: null,
       course_category,
       start_time: '2030-06-12T09:00:00Z',
@@ -424,7 +424,7 @@ describe('MonthCalendar course filter', () => {
       has_addons: false, addon_ids: [] as string[],
       gear_rental_info: null, has_transport: true, nitrox_required: false, dive_days: null,
       cancelled_at: null,
-    }
+    })
   }
 
   // The diver-facing title varies per offering and carries a capacity suffix,
@@ -482,7 +482,7 @@ describe('MonthCalendar course filter', () => {
 
 describe('MonthCalendar dive color buckets', () => {
   function makeDive(id: string, title: string, dive_outing?: 'local' | 'trip' | null) {
-    return {
+    return mkEvent({
       id, type: 'dive' as const, title, calendar_title: null,
       start_time: '2030-06-12T09:00:00Z',
       end_time:   '2030-06-12T15:00:00Z',
@@ -494,7 +494,7 @@ describe('MonthCalendar dive color buckets', () => {
       has_addons: false, addon_ids: [] as string[],
       gear_rental_info: null, has_transport: true, nitrox_required: false, dive_days: null,
       cancelled_at: null, dive_outing,
-    }
+    })
   }
 
   function renderDive(dive: ReturnType<typeof makeDive>) {
@@ -528,7 +528,7 @@ describe('MonthCalendar dive color buckets', () => {
 })
 
 describe('MonthCalendar private dives', () => {
-  const baseDive = {
+  const baseDive = mkEvent({
     id: 'P1', type: 'dive' as const, title: 'Charter dive',
     calendar_title: null,
     start_time: '2030-06-12T09:00:00Z', end_time: '2030-06-12T15:00:00Z',
@@ -538,7 +538,7 @@ describe('MonthCalendar private dives', () => {
     has_rooms: false, room_type_ids: [], has_addons: false, addon_ids: [],
     gear_rental_info: null, has_transport: true, nitrox_required: false, dive_days: null,
     cancelled_at: null, full_payment_deadline: null, cancel_policy: null, cancel_date: null,
-  }
+  })
 
   it('flags a private dive with the closed-eye "Private" indicator', () => {
     render(
@@ -567,7 +567,7 @@ describe('MonthCalendar private dives', () => {
 })
 
 describe('MonthCalendar cancelled events', () => {
-  const cancelledDive = {
+  const cancelledDive = mkEvent({
     id: 'C1', type: 'dive' as const, title: 'Typhoon dive', calendar_title: null,
     start_time: '2030-06-12T09:00:00Z', end_time: null, start_time_hhmm: '09:00',
     featured: false, fully_booked: false, capacity: null, confirmed_count: null,
@@ -576,7 +576,7 @@ describe('MonthCalendar cancelled events', () => {
     gear_rental_info: null, has_transport: true, nitrox_required: false, dive_days: null,
     cancelled_at: '2030-06-01T00:00:00Z', full_payment_deadline: null,
     cancel_policy: null, cancel_date: null, is_private: false,
-  }
+  })
 
   function renderCancelled() {
     render(
@@ -650,7 +650,7 @@ describe('MonthCalendar cancelled events', () => {
 })
 
 describe('MonthCalendar disablePastEvents', () => {
-  const pastDive = {
+  const pastDive = mkEvent({
     id: 'PAST1', type: 'dive' as const, title: 'Old Dive', calendar_title: null,
     start_time: '2020-06-10T09:00:00Z', end_time: null, start_time_hhmm: '09:00',
     featured: false, fully_booked: false, capacity: null, confirmed_count: null,
@@ -659,7 +659,7 @@ describe('MonthCalendar disablePastEvents', () => {
     gear_rental_info: null, has_transport: true, nitrox_required: false, dive_days: null,
     cancelled_at: null, full_payment_deadline: null, cancel_policy: null, cancel_date: null,
     is_private: false,
-  }
+  })
 
   it('ignores taps on a past event when disablePastEvents is set (diver calendar)', async () => {
     const onPick = vi.fn()

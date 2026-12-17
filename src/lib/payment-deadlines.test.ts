@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest'
 import { computeEffectiveFullPaymentDeadline } from './payment-deadlines'
 import type { AppEvent } from '../types/database'
+import { eventFixture } from '../../tests/test-utils'
 
 function event(overrides: Partial<AppEvent> = {}): AppEvent {
-  return {
+  return eventFixture({
     id: 'e1', type: 'dive', title: 't',
     start_time: '2027-05-15T00:00:00.000Z',
     end_time: null, start_time_hhmm: null,
@@ -15,7 +16,7 @@ function event(overrides: Partial<AppEvent> = {}): AppEvent {
     dive_days: 1, cancelled_at: null,
     full_payment_deadline: null,
     ...overrides,
-  }
+  })
 }
 
 describe('computeEffectiveFullPaymentDeadline', () => {

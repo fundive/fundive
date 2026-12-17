@@ -31,6 +31,7 @@ function payment(o: Partial<Payment>): Payment {
     status: 'paid',
     method: 'bank_transfer',
     note: null,
+    reference: null,
     recorded_by: 'admin1',
     ...o,
   }
@@ -49,6 +50,8 @@ function credit(o: Partial<Credit>): Credit {
     created_by: 'admin1',
     settled_at: null,
     settled_note: null,
+    settled_by: null,
+    source: 'manual',
     ...o,
   }
 }
