@@ -137,7 +137,9 @@ function RegistrationCard({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="font-medium text-brand-900 text-sm truncate">{reg.package_title ?? ar.packageFallback}</p>
-          <p className="text-xs text-brand-900/80 truncate">
+          {/* Wraps rather than truncates: truncating would cut the Profile button
+              off first on a phone. */}
+          <p className="text-xs text-brand-900/80 break-words">
             {diverLabel}
             <ProfileButton profileId={reg.diver?.id} name={diverLabel} className="mx-1.5" />
             {reg.tier_name ? ` · ${reg.tier_name}` : ''}{dates ? ` · ${dates}` : ''}

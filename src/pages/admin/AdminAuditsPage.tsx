@@ -204,9 +204,9 @@ function DiverTrail({ trail, actorName }: DiverTrailProps) {
   return (
     <div className="space-y-4">
       <div className={`${CARD_ELEVATED} p-4 space-y-3`}>
-        <div className="flex items-baseline justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <h2 className={`text-lg ${TEXT_HEADING}`}>{personName(trail.profile.name)}</h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+            <h2 className={`min-w-0 text-lg ${TEXT_HEADING} break-words`}>{personName(trail.profile.name)}</h2>
             <ProfileButton profileId={trail.profile.id} name={personName(trail.profile.name)} />
           </div>
           <span className={`text-sm ${TEXT_MUTED}`}>

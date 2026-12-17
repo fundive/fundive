@@ -1528,7 +1528,8 @@ function RegistrantCard({ r, waiverMissing, prereqShort, cards, cardUrls, cardsP
 
   return (
     <div className="bg-white/70 backdrop-blur-md border border-surface-200 rounded-lg overflow-hidden">
-      {/* Dense single-line row when collapsed: caret + name + status + payment.
+      {/* Dense row when collapsed: caret + name + status + payment, on one line
+          where the width allows (two on a phone).
           Cert / sizing / contact info moved to the expanded block so the
           scroll-length stays short on mobile. */}
       <div
@@ -1553,118 +1554,127 @@ function RegistrantCard({ r, waiverMissing, prereqShort, cards, cardUrls, cardsP
             {expanded ? '▾' : '▸'}
           </span>
         </button>
-        {/* Visible without opening the card: a glance down the roster checks
-            every diver's card against the level the app read. */}
-        {cards.length > 0 && (
-          <span className="shrink-0">
-            <CardThumbs cards={cards} urls={cardUrls} pending={cardsPending} diverName={diverName} size="md" />
-          </span>
-        )}
-        <span className="flex-1 min-w-0 text-sm truncate">
-          {/* Names stay selectable for copy/paste; clicking one places a
-              caret rather than toggling the card (stopPropagation). */}
-          <span
-            className="text-brand-900 font-medium select-text cursor-text"
-            onClick={e => e.stopPropagation()}
-          >
-            {diverName}
-          </span>
-          <ProfileButton profileId={r.profile?.id} name={diverName} className="ml-2" />
-          {r.diverNotes.length > 0 && (
-            <span className={`ml-2 text-xs font-semibold ${TEXT_DANGER}`}>
-              {ed.diverNoteCount(r.diverNotes.length)}
+        {/* On a phone the status and payment drop to their own line under the
+            name: a caret, the card thumbs, a status select and a payment label
+            fill a 375px row by themselves, and the name, its Profile button and
+            the waiver warnings used to be truncated away to nothing. The name
+            leads there, and its line wraps rather than truncates at every
+            width, so nothing on it can be hidden. */}
+        <div className="flex-1 min-w-0 flex flex-wrap sm:flex-nowrap items-center gap-x-1.5 gap-y-1 py-1.5 sm:py-0">
+          {/* Visible without opening the card: a glance down the roster checks
+              every diver's card against the level the app read. Ahead of the
+              name from `sm` up; on a phone, after it, beside the status. */}
+          {cards.length > 0 && (
+            <span className="shrink-0 order-1 sm:order-none">
+              <CardThumbs cards={cards} urls={cardUrls} pending={cardsPending} diverName={diverName} size="md" />
             </span>
           )}
-          {waiverState === 'loading' ? null
-            : waiverState === 'error' ? (
-              <span className={`ml-2 text-xs font-semibold ${TEXT_WARNING}`}>{ed.waiversUnknown}</span>
-            ) : waiverMissing.length > 0 ? (
-              <>
-                <span
-                  className={`ml-2 text-xs font-semibold ${TEXT_DANGER}`}
-                  title={waiverMissing.map(w => w.title).join(', ')}
-                >
-                  {ed.missingWaivers(waiverMissing.map(w => w.title).join(', '))}
-                </span>
-                {!readOnly && (
-                  <button
-                    type="button"
-                    onClick={e => { e.stopPropagation(); onMarkWaiversInPerson() }}
-                    className={`${BTN_XS_GHOST} ml-1.5 whitespace-nowrap`}
-                  >
-                    {ed.markWaiversInPerson}
-                  </button>
-                )}
-              </>
-            ) : (
-              <span className={`ml-2 text-xs font-semibold ${TEXT_SUCCESS}`}>{ed.waiversOk}</span>
-            )}
-          {prereqShort.length > 0 && (
+          <span className="w-full sm:w-auto sm:flex-1 min-w-0 text-sm break-words">
+            {/* Names stay selectable for copy/paste; clicking one places a
+                caret rather than toggling the card (stopPropagation). */}
             <span
-              className={`ml-2 text-xs font-semibold ${TEXT_WARNING}`}
-              title={r.booking.details?.prereq_acked_at
-                ? ed.prereqAcked(formatTimestampDay(r.booking.details.prereq_acked_at) ?? r.booking.details.prereq_acked_at)
-                : ed.prereqNotAcked}
+              className="text-brand-900 font-medium select-text cursor-text"
+              onClick={e => e.stopPropagation()}
             >
-              {ed.prereqShort(prereqShort.join(', '))}
+              {diverName}
             </span>
-          )}
-          {/* Finishing a course started on another scheduled course: the money
-              sits on that booking, so this row must never read as unpaid. */}
-          {isCourseContinuation(r.booking) && (
-            <span className={`ml-2 text-xs font-semibold ${TEXT_CONTINUES}`} title={t.admin.continuation.noCharge}>
-              {t.admin.continuation.badge}
-            </span>
-          )}
-          {/* Set on either side of a continuation — the days this diver is
-              actually on site, when that's fewer than the course runs. */}
-          {attendDayKeys(r.booking).length > 0 && (
-            <span className={`ml-2 text-xs font-semibold ${TEXT_CONTINUES}`}>
-              {t.admin.continuation.partialDays(
-                attendDayKeys(r.booking).map(d => format(parseIsoDate(d), 'MMM d')).join(' · '),
+            <ProfileButton profileId={r.profile?.id} name={diverName} className="ml-2" />
+            {r.diverNotes.length > 0 && (
+              <span className={`ml-2 text-xs font-semibold ${TEXT_DANGER}`}>
+                {ed.diverNoteCount(r.diverNotes.length)}
+              </span>
+            )}
+            {waiverState === 'loading' ? null
+              : waiverState === 'error' ? (
+                <span className={`ml-2 text-xs font-semibold ${TEXT_WARNING}`}>{ed.waiversUnknown}</span>
+              ) : waiverMissing.length > 0 ? (
+                <>
+                  <span
+                    className={`ml-2 text-xs font-semibold ${TEXT_DANGER}`}
+                    title={waiverMissing.map(w => w.title).join(', ')}
+                  >
+                    {ed.missingWaivers(waiverMissing.map(w => w.title).join(', '))}
+                  </span>
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={e => { e.stopPropagation(); onMarkWaiversInPerson() }}
+                      className={`${BTN_XS_GHOST} ml-1.5 whitespace-nowrap`}
+                    >
+                      {ed.markWaiversInPerson}
+                    </button>
+                  )}
+                </>
+              ) : (
+                <span className={`ml-2 text-xs font-semibold ${TEXT_SUCCESS}`}>{ed.waiversOk}</span>
               )}
-            </span>
-          )}
-          {coveredByLead && (
-            <span className={`ml-2 text-xs font-semibold ${TEXT_PROXY}`}>{ed.paidBy(r.payerName!)}</span>
-          )}
-          {isLeadOwn && (
-            <span className={`ml-2 text-xs font-semibold ${TEXT_PROXY}`}>{ed.leadPayer}</span>
-          )}
-          {/* Somebody other than the diver put them on this event — an admin
-              using Add diver, or a parent registering a child. No badge means
-              they registered themselves; a booking made before created_by
-              existed has nobody to name and reads the same way. */}
-          {addedBy && (
-            <span className={`ml-2 text-xs font-semibold ${TEXT_ORIGIN}`}>{ed.addedBy(addedBy)}</span>
-          )}
-        </span>
-        <span className="shrink-0 flex items-center gap-1.5">
-          {/* Wrapped in a click-stopper so opening the select doesn't collapse/expand the card. */}
-          {readOnly ? (
-            <span className={`bg-white border border-surface-300 rounded px-1.5 py-0.5 text-xs font-medium capitalize ${statusStyles[r.booking.status]}`}>
-              {r.booking.status}
-            </span>
-          ) : (
-            <span onClick={e => e.stopPropagation()}>
-              <select
-                value={r.booking.status}
-                onChange={e => onStatusChange(r.booking.id, e.target.value as Booking['status'])}
-                className={`bg-white border border-surface-300 rounded px-1.5 py-0.5 text-xs font-medium capitalize ${statusStyles[r.booking.status]}`}
+            {prereqShort.length > 0 && (
+              <span
+                className={`ml-2 text-xs font-semibold ${TEXT_WARNING}`}
+                title={r.booking.details?.prereq_acked_at
+                  ? ed.prereqAcked(formatTimestampDay(r.booking.details.prereq_acked_at) ?? r.booking.details.prereq_acked_at)
+                  : ed.prereqNotAcked}
               >
-                {BOOKING_STATUSES.map(s => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-            </span>
-          )}
-          <span className={`${payStyles[paymentStatus]} text-xs font-medium whitespace-nowrap`}>
-            {paymentStatus === 'settled'  && (totalPaid > 0 ? ed.paidAmount(totalPaid.toLocaleString()) : ed.settled)}
-            {paymentStatus === 'partial'  && ed.dueAmount(bal.amount.toLocaleString())}
-            {paymentStatus === 'credit'   && ed.creditAmount(bal.amount.toLocaleString())}
-            {paymentStatus === 'none'     && ed.unpaid}
+                {ed.prereqShort(prereqShort.join(', '))}
+              </span>
+            )}
+            {/* Finishing a course started on another scheduled course: the money
+                sits on that booking, so this row must never read as unpaid. */}
+            {isCourseContinuation(r.booking) && (
+              <span className={`ml-2 text-xs font-semibold ${TEXT_CONTINUES}`} title={t.admin.continuation.noCharge}>
+                {t.admin.continuation.badge}
+              </span>
+            )}
+            {/* Set on either side of a continuation — the days this diver is
+                actually on site, when that's fewer than the course runs. */}
+            {attendDayKeys(r.booking).length > 0 && (
+              <span className={`ml-2 text-xs font-semibold ${TEXT_CONTINUES}`}>
+                {t.admin.continuation.partialDays(
+                  attendDayKeys(r.booking).map(d => format(parseIsoDate(d), 'MMM d')).join(' · '),
+                )}
+              </span>
+            )}
+            {coveredByLead && (
+              <span className={`ml-2 text-xs font-semibold ${TEXT_PROXY}`}>{ed.paidBy(r.payerName!)}</span>
+            )}
+            {isLeadOwn && (
+              <span className={`ml-2 text-xs font-semibold ${TEXT_PROXY}`}>{ed.leadPayer}</span>
+            )}
+            {/* Somebody other than the diver put them on this event — an admin
+                using Add diver, or a parent registering a child. No badge means
+                they registered themselves; a booking made before created_by
+                existed has nobody to name and reads the same way. */}
+            {addedBy && (
+              <span className={`ml-2 text-xs font-semibold ${TEXT_ORIGIN}`}>{ed.addedBy(addedBy)}</span>
+            )}
           </span>
-        </span>
+          <span className="shrink-0 order-2 sm:order-none flex items-center gap-1.5">
+            {/* Wrapped in a click-stopper so opening the select doesn't collapse/expand the card. */}
+            {readOnly ? (
+              <span className={`bg-white border border-surface-300 rounded px-1.5 py-0.5 text-xs font-medium capitalize ${statusStyles[r.booking.status]}`}>
+                {r.booking.status}
+              </span>
+            ) : (
+              <span onClick={e => e.stopPropagation()}>
+                <select
+                  value={r.booking.status}
+                  onChange={e => onStatusChange(r.booking.id, e.target.value as Booking['status'])}
+                  className={`bg-white border border-surface-300 rounded px-1.5 py-0.5 text-xs font-medium capitalize ${statusStyles[r.booking.status]}`}
+                >
+                  {BOOKING_STATUSES.map(s => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              </span>
+            )}
+            <span className={`${payStyles[paymentStatus]} text-xs font-medium whitespace-nowrap`}>
+              {paymentStatus === 'settled'  && (totalPaid > 0 ? ed.paidAmount(totalPaid.toLocaleString()) : ed.settled)}
+              {paymentStatus === 'partial'  && ed.dueAmount(bal.amount.toLocaleString())}
+              {paymentStatus === 'credit'   && ed.creditAmount(bal.amount.toLocaleString())}
+              {paymentStatus === 'none'     && ed.unpaid}
+            </span>
+          </span>
+        </div>
       </div>
 
       {expanded && (

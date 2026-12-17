@@ -106,6 +106,14 @@ const HOLDING_LABELS = { eventFallback: rf.eventFallback, diverFallback: rf.colD
 
 const money = (n: number, cur: string) => formatMoney(Math.round(n), cur)
 
+// A queue row, stacked below `sm` as on the discounts page: beside two or three
+// buttons a 375px phone left the diver's details a few pixels, rendered one
+// letter per line, and pushed the last button off the screen.
+const STACKED_ROW = 'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'
+// The diver's name with the Profile button beside it, wrapping (never truncating)
+// so neither can be cut off.
+const NAME_LINE = 'flex flex-wrap items-center gap-x-2 gap-y-1'
+
 export function AdminRefundsPage() {
   const toast = useToast()
   const { profile } = useAuth()
@@ -260,8 +268,8 @@ export function AdminRefundsPage() {
 
   return (
     <div className="max-w-3xl mx-auto space-y-4">
-      <header className="flex items-start justify-between gap-3">
-        <div>
+      <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+        <div className="min-w-0">
           <h1 className="text-xl font-bold text-white">{rf.title}</h1>
           <p className={`text-sm ${TEXT_MUTED}`}>{rf.subtitle}</p>
         </div>
@@ -282,13 +290,13 @@ export function AdminRefundsPage() {
       ) : (
         <ul className="space-y-3">
           {rows.map(r => (
-            <li key={r.bookingId} className={`${CARD_ELEVATED} p-4 flex items-center justify-between gap-3`}>
+            <li key={r.bookingId} className={`${CARD_ELEVATED} p-4 ${STACKED_ROW}`}>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="font-semibold text-brand-950 truncate">{r.diverName}</div>
+                <div className={NAME_LINE}>
+                  <div className="min-w-0 font-semibold text-brand-950 break-words">{r.diverName}</div>
                   <ProfileButton profileId={r.userId} name={r.diverName} />
                 </div>
-                <div className={`text-xs ${TEXT_MUTED} truncate`}>{r.eventTitle}</div>
+                <div className={`text-xs ${TEXT_MUTED} break-words`}>{r.eventTitle}</div>
                 <div className={`text-xs ${TEXT_MUTED} mt-0.5`}>
                   {rf.colPaid}: <span className="tabular-nums text-brand-900 font-medium">{money(r.paid, r.currency)}</span>
                   {' · '}
@@ -330,13 +338,13 @@ export function AdminRefundsPage() {
       ) : (
         <ul className="space-y-3">
           {holding.map(r => (
-            <li key={r.bookingId} className={`${CARD_ELEVATED} p-4 flex items-center justify-between gap-3`}>
+            <li key={r.bookingId} className={`${CARD_ELEVATED} p-4 ${STACKED_ROW}`}>
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="font-semibold text-brand-950 truncate">{r.diverName}</div>
+                <div className={NAME_LINE}>
+                  <div className="min-w-0 font-semibold text-brand-950 break-words">{r.diverName}</div>
                   <ProfileButton profileId={r.userId} name={r.diverName} />
                 </div>
-                <div className={`text-xs ${TEXT_MUTED} truncate`}>{r.eventTitle}</div>
+                <div className={`text-xs ${TEXT_MUTED} break-words`}>{r.eventTitle}</div>
                 <div className={`text-xs ${TEXT_MUTED} mt-0.5`}>
                   {rf.colHolding}: <span className={`tabular-nums ${TEXT_WARNING} font-semibold`}>{money(r.amount, r.currency)}</span>
                   {r.cancelledAt && (
@@ -345,7 +353,7 @@ export function AdminRefundsPage() {
                   )}
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
                 <button
                   type="button"
                   onClick={() => markRefunded(r)}
@@ -391,11 +399,11 @@ export function AdminRefundsPage() {
           <ul className="space-y-3">
             {overRefunded.map(r => (
               <li key={r.bookingId} className={`${CARD_ELEVATED} p-4`}>
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="font-semibold text-brand-950 truncate">{r.diverName}</div>
+                <div className={NAME_LINE}>
+                  <div className="min-w-0 font-semibold text-brand-950 break-words">{r.diverName}</div>
                   <ProfileButton profileId={r.userId} name={r.diverName} />
                 </div>
-                <div className={`text-xs ${TEXT_MUTED} truncate`}>{r.eventTitle}</div>
+                <div className={`text-xs ${TEXT_MUTED} break-words`}>{r.eventTitle}</div>
                 <div className={`text-xs ${TEXT_MUTED} mt-0.5`}>
                   {rf.colReceived}: <span className="tabular-nums">{money(r.netPaid, r.currency)}</span>
                   {' · '}
