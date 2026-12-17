@@ -5,7 +5,8 @@ import { MemoryRouter } from 'react-router-dom'
 const { useAuthMock } = vi.hoisted(() => ({ useAuthMock: vi.fn() }))
 vi.mock('../../hooks/useAuth', () => ({ useAuth: () => useAuthMock() }))
 
-import { ProfileButton } from './ProfileButton'
+import { NameWithProfile, ProfileButton } from './ProfileButton'
+import { insideTruncate } from '../../../tests/test-utils'
 
 const renderButton = (profileId: string | null) =>
   render(
@@ -41,5 +42,20 @@ describe('ProfileButton', () => {
   it('shows nothing for a row with no profile', () => {
     renderButton(null)
     expect(screen.queryByRole('link')).not.toBeInTheDocument()
+  })
+})
+
+describe('NameWithProfile', () => {
+  it('shows the name with the Profile button beside it, neither truncated', () => {
+    render(
+      <MemoryRouter>
+        <NameWithProfile profileId="u1" name="Ada" />
+      </MemoryRouter>,
+    )
+    const name = screen.getByText('Ada')
+    const link = screen.getByRole('link', { name: "Open Ada's profile" })
+    expect(link).toHaveAttribute('href', '/admin/users?diver=u1')
+    expect(insideTruncate(name)).toBe(false)
+    expect(insideTruncate(link)).toBe(false)
   })
 })

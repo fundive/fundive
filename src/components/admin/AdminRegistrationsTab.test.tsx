@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AdminRegistrationsTab } from './AdminRegistrationsTab'
 import type { AdminRegistration } from '../../lib/package-registrations'
+import { insideTruncate } from '../../../tests/test-utils'
 
 // The Profile button beside a diver's name asks who is signed in. Nobody is,
 // so there is no button: this renders without a router to link in.
@@ -68,6 +69,12 @@ describe('AdminRegistrationsTab', () => {
     expect(await screen.findByText('Raja Ampat Liveaboard')).toBeInTheDocument()
     expect(screen.getByText(/Ada Lovelace · Package A/)).toBeInTheDocument()
     expect(screen.getByText(/Est\. TWD 55,000/)).toBeInTheDocument()
+  })
+
+  it("wraps the diver's line rather than truncating it, which would cut off the Profile button", async () => {
+    fetchRegistrationsWithDivers.mockResolvedValue([registration({ tier_name: 'A tier name long enough to overflow a phone' })])
+    render(<AdminRegistrationsTab />)
+    expect(insideTruncate(await screen.findByText(/Ada Lovelace · A tier name/))).toBe(false)
   })
 
   it('reveals the diver contact only on request', async () => {

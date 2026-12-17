@@ -18,7 +18,7 @@
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
 import { t } from '../../i18n'
-import { pick } from '../../styles/tokens'
+import { NAME_LINE, NAME_WRAP, pick } from '../../styles/tokens'
 
 const pl = t.admin.profileLink
 
@@ -53,5 +53,20 @@ export function ProfileButton({ profileId, name, className = '' }: {
     >
       {pl.label}
     </Link>
+  )
+}
+
+/** A diver's name in bold with the Profile button beside it, as a queue row
+ *  leads (refunds, discount requests). Wraps rather than truncates, so neither
+ *  the button nor a long name is cut off on a phone. */
+export function NameWithProfile({ profileId, name }: {
+  profileId: string | null | undefined
+  name: string
+}) {
+  return (
+    <div className={NAME_LINE}>
+      <div className={`${NAME_WRAP} font-semibold text-brand-950`}>{name}</div>
+      <ProfileButton profileId={profileId} name={name} />
+    </div>
   )
 }

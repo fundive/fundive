@@ -60,3 +60,11 @@ export function mockQueryBuilder<T = unknown>(result: QueryResult<T> = { data: n
     Promise.resolve(resolved).then(onFulfilled)
   return builder
 }
+
+/** Whether `el` sits inside a `truncate` element. A diver's name and the
+ *  Profile button beside it wrap rather than truncate: in a truncated line on a
+ *  phone the button is the first thing cut off, and on the event roster the
+ *  name went too. happy-dom lays nothing out, so tests check for the cause. */
+export function insideTruncate(el: HTMLElement): boolean {
+  return el.closest('.truncate') !== null
+}

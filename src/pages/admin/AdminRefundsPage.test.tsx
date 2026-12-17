@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AdminRefundsPage } from './AdminRefundsPage'
+import { insideTruncate } from '../../../tests/test-utils'
 
 const { from, updateEq, updatePatch, toastSuccess, insert } = vi.hoisted(() => ({
   from: vi.fn(),
@@ -67,6 +68,9 @@ describe('AdminRefundsPage', () => {
     expect(within(row).getByText('Green Island Trip')).toBeInTheDocument()
     // Net paid: 3000 paid − 500 refunded, voided excluded = 2500.
     expect(within(row).getByText('TWD 2,500')).toBeInTheDocument()
+    // The name and its Profile button wrap rather than truncate on a phone.
+    expect(insideTruncate(within(row).getByText('Alice Diver'))).toBe(false)
+    expect(insideTruncate(within(row).getByRole('link', { name: "Open Alice Diver's profile" }))).toBe(false)
   })
 
   it('approving a refund cancels the booking and drops it from the list', async () => {
@@ -128,6 +132,7 @@ describe('AdminRefundsPage · cancelled bookings still holding money', () => {
     expect(await screen.findByText(/cancelled bookings still holding money/i)).toBeInTheDocument()
     const item = (await screen.findAllByText('Alice Diver')).at(-1)!.closest('li')!
     expect(within(item).getByText(/3,000/)).toBeInTheDocument()
+    expect(insideTruncate(within(item).getByRole('link', { name: "Open Alice Diver's profile" }))).toBe(false)
   })
 
   it('records a refunded payment for the full amount when the money went back', async () => {

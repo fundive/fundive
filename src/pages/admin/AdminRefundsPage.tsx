@@ -16,9 +16,9 @@ import { fetchOverRefunded, type OverRefunded } from '../../lib/over-refunded'
 import { useAuth } from '../../hooks/useAuth'
 import { fetchActorNames, actorLabel, type ActorNames } from '../../lib/actor-names'
 import { Spinner } from '../../components/ui/Spinner'
-import { CARD_ELEVATED, BTN_PRIMARY, BTN_GHOST, BTN_XS_PRIMARY, BTN_XS_GHOST, TEXT_MUTED, TEXT_WARNING } from '../../styles/tokens'
+import { CARD_ELEVATED, BTN_PRIMARY, BTN_GHOST, BTN_XS_PRIMARY, BTN_XS_GHOST, TEXT_MUTED, TEXT_WARNING, QUEUE_ROW } from '../../styles/tokens'
 import { siteConfig } from '../../config/site'
-import { ProfileButton } from '../../components/admin/ProfileButton'
+import { NameWithProfile } from '../../components/admin/ProfileButton'
 import { t } from '../../i18n'
 import type { Booking } from '../../types/database'
 import { formatMoney } from '../../lib/money'
@@ -106,13 +106,6 @@ const HOLDING_LABELS = { eventFallback: rf.eventFallback, diverFallback: rf.colD
 
 const money = (n: number, cur: string) => formatMoney(Math.round(n), cur)
 
-// A queue row, stacked below `sm` as on the discounts page: beside two or three
-// buttons a 375px phone left the diver's details a few pixels, rendered one
-// letter per line, and pushed the last button off the screen.
-const STACKED_ROW = 'flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'
-// The diver's name with the Profile button beside it, wrapping (never truncating)
-// so neither can be cut off.
-const NAME_LINE = 'flex flex-wrap items-center gap-x-2 gap-y-1'
 
 export function AdminRefundsPage() {
   const toast = useToast()
@@ -290,12 +283,9 @@ export function AdminRefundsPage() {
       ) : (
         <ul className="space-y-3">
           {rows.map(r => (
-            <li key={r.bookingId} className={`${CARD_ELEVATED} p-4 ${STACKED_ROW}`}>
+            <li key={r.bookingId} className={`${CARD_ELEVATED} p-4 ${QUEUE_ROW}`}>
               <div className="min-w-0 flex-1">
-                <div className={NAME_LINE}>
-                  <div className="min-w-0 font-semibold text-brand-950 break-words">{r.diverName}</div>
-                  <ProfileButton profileId={r.userId} name={r.diverName} />
-                </div>
+                <NameWithProfile profileId={r.userId} name={r.diverName} />
                 <div className={`text-xs ${TEXT_MUTED} break-words`}>{r.eventTitle}</div>
                 <div className={`text-xs ${TEXT_MUTED} mt-0.5`}>
                   {rf.colPaid}: <span className="tabular-nums text-brand-900 font-medium">{money(r.paid, r.currency)}</span>
@@ -338,12 +328,9 @@ export function AdminRefundsPage() {
       ) : (
         <ul className="space-y-3">
           {holding.map(r => (
-            <li key={r.bookingId} className={`${CARD_ELEVATED} p-4 ${STACKED_ROW}`}>
+            <li key={r.bookingId} className={`${CARD_ELEVATED} p-4 ${QUEUE_ROW}`}>
               <div className="min-w-0 flex-1">
-                <div className={NAME_LINE}>
-                  <div className="min-w-0 font-semibold text-brand-950 break-words">{r.diverName}</div>
-                  <ProfileButton profileId={r.userId} name={r.diverName} />
-                </div>
+                <NameWithProfile profileId={r.userId} name={r.diverName} />
                 <div className={`text-xs ${TEXT_MUTED} break-words`}>{r.eventTitle}</div>
                 <div className={`text-xs ${TEXT_MUTED} mt-0.5`}>
                   {rf.colHolding}: <span className={`tabular-nums ${TEXT_WARNING} font-semibold`}>{money(r.amount, r.currency)}</span>
@@ -399,10 +386,7 @@ export function AdminRefundsPage() {
           <ul className="space-y-3">
             {overRefunded.map(r => (
               <li key={r.bookingId} className={`${CARD_ELEVATED} p-4`}>
-                <div className={NAME_LINE}>
-                  <div className="min-w-0 font-semibold text-brand-950 break-words">{r.diverName}</div>
-                  <ProfileButton profileId={r.userId} name={r.diverName} />
-                </div>
+                <NameWithProfile profileId={r.userId} name={r.diverName} />
                 <div className={`text-xs ${TEXT_MUTED} break-words`}>{r.eventTitle}</div>
                 <div className={`text-xs ${TEXT_MUTED} mt-0.5`}>
                   {rf.colReceived}: <span className="tabular-nums">{money(r.netPaid, r.currency)}</span>
