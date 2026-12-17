@@ -14,7 +14,7 @@ vi.mock('../../lib/supabase', () => ({
 }))
 
 const tiers: PackageTierItem[] = [
-  { id: 't1', package_id: 'p1', name: 'Package A', price: 1000, currency: 'TWD', sort_order: 0 },
+  { id: 't1', package_id: 'p1', name: 'Package A', price: 1000, listed_price: null, sort_order: 0 },
 ]
 
 let onSubmit: ReturnType<typeof vi.fn>
@@ -30,7 +30,7 @@ describe('RegisterWizard — package config (tiers + picked dates)', () => {
     const user = userEvent.setup()
     render(
       <RegisterWizard
-        title="Raja Ampat" subtitle="with Blue Manta" currency="TWD"
+        title="Raja Ampat" subtitle="with Blue Manta" listedCurrency={null}
         tiers={tiers} baseLabel="Package" dateMode="pick"
         addonIds={[]} roomTypeIds={[]}
         disclaimer="estimate only"
@@ -62,7 +62,7 @@ describe('RegisterWizard — trip config (single price + fixed dates)', () => {
     const user = userEvent.setup()
     render(
       <RegisterWizard
-        title="Green Island Weekend" currency="TWD"
+        title="Green Island Weekend" listedCurrency={null}
         basePrice={12000} baseLabel="Trip" dateMode="fixed"
         fixedStart="2026-09-01" fixedEnd="2026-09-03"
         addonIds={[]} roomTypeIds={[]}
@@ -95,7 +95,7 @@ describe('RegisterWizard — add-ons and rooms listed in another currency', () =
     const user = userEvent.setup()
     render(
       <RegisterWizard
-        title="Green Island Weekend" currency={shop}
+        title="Green Island Weekend" listedCurrency={null}
         basePrice={1000} baseLabel="Trip" dateMode="fixed"
         fixedStart="2026-09-01" fixedEnd="2026-09-02"
         addonIds={['a1']} roomTypeIds={['r1']}
@@ -110,5 +110,39 @@ describe('RegisterWizard — add-ons and rooms listed in another currency', () =
     await user.click(screen.getByRole('button', { name: 'Next' }))
     expect(screen.getByText(`Add-on: Park fee (${other} 4,500) (x2 days)`)).toBeInTheDocument()
     expect(screen.getByText(`Room: Sea view (${other} 18,000)`)).toBeInTheDocument()
+  })
+})
+
+// A package tier or trip listed in a partner's currency is still estimated in
+// the shop's: the listed price shows beside it and in the base line's label,
+// and the catalog add-ons sum with it in one currency.
+describe('RegisterWizard — a package listed in another currency', () => {
+  it("estimates in the shop's currency and names the tier's listed price", async () => {
+    const { siteConfig } = await import('../../config/site')
+    const shop = siteConfig.locale.currency
+    const other = shop === 'JPY' ? 'EUR' : 'JPY'
+    catalog.addons = [{ id: 'a1', admin_title: null, display_title: 'Camera', price: 10, currency: null, listed_price: null }]
+    const user = userEvent.setup()
+    render(
+      <RegisterWizard
+        title="Raja Ampat" listedCurrency={other}
+        tiers={[{ id: 't1', package_id: 'p1', name: 'Package A', price: 1000, listed_price: 150000, sort_order: 0 }]}
+        baseLabel="Package" dateMode="pick"
+        addonIds={['a1']} roomTypeIds={[]}
+        disclaimer="estimate only"
+        onClose={vi.fn()} onSubmit={onSubmit} onRegistered={onRegistered}
+      />,
+    )
+    expect(screen.getByText(`${other} 150,000 (${shop} 1,000)`)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.type(screen.getByLabelText('Preferred start date'), '20260901')
+    await user.type(screen.getByLabelText('Preferred end date'), '20260903')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(await screen.findByLabelText(/Camera/))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByText(`Package: Package A (${other} 150,000)`)).toBeInTheDocument()
+    expect(screen.getByText(`Add-on: Camera (x3 days)`)).toBeInTheDocument()
+    // 1,000 + 10 × 3 days, all in the shop's currency.
+    expect(screen.getAllByText(`${shop} 1,030`).length).toBeGreaterThan(0)
   })
 })

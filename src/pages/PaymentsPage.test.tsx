@@ -109,6 +109,35 @@ describe('PaymentsPage', () => {
     expect(screen.getByText(/Dive B/)).toBeInTheDocument()
   })
 
+  // #20: the page says what a booking's and a payment's status mean, in words a
+  // diver uses, rather than the raw codes ("pending", "voided").
+  it('names booking and payment statuses in plain words', async () => {
+    const bookings = [
+      { id: 'b1', user_id: 'u1', event_id: 'd1', status: 'pending', notes: null, created_at: new Date().toISOString(), details: { total: 3000 } },
+    ]
+    const payments = [
+      { id: 'p1', user_id: 'u1', booking_id: 'b1', amount: 1000, currency: 'TWD', status: 'pending', method: 'bank_transfer', reference: 'AB12', note: null, created_at: new Date().toISOString(), recorded_by: null },
+      { id: 'p2', user_id: 'u1', booking_id: 'b1', amount: 500, currency: 'TWD', status: 'voided', method: 'Bank', reference: null, note: null, created_at: new Date().toISOString(), recorded_by: null },
+    ]
+    setupFrom(bookings, payments)
+    const base = from.getMockImplementation()!
+    from.mockImplementation((table: string) => table === 'payment_methods'
+      ? mockQueryBuilder({ data: [{ key: 'bank_transfer', label: 'Bank transfer (Cathay)' }] })
+      : base(table))
+    fetchEventsForBookings.mockResolvedValue(new Map([['d1', event({ id: 'd1', type: 'dive', title: 'Dive A', price: 3000 })]]))
+    const user = userEvent.setup()
+    renderWithRouter(<PaymentsPage />)
+    expect(await screen.findByText('Not confirmed yet')).toBeInTheDocument()
+    await user.click(screen.getByText('Dive A'))
+    expect(screen.getByText(/Waiting for the shop to confirm/)).toBeInTheDocument()
+    expect(screen.getByText(/· Cancelled$/)).toBeInTheDocument()
+    expect(screen.getByText(/reference AB12/)).toBeInTheDocument()
+    // The shop's name for the method, not its key.
+    expect(screen.getAllByText(/Bank transfer \(Cathay\)/).length).toBeGreaterThan(0)
+    expect(screen.getByText('Left to pay')).toBeInTheDocument()
+    expect(screen.queryByText(/voided|pending/i)).not.toBeInTheDocument()
+  })
+
   // The kept figure is net paid MINUS what a cancellation credit handed back,
   // and the credit is written against the booking OWNER. Both halves of that
   // sentence are load-bearing on this page, which also lists bookings the
@@ -244,7 +273,7 @@ describe('PaymentsPage', () => {
 
     // Expand the booking card to reveal the apply-credit control.
     await user.click(await screen.findByText('Dive A'))
-    const applyBtn = await screen.findByRole('button', { name: /apply credit/i })
+    const applyBtn = await screen.findByRole('button', { name: /^use credit$/i })
     await user.click(applyBtn)
 
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('apply_credit_to_booking', { p_booking_id: 'b1', p_amount: 2000 }))
@@ -268,7 +297,7 @@ describe('PaymentsPage', () => {
     renderWithRouter(<PaymentsPage />)
 
     // The banner surfaces the apply action without expanding any card.
-    const useBtn = await screen.findByRole('button', { name: /use .* credit on your balance/i })
+    const useBtn = await screen.findByRole('button', { name: /put .* toward what i owe/i })
     await user.click(useBtn)
 
     await waitFor(() => expect(rpc).toHaveBeenCalledWith('apply_credit_to_booking', { p_booking_id: 'b1', p_amount: 3000 }))
@@ -302,7 +331,7 @@ describe('PaymentsPage', () => {
     expect(screen.getByText(/You, Kid Casey/)).toBeInTheDocument()
     await user.click(screen.getByText(/group of 2 bookings/i))
     // Expanding reveals the per-member balance breakdown.
-    expect(await screen.findByText('Group balance')).toBeInTheDocument()
+    expect(await screen.findByText('Group: left to pay')).toBeInTheDocument()
     // Balance-due summary reflects the group (3000 still owed).
     expect((await screen.findAllByText(/TWD\s*3,000/)).length).toBeGreaterThan(0)
   })
@@ -328,7 +357,7 @@ describe('PaymentsPage', () => {
     expect(screen.getByText(/nothing due/i)).toBeInTheDocument()
     // No refund / apply-credit controls for a covered booking.
     expect(screen.queryByRole('button', { name: /refund/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /apply credit/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /^use credit$/i })).not.toBeInTheDocument()
   })
 
   it('shows cancelled bookings and their payment history in their own section', async () => {
@@ -351,8 +380,8 @@ describe('PaymentsPage', () => {
     expect(await screen.findByText(/cancelled bookings/i)).toBeInTheDocument()
     await user.click(await screen.findByText('Kenting Weekend'))
 
-    expect(await screen.findByText(/payment history/i)).toBeInTheDocument()
-    expect(screen.getByText(/account_credit/)).toBeInTheDocument()
+    expect(await screen.findByText(/payments made/i)).toBeInTheDocument()
+    expect(screen.getByText(/Your credit/)).toBeInTheDocument()
   })
 
   it('treats a cancelled booking as settled and offers no credit or refund controls', async () => {
@@ -374,8 +403,8 @@ describe('PaymentsPage', () => {
     await user.click(await screen.findByText('Kenting Weekend'))
 
     // Nothing owed despite a frozen total of 2,800 and no payments against it.
-    expect((await screen.findAllByText(/settled ✓/i)).length).toBeGreaterThan(0)
-    expect(screen.queryByRole('button', { name: /apply credit/i })).not.toBeInTheDocument()
+    expect((await screen.findAllByText(/nothing ✓/i)).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /^use credit$/i })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /request deposit refund/i })).not.toBeInTheDocument()
   })
 
@@ -399,9 +428,9 @@ describe('PaymentsPage', () => {
     renderWithRouter(<PaymentsPage />)
 
     // The returned credit is spendable again, so it heads the page as account credit.
-    expect(await screen.findByText(/account credit:\s*TWD\s*2,800/i)).toBeInTheDocument()
+    expect(await screen.findByText(/credit you can spend with us:\s*TWD\s*2,800/i)).toBeInTheDocument()
     await user.click(await screen.findByText('Kenting Weekend'))
-    expect(await screen.findByText(/payment history/i)).toBeInTheDocument()
+    expect(await screen.findByText(/payments made/i)).toBeInTheDocument()
   })
 
   it('shows a booking in every status — pending, confirmed, waitlisted and cancelled', async () => {
@@ -525,7 +554,7 @@ describe('PaymentsPage · Deposits due', () => {
     setupFrom(bookings, payments)
     fetchEventsForBookings.mockResolvedValue(events(...bookings.map(b => (b as { event_id: string }).event_id)))
     renderWithRouter(<PaymentsPage />)
-    const label = await screen.findByText(/Deposits due/i)
+    const label = await screen.findByText(/Deposits to pay/i)
     return label.parentElement!.textContent ?? ''
   }
 
@@ -540,10 +569,10 @@ describe('PaymentsPage · Deposits due', () => {
     fetchEventsForBookings.mockResolvedValue(events('d1', 'd2'))
     renderWithRouter(<PaymentsPage />)
 
-    const deposits = (await screen.findByText(/Deposits due/i)).parentElement!.textContent ?? ''
-    const balance = screen.getByText(/Balance due/i).parentElement!.textContent ?? ''
+    const deposits = (await screen.findByText(/Deposits to pay/i)).parentElement!.textContent ?? ''
+    const balance = screen.getByText(/Still to pay/i).parentElement!.textContent ?? ''
     expect(deposits).toMatch(/10,000/)
-    expect(deposits.replace(/Deposits due/i, '')).toBe(balance.replace(/Balance due/i, ''))
+    expect(deposits.replace(/Deposits to pay/i, '')).toBe(balance.replace(/Still to pay/i, ''))
   })
 
   it('drops a booking once its deposit is covered, while the balance stays', async () => {
@@ -554,13 +583,13 @@ describe('PaymentsPage · Deposits due', () => {
     // b2's deposit landed, so only b1's balance is still blocking a spot…
     expect(text).toMatch(/6,000/)
     // …while Balance due still carries b2's remaining 2,500.
-    expect(screen.getByText(/Balance due/i).parentElement!.textContent).toMatch(/8,500/)
+    expect(screen.getByText(/Still to pay/i).parentElement!.textContent).toMatch(/8,500/)
   })
 
   it('ignores a booking that asks for no deposit at all', async () => {
     const text = await summaryFor([booking('b1', 'd1', 6000, 0)])
     expect(text).toMatch(/TWD\s*0\b/)
-    expect(screen.getByText(/Balance due/i).parentElement!.textContent).toMatch(/6,000/)
+    expect(screen.getByText(/Still to pay/i).parentElement!.textContent).toMatch(/6,000/)
   })
 
   it('is nothing once every deposit is in', async () => {

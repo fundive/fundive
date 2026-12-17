@@ -55,7 +55,7 @@ const partner: TrustedPartnerRow = {
 const pkg: Package = {
   id: 'p1', created_at: '2026-06-02T00:00:00Z', trusted_partner_id: 's1',
   title: 'Raja Ampat Liveaboard', destination: 'Raja Ampat, Indonesia', summary: null, description: null,
-  currency: 'TWD', hero_image_url: null, highlights: [], addon_ids: [], room_type_ids: [],
+  currency: null, hero_image_url: null, highlights: [], addon_ids: [], room_type_ids: [],
   kickback_rate: 0.05, status: 'draft', published_at: null, created_by: null,
 }
 
@@ -132,5 +132,50 @@ describe('AdminPackagesPage', () => {
     expect(tierDrafts.length).toBeGreaterThanOrEqual(1)
     expect(tierDrafts[0]).toMatchObject({ name: 'Package A', price: 48000 })
     expect(existing).toBeUndefined()
+  })
+})
+
+// Tiers are priced in the shop's currency; a partner's currency, once picked,
+// asks for each tier's price in it too.
+describe('AdminPackagesPage — a package listed in another currency', () => {
+  it("asks for each tier's listed price once a currency is picked, and saves both", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Raja Ampat Liveaboard')
+    await user.click(screen.getByRole('button', { name: /New package/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Title *'), 'Anilao Macro Week')
+    await user.type(within(dialog).getByLabelText('Destination *'), 'Anilao, Philippines')
+    await user.type(within(dialog).getByLabelText('Tier 1 name'), 'Package A')
+    await user.type(within(dialog).getByLabelText('Tier 1 price'), '48000')
+    expect(within(dialog).queryByLabelText(/Tier 1 price in/)).not.toBeInTheDocument()
+
+    await user.selectOptions(within(dialog).getByLabelText(/^Listed in/), 'JPY')
+    await user.click(within(dialog).getByRole('button', { name: /Create package/ }))
+    expect(savePackage).not.toHaveBeenCalled()
+
+    await user.type(within(dialog).getByLabelText('Tier 1 price in JPY'), '220000')
+    await user.click(within(dialog).getByRole('button', { name: /Create package/ }))
+    await waitFor(() => expect(savePackage).toHaveBeenCalled())
+    const [values, tierDrafts] = savePackage.mock.calls[0]
+    expect(values).toMatchObject({ currency: 'JPY' })
+    expect(tierDrafts[0]).toMatchObject({ name: 'Package A', price: 48000, listed_price: 220000 })
+  })
+
+  it('saves no currency for a package in the shop currency', async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByText('Raja Ampat Liveaboard')
+    await user.click(screen.getByRole('button', { name: /New package/ }))
+    const dialog = await screen.findByRole('dialog')
+    await user.type(within(dialog).getByLabelText('Title *'), 'Anilao Macro Week')
+    await user.type(within(dialog).getByLabelText('Destination *'), 'Anilao, Philippines')
+    await user.type(within(dialog).getByLabelText('Tier 1 name'), 'Package A')
+    await user.type(within(dialog).getByLabelText('Tier 1 price'), '48000')
+    await user.click(within(dialog).getByRole('button', { name: /Create package/ }))
+    await waitFor(() => expect(savePackage).toHaveBeenCalled())
+    const [values, tierDrafts] = savePackage.mock.calls[0]
+    expect(values).toMatchObject({ currency: null })
+    expect(tierDrafts[0]).toMatchObject({ listed_price: null })
   })
 })

@@ -29,7 +29,6 @@ async function createTrip(args: {
     destination: 'Green Island',
     status: args.status ?? 'published',
     price: 12000,
-    currency: TEST_CURRENCY,
     start_date: '2026-09-01',
     end_date: '2026-09-03',
     published_at: args.status === 'published' || args.status === undefined ? new Date().toISOString() : null,
@@ -79,7 +78,7 @@ describe('base tables are admin-only', () => {
   it('a non-admin cannot insert a scheduled trip', async () => {
     const asDiver = await userClient(diver.email, diver.password)
     const { error } = await asDiver.from('scheduled_trips')
-      .insert({ currency: TEST_CURRENCY, title: 'Rogue', destination: 'X' } as never)
+      .insert({ title: 'Rogue', destination: 'X' } as never)
     expect(error).not.toBeNull()
   })
 })
@@ -101,6 +100,28 @@ describe('list_scheduled_trips()', () => {
 
     const titles = (list ?? []).map(r => (r as { title: string }).title)
     expect(titles).not.toContain('Draft Trip')
+  })
+})
+
+// A trip is priced in the shop's currency; one listed in another currency
+// carries its price in it too, display only, as add-ons and rooms do.
+describe('a scheduled trip listed in another currency', () => {
+  it('gives divers the listed price beside the price', async () => {
+    const id = await createTrip({ overrides: { currency: 'JPY', listed_price: 56000 } })
+    const asDiver = await userClient(diver.email, diver.password)
+    const { data: list } = await asDiver.rpc('list_scheduled_trips')
+    const row = (list ?? []).find(r => (r as { id: string }).id === id) as Record<string, unknown>
+    expect(Number(row.price)).toBe(12000)
+    expect(row.currency).toBe('JPY')
+    expect(Number(row.listed_price)).toBe(56000)
+  })
+
+  it('refuses a currency without a listed price, a listed price without a currency, a non-ISO code and a listed trip with no price', async () => {
+    await expect(createTrip({ overrides: { currency: 'JPY' } })).rejects.toThrow(/listed_price_with_currency/)
+    await expect(createTrip({ overrides: { listed_price: 56000 } })).rejects.toThrow(/listed_price_with_currency/)
+    await expect(createTrip({ overrides: { currency: 'jpy', listed_price: 56000 } })).rejects.toThrow(/currency_code/)
+    await expect(createTrip({ overrides: { currency: 'JPY', listed_price: 56000, price: null } })).rejects.toThrow(/listed_has_price/)
+    await expect(createTrip({ overrides: { currency: 'JPY', listed_price: -1 } })).rejects.toThrow(/listed_price_nonnegative/)
   })
 })
 

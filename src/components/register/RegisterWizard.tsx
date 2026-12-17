@@ -37,10 +37,14 @@ export interface RegisterWizardResult {
 interface Props {
   title: string
   subtitle?: string
-  currency: string
+  /** The currency the tiers' or trip's listed price is in; null for the shop's
+   *  own. The estimate is always in the shop's currency (20261217200000). */
+  listedCurrency: string | null
   /** Present → show a tier-choice step (Packages). Absent → single `basePrice` (Trips). */
   tiers?: PackageTierItem[]
   basePrice?: number
+  /** The trip's price in `listedCurrency`, shown beside `basePrice`. */
+  baseListedPrice?: number | null
   /** Prefix for the estimate base line — "Package" (tier name appended) or "Trip". */
   baseLabel: string
   /** 'pick' → diver chooses a date range; 'fixed' → derive days/nights from fixed dates. */
@@ -57,15 +61,14 @@ interface Props {
 }
 
 const roomLabel = (r: EORoom) => r.display_title || r.admin_title || 'Room'
-// Catalog add-ons and rooms are priced in the shop's currency, whatever the
-// package or trip is estimated in; one the shop lists in another currency
-// shows that price beside it.
+// Everything here is priced and estimated in the shop's currency; a tier, trip,
+// add-on or room the shop lists in another currency shows that price beside it.
 const SHOP_CURRENCY = siteConfig.locale.currency
 const addonLabel = (a: EOAddon) => a.display_title || a.admin_title || 'Add-on'
 
 export function RegisterWizard(props: Props) {
   const {
-    title, subtitle, tiers, basePrice, baseLabel, dateMode,
+    title, subtitle, listedCurrency, tiers, basePrice, baseListedPrice, baseLabel, dateMode,
     fixedStart, fixedEnd, addonIds: allowedAddonIds, roomTypeIds, disclaimer, onClose, onSubmit, onRegistered,
   } = props
 
@@ -120,8 +123,11 @@ export function RegisterWizard(props: Props) {
   const { days, nights } = dateMode === 'pick'
     ? rangeDaysNights(start, end)
     : rangeDaysNights(fixedStart, fixedEnd)
-  const currency = (tiers && tier?.currency) || props.currency || siteConfig.locale.currency
   const effectiveBasePrice = tiers ? (tier?.price ?? 0) : (basePrice ?? 0)
+  const baseListed = listedPrice(
+    { currency: listedCurrency, listed_price: tiers ? (tier?.listed_price ?? null) : (baseListedPrice ?? null) },
+    SHOP_CURRENCY,
+  )
   const estimateBaseLabel = tiers && tier ? `${baseLabel}: ${tier.name}` : baseLabel
 
   const charges = useMemo(() => {
@@ -132,12 +138,13 @@ export function RegisterWizard(props: Props) {
     return buildRegistrationCharges({
       baseLabel: estimateBaseLabel,
       basePrice: effectiveBasePrice,
+      baseListed,
       addons: selAddons,
       room: room ? { label: roomLabel(room), price: room.added_price ?? 0, listed: listedPrice(room, SHOP_CURRENCY) } : null,
       days,
       nights,
     })
-  }, [addons, addonIds, rooms, roomId, days, nights, estimateBaseLabel, effectiveBasePrice])
+  }, [addons, addonIds, rooms, roomId, days, nights, estimateBaseLabel, effectiveBasePrice, baseListed])
   const total = estimateTotal(charges)
 
   const toggleAddon = (id: string) => {
@@ -175,7 +182,7 @@ export function RegisterWizard(props: Props) {
     }
   }
 
-  const money = (n: number) => formatMoney(n, currency)
+  const money = (n: number) => formatMoney(n, SHOP_CURRENCY)
 
   return (
     <div className={MODAL_BACKDROP} onClick={onClose}>
@@ -203,7 +210,7 @@ export function RegisterWizard(props: Props) {
                     <input type="radio" name="tier" value={t.id} checked={tierId === t.id} onChange={() => setTierId(t.id)} />
                     <span className={`text-sm ${TEXT_BODY}`}>{t.name}</span>
                   </span>
-                  <span className={`text-sm ${TEXT_HEADING}`}>{formatMoney(t.price, t.currency)}</span>
+                  <span className={`text-sm ${TEXT_HEADING}`}>{priceWithListed(t.price, { currency: listedCurrency, listed_price: t.listed_price }, SHOP_CURRENCY)}</span>
                 </label>
               ))}
               {tiers.length === 0 && <p className={`text-sm ${TEXT_SUBTLE}`}>{t.register.wizard.noTiers}</p>}

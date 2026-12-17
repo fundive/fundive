@@ -10,7 +10,7 @@ import {
 import { ListingHero } from '../components/ListingHero'
 import { PackagesIcon } from '../components/icons/PackagesIcon'
 import { t } from '../i18n'
-import { formatMoney } from '../lib/money'
+import { formatMoney, priceWithListed } from '../lib/money'
 
 const pk = t.packages
 
@@ -93,7 +93,7 @@ function PackageCard({ pkg, registration }: { pkg: PackageBoardItem; registratio
           </span>
           {pkg.min_price != null && (
             <span className={`text-xs ${TEXT_HEADING} shrink-0`}>
-              {pk.fromPrice(formatMoney(pkg.min_price, pkg.currency))}
+              {pk.fromPrice(priceWithListed(pkg.min_price, { currency: pkg.currency, listed_price: pkg.min_listed_price }, siteConfig.locale.currency))}
             </span>
           )}
         </div>

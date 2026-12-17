@@ -9,7 +9,7 @@ import {
 import { countNewRegistrations } from '../../lib/scheduled-trip-registrations'
 import { AdminScheduledTripRegistrationsTab } from '../../components/admin/AdminScheduledTripRegistrationsTab'
 import {
-  Modal, Labelled, ConfirmModal, FormButtons, CatalogPicker, ListingStatusBadge,
+  Modal, Labelled, ConfirmModal, FormButtons, CatalogPicker, ListingStatusBadge, ListedCurrencySelect,
 } from '../../components/admin/listing-ui'
 import { FIELD, catalogLabel } from '../../components/admin/listing-fields'
 import type {
@@ -214,7 +214,9 @@ function TripForm({ trip, onClose, onSaved, onError }: {
   const [startDate, setStartDate] = useState(trip?.start_date ?? '')
   const [endDate, setEndDate] = useState(trip?.end_date ?? '')
   const [price, setPrice] = useState(trip?.price?.toString() ?? '')
-  const [currency, setCurrency] = useState(trip?.currency ?? siteConfig.locale.currency)
+  // The listed currency: '' for the shop's own, where the trip has no listed price.
+  const [currency, setCurrency] = useState(trip?.currency ?? '')
+  const [listedPrice, setListedPrice] = useState(trip?.listed_price?.toString() ?? '')
   const [heroImageUrl, setHeroImageUrl] = useState(trip?.hero_image_url ?? '')
   const [highlights, setHighlights] = useState((trip?.highlights ?? []).join('\n'))
   const [addonIds, setAddonIds] = useState<string[]>(trip?.addon_ids ?? [])
@@ -250,6 +252,8 @@ function TripForm({ trip, onClose, onSaved, onError }: {
     e.preventDefault()
     if (!title.trim() || !destination.trim()) { onError(st.titleDestRequired); return }
     if (startDate && endDate && endDate < startDate) { onError(st.endBeforeStart); return }
+    // Listed in another currency, the trip needs both prices (as the database does).
+    if (currency && (price.trim() === '' || listedPrice.trim() === '')) { onError(st.listedNeedsBoth); return }
     setSubmitting(true)
     try {
       const values: ScheduledTripInsert = {
@@ -260,7 +264,8 @@ function TripForm({ trip, onClose, onSaved, onError }: {
         start_date: startDate || null,
         end_date: endDate || null,
         price: price.trim() === '' ? null : Number(price),
-        currency: currency.trim() || siteConfig.locale.currency,
+        currency: currency || null,
+        listed_price: currency ? Number(listedPrice) : null,
         hero_image_url: heroImageUrl.trim() || null,
         highlights: highlights.split('\n').map(h => h.trim()).filter(Boolean),
         addon_ids: addonIds,
@@ -292,10 +297,11 @@ function TripForm({ trip, onClose, onSaved, onError }: {
           <Labelled label={st.startDate}><input className={FIELD} type="date" value={startDate} onChange={e => setStartDate(e.target.value)} /></Labelled>
           <Labelled label={st.endDate}><input className={FIELD} type="date" value={endDate} onChange={e => setEndDate(e.target.value)} /></Labelled>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Labelled label={st.price}><input className={FIELD} type="number" step="any" value={price} onChange={e => setPrice(e.target.value)} /></Labelled>
-          <Labelled label={c.currency}><input className={FIELD} value={currency} onChange={e => setCurrency(e.target.value)} /></Labelled>
-        </div>
+        <Labelled label={st.price(siteConfig.locale.currency)}><input className={FIELD} type="number" step="any" min="0" value={price} onChange={e => setPrice(e.target.value)} /></Labelled>
+        <ListedCurrencySelect value={currency} onChange={setCurrency} hint={st.listedHint(siteConfig.locale.currency)} />
+        {currency && (
+          <Labelled label={c.listedPrice}><input className={FIELD} type="number" step="any" min="0" value={listedPrice} onChange={e => setListedPrice(e.target.value)} /></Labelled>
+        )}
 
         <CatalogPicker label={st.addonsOffered} items={allAddons.map(a => ({ id: a.id, label: catalogLabel(a) }))}
           selected={addonIds} onToggle={id => toggle(addonIds, setAddonIds, id)} empty={st.noAddons} />

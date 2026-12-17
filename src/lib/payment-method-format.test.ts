@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   surchargeRateFor,
   paymentMethodLabel,
+  paymentMethodName,
   hasTransferDetails,
   type PaymentMethodDetails,
 } from './payment-method-format'
@@ -47,6 +48,21 @@ describe('paymentMethodLabel', () => {
   it('suffixes the surcharge the shop set for that method', () => {
     expect(paymentMethodLabel(method({ label: 'Credit card', surcharge_percent: 3 })))
       .toBe('Credit card (+3%)')
+  })
+})
+
+// #20: a diver reads the shop's name for a method, never its key.
+describe('paymentMethodName', () => {
+  const labels = new Map([['bank_transfer', 'Bank transfer (Cathay)']])
+  it("uses the shop's name for a method it has", () => {
+    expect(paymentMethodName('bank_transfer', labels, 'Your credit')).toBe('Bank transfer (Cathay)')
+  })
+  it('calls a payment from account credit by the given name', () => {
+    expect(paymentMethodName('account_credit', labels, 'Your credit')).toBe('Your credit')
+  })
+  it('reads an unknown key with spaces, and keeps free text as it is', () => {
+    expect(paymentMethodName('line_pay', labels, 'Your credit')).toBe('line pay')
+    expect(paymentMethodName('Cash', labels, 'Your credit')).toBe('Cash')
   })
 })
 

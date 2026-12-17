@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
   // Trip must be published; grab its price/dates + catalog allow-lists.
   const { data: trip, error: tErr } = await admin
     .from("scheduled_trips")
-    .select("id, title, status, start_date, end_date, price, currency, addon_ids, room_type_ids")
+    .select("id, title, status, start_date, end_date, price, currency, listed_price, addon_ids, room_type_ids")
     .eq("id", reqData.scheduledTripId)
     .maybeSingle()
   if (tErr) return json({ error: safeError(tErr, "trip lookup failed") }, 500)
@@ -116,10 +116,14 @@ Deno.serve(async (req) => {
     ? { label: labelOf(roomRow, "Room"), price: roomRow.added_price ?? 0, listed: listedPrice(roomRow, siteConfig.locale.currency) }
     : null
   const charges = buildRegistrationCharges({
-    baseLabel: "Trip", basePrice: trip.price ?? 0, addons: addonItems, room: roomItem, days, nights,
+    baseLabel: "Trip", basePrice: trip.price ?? 0,
+    baseListed: listedPrice(trip, siteConfig.locale.currency),
+    addons: addonItems, room: roomItem, days, nights,
   })
   const total = estimateTotal(charges)
-  const currency = trip.currency ?? siteConfig.locale.currency
+  // Everything is priced in the shop's currency; trip.currency is the one its
+  // listed price is in, never the estimate's (20261217200000).
+  const currency = siteConfig.locale.currency
 
   const details = {
     days, nights,

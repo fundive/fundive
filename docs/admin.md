@@ -39,8 +39,8 @@ Write/manage routes — gated by `AdminRoute` (admin only):
 | `/admin/notifications`                  | `AdminNotificationsPage` | Compose + send a one-off Web-Push broadcast to all subscribed devices |
 | `/admin/backup`                         | `AdminBackupPage`       | Download the whole database as one CSV-per-table ZIP — see [Database backup](#database-backup) |
 | `/admin/shutdown`                       | `AdminShutdownPage`     | Guided shut-down: readiness checks, exports, a farewell push, and the ordered switch-off list — see [Closing down](#closing-down) |
-| `/admin/packages`                       | `AdminPackagesPage`     | **Packages** referral network: curate travel packages abroad + the referral/kickback pipeline (see [packages.md](./packages.md)) |
-| `/admin/scheduled-trips`                | `AdminScheduledTripsPage` | **Scheduled Trips**: the shop's own dated trips (price + catalog add-ons/rooms) divers register for; Trips + Registrations tabs |
+| `/admin/packages`                       | `AdminPackagesPage`     | **Packages** referral network: curate travel packages abroad, tiers priced in the shop's currency with the partner's **listed** price beside them, + the referral/kickback pipeline (see [packages.md](./packages.md)) |
+| `/admin/scheduled-trips`                | `AdminScheduledTripsPage` | **Scheduled Trips**: the shop's own dated trips (price in the shop's currency, optionally a **listed** price in another, + catalog add-ons/rooms) divers register for; Trips + Registrations tabs (see [packages.md § Currency](./packages.md#currency-20261217200000_packages_shop_currencysql)) |
 | `/admin/trusted-partners`               | `AdminTrustedPartnersPage` | **Trusted Partners**: CRUD the unified partner registry (incl. private `contact_email`) that backs both the diver directory and Packages (see [trusted-partners.md](./trusted-partners.md)) |
 | `/admin/destinations`                   | `AdminDestinationsPage` | Manage `travel_destinations` rows (dive sites / regions) |
 | `/admin/vehicles`                       | `AdminVehiclesPage`     | The shop's transport fleet: seats per vehicle, active/retired |

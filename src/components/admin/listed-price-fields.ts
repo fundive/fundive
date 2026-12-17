@@ -22,8 +22,9 @@ import { t } from '../../i18n'
 const c = t.admin.catalog
 
 /** Every ISO 4217 code the runtime knows, after the shop's own, which is the
- *  first choice and saves as no currency at all. */
-function currencyOptions(shopCurrency: string): Array<{ value: string; label: string }> {
+ *  first choice and saves as no currency at all. Also used by the package and
+ *  scheduled-trip forms. */
+export function currencyOptions(shopCurrency = siteConfig.locale.currency): Array<{ value: string; label: string }> {
   return [
     { value: '', label: c.shopCurrencyOption(shopCurrency) },
     ...Intl.supportedValuesOf('currency')

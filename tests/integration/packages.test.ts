@@ -47,7 +47,6 @@ async function createPackage(args: {
     title: 'Raja Ampat Liveaboard',
     destination: 'Raja Ampat, Indonesia',
     status: args.status ?? 'published',
-    currency: TEST_CURRENCY,
     kickback_rate: 0.05,
     published_at: args.status === 'published' || args.status === undefined ? new Date().toISOString() : null,
     ...args.overrides,
@@ -58,9 +57,9 @@ async function createPackage(args: {
   return id
 }
 
-async function createTier(packageId: string, name: string, price: number): Promise<string> {
+async function createTier(packageId: string, name: string, price: number, listedPrice: number | null = null): Promise<string> {
   const { data, error } = await admin.from('package_tiers')
-    .insert({ package_id: packageId, name, price, currency: TEST_CURRENCY } as never)
+    .insert({ package_id: packageId, name, price, listed_price: listedPrice } as never)
     .select('id').single()
   if (error) throw new Error(`createTier failed: ${error.message}`)
   return (data as { id: string }).id
@@ -115,7 +114,7 @@ describe('base tables are admin-only', () => {
     const shop = await createShop()
     const asDiver = await userClient(diver.email, diver.password)
     const { error: e1 } = await asDiver.from('packages')
-      .insert({ currency: TEST_CURRENCY, trusted_partner_id: shop, title: 'Rogue', destination: 'X' } as never)
+      .insert({ trusted_partner_id: shop, title: 'Rogue', destination: 'X' } as never)
     expect(e1).not.toBeNull()
   })
 })
@@ -170,6 +169,46 @@ describe('list_package_tiers()', () => {
 
     const { data: none } = await asDiver.rpc('list_package_tiers', { p_package_id: draft })
     expect(none ?? []).toHaveLength(0)
+  })
+})
+
+// Tiers are priced in the shop's currency; a package listed in a partner's
+// currency carries each tier's price in it too, display only (20261217200000).
+describe('a package listed in another currency', () => {
+  it("gives the board the cheapest tier's listed price, and each tier its own", async () => {
+    const shop = await createShop()
+    const pkg = await createPackage({ shopId: shop, overrides: { currency: 'JPY' } })
+    await createTier(pkg, 'B', 60000, 280000)
+    await createTier(pkg, 'A', 40000, 185000)
+
+    const asDiver = await userClient(diver.email, diver.password)
+    const { data: board } = await asDiver.rpc('list_package_board')
+    const row = (board ?? []).find(r => (r as { id: string }).id === pkg) as Record<string, unknown>
+    expect(row.currency).toBe('JPY')
+    expect(Number(row.min_price)).toBe(40000)
+    expect(Number(row.min_listed_price)).toBe(185000)
+
+    const { data: tiers } = await asDiver.rpc('list_package_tiers', { p_package_id: pkg })
+    expect((tiers ?? []).map(t => Number((t as { listed_price: number }).listed_price))).toEqual([185000, 280000])
+    expect('currency' in ((tiers ?? [])[0] as Record<string, unknown>)).toBe(false)
+  })
+
+  it('has no listed price for a package in the shop currency', async () => {
+    const shop = await createShop()
+    const pkg = await createPackage({ shopId: shop })
+    await createTier(pkg, 'A', 40000)
+    const asDiver = await userClient(diver.email, diver.password)
+    const { data: board } = await asDiver.rpc('list_package_board')
+    const row = (board ?? []).find(r => (r as { id: string }).id === pkg) as Record<string, unknown>
+    expect(row.currency).toBeNull()
+    expect(row.min_listed_price).toBeNull()
+  })
+
+  it('refuses a currency that is not an ISO 4217 code, and a negative listed price', async () => {
+    const shop = await createShop()
+    await expect(createPackage({ shopId: shop, overrides: { currency: 'usd' } })).rejects.toThrow(/packages_currency_code/)
+    const pkg = await createPackage({ shopId: shop, overrides: { currency: 'JPY' } })
+    await expect(createTier(pkg, 'A', 40000, -1)).rejects.toThrow(/package_tiers_listed_price_nonnegative/)
   })
 })
 

@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
   // Package must be published; grab the catalog id allow-lists + kickback rate.
   const { data: pkg, error: pErr } = await admin
     .from("packages")
-    .select("id, title, status, trusted_partner_id, addon_ids, room_type_ids, kickback_rate")
+    .select("id, title, status, trusted_partner_id, currency, addon_ids, room_type_ids, kickback_rate")
     .eq("id", reqData.packageId)
     .maybeSingle()
   if (pErr) return json({ error: safeError(pErr, "package lookup failed") }, 500)
@@ -89,7 +89,7 @@ Deno.serve(async (req) => {
   // The tier must belong to this package.
   const { data: tier, error: tErr } = await admin
     .from("package_tiers")
-    .select("id, name, price, currency, package_id")
+    .select("id, name, price, listed_price, package_id")
     .eq("id", reqData.tierId)
     .maybeSingle()
   if (tErr) return json({ error: safeError(tErr, "tier lookup failed") }, 500)
@@ -129,10 +129,15 @@ Deno.serve(async (req) => {
     ? { label: labelOf(roomRow, "Room"), price: roomRow.added_price ?? 0, listed: listedPrice(roomRow, siteConfig.locale.currency) }
     : null
   const charges = buildRegistrationCharges({
-    baseLabel: `Package: ${tier.name}`, basePrice: tier.price ?? 0, addons: addonItems, room: roomItem, days, nights,
+    baseLabel: `Package: ${tier.name}`, basePrice: tier.price ?? 0,
+    // The tier's listed price is in its package's currency.
+    baseListed: listedPrice({ currency: pkg.currency, listed_price: tier.listed_price }, siteConfig.locale.currency),
+    addons: addonItems, room: roomItem, days, nights,
   })
   const total = estimateTotal(charges)
-  const currency = tier.currency ?? siteConfig.locale.currency
+  // Everything is priced in the shop's currency; pkg.currency is the one the
+  // tiers' listed prices are in, never the estimate's (20261217200000).
+  const currency = siteConfig.locale.currency
 
   // Insert the registration, snapshotting the estimate + kickback rate. The
   // one-live partial unique index makes a double-tap idempotent.

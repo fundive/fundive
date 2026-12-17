@@ -24,6 +24,9 @@ export interface RegistrationEstimateInput {
   baseLabel: string
   /** The base price (a package tier's price, or a trip's single price). */
   basePrice: number
+  /** The price the tier or trip is listed at in another currency, "USD 1,000".
+   *  Named in the base line's label, never summed. */
+  baseListed?: string | null
   /** Selected add-ons at their per-day catalog price. */
   addons: EstimateItem[]
   /** Selected room at its per-night price, or null when none is chosen. */
@@ -54,10 +57,10 @@ export function rangeDaysNights(
  * before a date range is known don't appear).
  */
 export function buildRegistrationCharges(input: RegistrationEstimateInput): ChargeLine[] {
-  const { baseLabel, basePrice, addons, room, days, nights } = input
+  const { baseLabel, basePrice, baseListed, addons, room, days, nights } = input
   const dayMult = Math.max(0, days)
   const nightMult = Math.max(0, nights)
-  const lines: ChargeLine[] = [{ kind: 'base', label: baseLabel, amount: basePrice }]
+  const lines: ChargeLine[] = [{ kind: 'base', label: `${baseLabel}${listedSuffix(baseListed)}`, amount: basePrice }]
   const daySuffix = dayMult > 1 ? ` (x${dayMult} days)` : ''
   for (const a of addons) {
     const amount = (a.price || 0) * dayMult
