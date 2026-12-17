@@ -91,7 +91,7 @@ describe('bookings constraints', () => {
     // column (NOT NULL) instead of the old eo_dive_id/eo_course_id XOR.
     const neither = await admin
       .from('bookings')
-      .insert({ user_id: user.id, status: 'pending' })
+      .insert({ user_id: user.id, status: 'pending' } as never)
     expect(neither.error).toBeTruthy()
     expect(String(neither.error?.message ?? '')).toMatch(/event_present|event_id|null|check/i)
   })

@@ -35,7 +35,7 @@ help:
 	@echo "  make check-edge  — deno check over supabase/functions/ (tsc -b cannot read them)"
 	@echo "  make lint        — run eslint over the SPA + tests"
 	@echo "  make lint-fix    — run eslint with --fix to auto-correct what it can"
-	@echo "  make typecheck   — run tsc --noEmit (no build, just type validation)"
+	@echo "  make typecheck   — tsc over the app and the tests (no build, just type validation)"
 	@echo ""
 	@echo "Shops deploy from their own deployment repo with npx fundive: docs/deployment.md"
 
@@ -111,7 +111,11 @@ preflight: test
 
 lint:       ; @npm run lint
 lint-fix:   ; @npm run lint:fix
-typecheck:  ; @npx tsc -b
+# tsc -b checks the app; the tests (tsconfig.test.json) are a separate pass,
+# because nothing builds them and Vitest strips their types without checking.
+typecheck:
+	@npx tsc -b
+	@npx tsc -p tsconfig.test.json --noEmit
 # tsc -b cannot read supabase/functions/ (jsr:/npm:/https: specifiers), so a
 # broken import there only shows up as a 503 on boot after deploy. Deno's own
 # checker is the only thing that reads those files the way the runtime does.

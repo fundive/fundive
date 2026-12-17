@@ -43,12 +43,12 @@ const colony = (over: Record<string, unknown> = {}) => ({
 })
 
 async function clearSurveys() {
-  await admin.from('coral_surveys').delete().eq('site_id', siteId)
+  await admin.from('coral_surveys' as never).delete().eq('site_id', siteId)
 }
 
 async function coloniesOf(surveyId: string) {
   const { data } = await admin
-    .from('coral_survey_colonies').select('*').eq('survey_id', surveyId).order('ordinal')
+    .from('coral_survey_colonies' as never).select('*').eq('survey_id', surveyId).order('ordinal')
   return (data ?? []) as Array<Record<string, unknown>>
 }
 
@@ -74,7 +74,7 @@ afterAll(async () => {
 describe('coral survey writes are RPC-only', () => {
   it('refuses a direct survey insert from a diver', async () => {
     const client = await userClient(diver.email, diver.password)
-    const { error } = await client.from('coral_surveys').insert({
+    const { error } = await client.from('coral_surveys' as never).insert({
       diver_id: diver.id, site_id: siteId, surveyed_on: YESTERDAY, status: 'approved',
     } as never)
     expect(error).not.toBeNull()
@@ -86,7 +86,7 @@ describe('coral survey writes are RPC-only', () => {
     const { data: id } = await client.rpc('submit_coral_survey', {
       p_site_id: siteId, p_surveyed_on: YESTERDAY, p_colonies: [colony()],
     } as never)
-    const { error } = await client.from('coral_survey_colonies').insert({
+    const { error } = await client.from('coral_survey_colonies' as never).insert({
       survey_id: id, ordinal: 2, coral_type: 'soft',
       lightest_hue: 'B', lightest_level: 1, darkest_hue: 'B', darkest_level: 1,
     } as never)
@@ -109,8 +109,8 @@ describe('submit_coral_survey', () => {
     expect(error).toBeNull()
 
     const { data: row } = await admin
-      .from('coral_surveys').select('*').eq('id', id as string).single()
-    const survey = row as Record<string, unknown>
+      .from('coral_surveys' as never).select('*').eq('id', id as string).single()
+    const survey = row as unknown as Record<string, unknown>
     expect(survey.status).toBe('pending')
     expect(survey.diver_id).toBe(diver.id)
     expect(Number(survey.depth_m)).toBe(8.5)
@@ -256,15 +256,15 @@ describe('who can see a survey', () => {
       p_site_id: siteId, p_surveyed_on: YESTERDAY, p_colonies: [colony()],
     } as never)
 
-    const mine = await client.from('coral_surveys').select('id').eq('id', id as string)
+    const mine = await client.from('coral_surveys' as never).select('id').eq('id', id as string)
     expect(mine.data?.length).toBe(1)
 
     const staffClient = await userClient(staff.email, staff.password)
-    const theirs = await staffClient.from('coral_surveys').select('id').eq('id', id as string)
+    const theirs = await staffClient.from('coral_surveys' as never).select('id').eq('id', id as string)
     expect(theirs.data?.length).toBe(1)
 
     const stranger = await userClient(otherDiver.email, otherDiver.password)
-    const hidden = await stranger.from('coral_surveys').select('id').eq('id', id as string)
+    const hidden = await stranger.from('coral_surveys' as never).select('id').eq('id', id as string)
     expect(hidden.data?.length).toBe(0)
   })
 
@@ -280,10 +280,10 @@ describe('who can see a survey', () => {
     } as never)
 
     const stranger = await userClient(otherDiver.email, otherDiver.password)
-    const seen = await stranger.from('coral_surveys').select('id').eq('id', id as string)
+    const seen = await stranger.from('coral_surveys' as never).select('id').eq('id', id as string)
     expect(seen.data?.length).toBe(1)
     const seenColonies = await stranger
-      .from('coral_survey_colonies').select('id').eq('survey_id', id as string)
+      .from('coral_survey_colonies' as never).select('id').eq('survey_id', id as string)
     expect(seenColonies.data?.length).toBe(1)
   })
 
@@ -373,7 +373,7 @@ describe('the site catalog holds the surveys up', () => {
     const { data: id } = await client.rpc('submit_coral_survey', {
       p_site_id: siteId, p_surveyed_on: YESTERDAY, p_colonies: [colony(), colony()],
     } as never)
-    await admin.from('coral_surveys').delete().eq('id', id as string)
+    await admin.from('coral_surveys' as never).delete().eq('id', id as string)
     expect(await coloniesOf(id as string)).toHaveLength(0)
   })
 })

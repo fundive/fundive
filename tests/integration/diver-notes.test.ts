@@ -139,13 +139,13 @@ describe('diver_notes RLS + constraints', () => {
 
     const reassign = await admin
       .from('diver_notes')
-      .update({ profile_id: staffA.id })
+      .update({ profile_id: staffA.id } as never)
       .eq('id', ins.data!.id)
     expect(reassign.error).toBeTruthy()
 
     const reattribute = await admin
       .from('diver_notes')
-      .update({ created_by: staffA.id })
+      .update({ created_by: staffA.id } as never)
       .eq('id', ins.data!.id)
     expect(reattribute.error).toBeTruthy()
   })

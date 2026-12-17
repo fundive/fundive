@@ -59,7 +59,7 @@ describe('purge_stale_pii: broadened columns + bookings.notes', () => {
       .eq('id', staleUser.id).single()
     expect(before.data?.cert_card_path).not.toBeNull()
 
-    const { data: affected, error } = await admin.rpc('purge_stale_pii', { older_than_months: 12 })
+    const { data: affected, error } = await admin.rpc('purge_stale_pii' as never, { older_than_months: 12 } as never)
     expect(error).toBeNull()
     expect((affected ?? 0)).toBeGreaterThan(0)
 
@@ -102,7 +102,7 @@ describe('purge_stale_pii: broadened columns + bookings.notes', () => {
 
       await admin.from('bookings').update({ created_at: longAgo } as never).eq('id', booking!.id)
 
-      await admin.rpc('purge_stale_pii', { older_than_months: 12 })
+      await admin.rpc('purge_stale_pii' as never, { older_than_months: 12 } as never)
 
       const after = await admin.from('bookings').select('notes').eq('id', booking!.id).single()
       expect(after.data?.notes).toBeNull()
@@ -118,7 +118,7 @@ describe('purge_stale_pii: admin_audit_log compliance evidence (audit M5)', () =
       .select('id', { count: 'exact', head: true })
       .eq('target_table', 'profiles').eq('target_id', 'pii_purge')
 
-    await admin.rpc('purge_stale_pii', { older_than_months: 12 })
+    await admin.rpc('purge_stale_pii' as never, { older_than_months: 12 } as never)
 
     const after = await admin.from('admin_audit_log')
       .select('id', { count: 'exact', head: true })
@@ -131,7 +131,7 @@ describe('purge_stale_pii: admin_audit_log compliance evidence (audit M5)', () =
     try {
       const longAgo = new Date(Date.now() - 24 * 30 * 86400000).toISOString()
       await admin.from('profiles').update({ created_at: longAgo, id_number: 'C111' } as never).eq('id', fresh.id)
-      await admin.rpc('purge_stale_pii', { older_than_months: 12 })
+      await admin.rpc('purge_stale_pii' as never, { older_than_months: 12 } as never)
 
       const { data } = await admin.from('admin_audit_log')
         .select('actor_id, action, target_table, target_id, before')

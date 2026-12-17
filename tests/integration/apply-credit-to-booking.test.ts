@@ -193,9 +193,9 @@ describe('apply_credit_to_booking', () => {
     // user, since it takes a bare id and checks nothing.
     const diver = await freshDiver()
     const db = await userClient(diver.email, diver.password)
-    const { error } = await db.rpc('booking_net_paid', {
+    const { error } = await db.rpc('booking_net_paid' as never, {
       p_booking_id: '00000000-0000-4000-8000-000000000000',
-    })
+    } as never)
     expect(error).not.toBeNull()
   })
 

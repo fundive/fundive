@@ -69,7 +69,7 @@ async function makeBooking(
 
 async function bookingRow(id: string) {
   const { data } = await admin.from('bookings').select('*').eq('id', id).single()
-  return data as Record<string, unknown> & { details: Record<string, unknown> }
+  return data as unknown as Record<string, unknown> & { details: Record<string, unknown> }
 }
 
 async function asAdmin() {
@@ -184,7 +184,7 @@ describe('transfer_booking', () => {
     const to = await makeEvent({ start_date: day(12), end_date: day(12), capacity: 2 })
     const id = await makeBooking(diver.id, from, 'confirmed')
     const title = async (eventId: string) =>
-      ((await admin.from('events' as never).select('display_title').eq('id', eventId).single()).data as { display_title: string }).display_title
+      ((await admin.from('events' as never).select('display_title').eq('id', eventId).single()).data as unknown as { display_title: string }).display_title
     const fromBefore = await title(from)
     const toBefore = await title(to)
 
@@ -298,7 +298,7 @@ describe('booking_transfer_targets', () => {
 
     const { data, error } = await (await asAdmin()).rpc('booking_transfer_targets' as never, { p_booking: id } as never)
     expect(error).toBeNull()
-    const rows = (data as Array<{ id: string; full: boolean }>)
+    const rows = (data as unknown as Array<{ id: string; full: boolean }>)
     const ids = rows.map(r => r.id)
     // Other suites' dives may also match; only the order and membership of ours matter.
     const ours = ids.filter(i => [later, sooner, full, alreadyOn, past, cancelled, otherKind, from].includes(i))

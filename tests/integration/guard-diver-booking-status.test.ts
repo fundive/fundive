@@ -4,6 +4,7 @@
 // transitions (admin, or the SECURITY DEFINER waitlist/credit RPCs) still work —
 // covered here for admin, and by waitlist-offers/apply-credit suites for the RPCs.
 import { describe, it, expect, afterAll, beforeAll } from 'vitest'
+import type { Booking } from '../../src/types/database'
 import {
   adminClient, userClient,
   createTestUser, deleteTestUser, createTestDive, deleteTestDive,
@@ -34,7 +35,7 @@ async function freshDive(): Promise<string> {
 
 // Insert via the service-role client, which bypasses the guard (current_user is
 // not 'authenticated'), so tests can stage a booking in any state.
-async function stageBooking(eventId: string, status = 'pending'): Promise<string> {
+async function stageBooking(eventId: string, status: Booking['status'] = 'pending'): Promise<string> {
   const { data, error } = await admin
     .from('bookings')
     .insert({ user_id: diver.id, event_id: eventId, status })

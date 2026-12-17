@@ -46,7 +46,7 @@ beforeAll(async () => {
   adminUser  = await createTestUser(admin, { role: 'admin' })
   // Start from "never agreed" — createTestUser may stamp consent.
   await admin.from('profiles')
-    .update({ agreed_to_terms_at: null, agreed_to_terms_version: null })
+    .update({ agreed_to_terms_at: null, agreed_to_terms_version: null } as never)
     .in('id', [diver.id, otherDiver.id])
 })
 
@@ -89,7 +89,7 @@ describe('accept_terms_with_token', () => {
     const fresh = await createTestUser(admin, { role: 'diver' })
     try {
       await admin.from('profiles')
-        .update({ agreed_to_terms_at: null, agreed_to_terms_version: null })
+        .update({ agreed_to_terms_at: null, agreed_to_terms_version: null } as never)
         .eq('id', fresh.id)
       const token = await mintToken(fresh.id, new Date(Date.now() - 86_400_000).toISOString())
 

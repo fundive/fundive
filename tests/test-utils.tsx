@@ -45,7 +45,7 @@ export function byName<T extends HTMLElement = HTMLInputElement>(name: string): 
  * used throughout this app. Any chained method returns the same builder; awaiting
  * it (or calling `.then(...)` / `.single()`) resolves to `{ data, error }`.
  */
-type QueryResult<T> = { data?: T; error?: unknown }
+type QueryResult<T> = { data?: T | null; error?: unknown }
 export function mockQueryBuilder<T = unknown>(result: QueryResult<T> = { data: null, error: null }) {
   const resolved = { data: result.data ?? null, error: result.error ?? null }
   const builder: Record<string, unknown> = {}
