@@ -49,7 +49,7 @@ import {
   type RegistrationDraft,
 } from '../../lib/registration-draft'
 import type { AppEvent, Booking, BookingDetails, CancellationPolicy, Database, Discount, EOAddon, EORoom, NondiverOption, PaymentMethod as PaymentMethodRow, Profile } from '../../types/database'
-import { formatMoney } from '../../lib/money'
+import { formatMoney, listedPrice, priceWithListed } from '../../lib/money'
 
 type ProfileUpdate = Database['public']['Tables']['profiles']['Update']
 
@@ -936,14 +936,14 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
       if (showRooms && event.room_type_ids.length > 0) {
         const { data } = await supabase
           .from('rooms' as never)
-          .select('id, admin_title, display_title, added_price, currency')
+          .select('id, admin_title, display_title, added_price, currency, listed_price')
           .in('id', event.room_type_ids)
         if (!cancelled) setRooms((data ?? []) as EORoom[])
       }
       if (showAddons && event.addon_ids.length > 0) {
         const { data } = await supabase
           .from('addons' as never)
-          .select('id, admin_title, display_title, price, currency, kind, deposit_amount')
+          .select('id, admin_title, display_title, price, currency, listed_price, kind, deposit_amount')
           .in('id', event.addon_ids)
         if (!cancelled) setAddons((data ?? []) as EOAddon[])
       }
@@ -1222,11 +1222,11 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
       nondiverLabel: nondiverRef(choice)?.label ?? null,
       gear: rentedItems.map(item => ({ item, amount: (shopPricing.gearPrices[item] ?? 0) * diveDays })),
       gearDays: diveDays,
-      room: room ? { label: room.display_title ?? room.admin_title ?? 'Room', amount: roomCost } : null,
+      room: room ? { label: room.display_title ?? room.admin_title ?? 'Room', amount: roomCost, listed: listedPrice(room, event.currency) } : null,
       addons: showAddons
         ? [...addonIds].map(id => {
             const a = addons.find(x => x.id === id)
-            return { label: a?.display_title ?? a?.admin_title ?? id, amount: a?.price ?? 0 }
+            return { label: a?.display_title ?? a?.admin_title ?? id, amount: a?.price ?? 0, listed: a ? listedPrice(a, event.currency) : null }
           })
         : [],
       transport: transportCost,
@@ -2267,7 +2267,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
                 <option value="">{t.register.room.keepIncluded}</option>
                 {rooms.map(r => (
                   <option key={r.id} value={r.id}>
-                    {r.display_title ?? r.admin_title} {r.added_price != null && `(+${r.added_price.toLocaleString()})`}
+                    {r.display_title ?? r.admin_title}{r.added_price != null && `, +${priceWithListed(r.added_price, r, event.currency)}`}
                   </option>
                 ))}
               </select>
@@ -2285,7 +2285,7 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
                   <label key={a.id} className="flex items-center gap-2 text-xs text-brand-950 font-medium">
                     <input type="checkbox" checked={addonIds.has(a.id)} onChange={() => toggleAddon(a.id)} className="accent-brand-900" />
                     <span className="flex-1">{a.display_title ?? a.admin_title}</span>
-                    {a.price != null && <span className="text-brand-900 font-medium">+{a.price.toLocaleString()}</span>}
+                    {a.price != null && <span className="text-brand-900 font-medium">+{priceWithListed(a.price, a, event.currency)}</span>}
                   </label>
                 ))}
               </div>

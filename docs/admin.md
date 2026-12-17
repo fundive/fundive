@@ -29,8 +29,8 @@ Write/manage routes — gated by `AdminRoute` (admin only):
 | `/admin/new`                            | `AdminManagePage`       | Catalog landing — links to event/room/addon/travel/price editors |
 | `/admin/new/event`                      | `AdminNewEventPage`     | Create an event of any `kind` (dive / course / adventure), optionally as a recurring series |
 | `/admin/events/:id/edit`          | `AdminEditEventPage`    | Edit event details |
-| `/admin/rooms`                          | `AdminRoomsPage`        | Manage `rooms` rows |
-| `/admin/addons`                         | `AdminAddonsPage`       | Manage `addons` rows: title, price, **kind** (gear / course / other) and, for a course, the **deposit** it adds to a booking (see [events-and-bookings.md § Deposit](./events-and-bookings.md#deposit)) |
+| `/admin/rooms`                          | `AdminRoomsPage`        | Manage `rooms` rows: title, added price, and optionally the currency and price it is **listed** at (see [data-model.md](./data-model.md)) |
+| `/admin/addons`                         | `AdminAddonsPage`       | Manage `addons` rows: title, price, the currency and price it is **listed** at if not the shop's (see [data-model.md](./data-model.md)), **kind** (gear / course / other) and, for a course, the **deposit** it adds to a booking (see [events-and-bookings.md § Deposit](./events-and-bookings.md#deposit)) |
 | `/admin/travel`                         | `AdminTravelPage`       | Manage **Trip Templates** (`trip_templates` rows) |
 | `/admin/prices`                         | `AdminPricesPage`       | Manage `prices` rows |
 | `/admin/users`                          | `AdminUsersPage`        | Searchable diver directory with full profile cards — see [Users](#users) |

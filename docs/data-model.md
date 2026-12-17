@@ -173,6 +173,16 @@ money beyond its price: it raises the booking's deposit by `deposit_amount`,
 or by its full price when that is null (see
 [events-and-bookings.md § Deposit](./events-and-bookings.md#deposit)).
 
+An `addons` or `rooms` row can be **listed in another currency**: `currency`
+(an ISO 4217 code, never the shop's own) with **`listed_price`**, the price in
+it, set together or not at all (`20261217100000`). It is display only. The
+booking is still charged `price` / `added_price` in the shop's currency, and
+nothing converts one into the other: the shop sets both. The register form's
+pickers show both ("+USD 30 (TWD 950)"), and the charge line frozen onto the
+booking names the listed price in its label ("Add-on: Park fee (USD 30)"), so
+the breakdown, the admin booking view and the PDF show it too. See
+`listedPrice` / `priceWithListed` in `src/lib/money.ts`.
+
 Normalization into the uniform `AppEvent` shape lives in `src/lib/events.ts` —
 `fetchEventsInRange`, `fetchEventsForBookings`, `fetchUpcomingEventDays`. Use
 `AppEvent` everywhere in the UI rather than reading raw `events` rows.

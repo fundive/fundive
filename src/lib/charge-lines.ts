@@ -59,8 +59,11 @@ export interface BuildChargesInput {
   gear?: Array<{ item: string; amount: number }>
   /** Dive-day count, only used to suffix gear labels (" (x3 days)"). */
   gearDays?: number
-  room?: { label: string; amount: number } | null
-  addons?: Array<{ label: string; amount: number }>
+  /** `listed` is the price the shop lists the item at in another currency,
+   *  "USD 30" (listedPrice in src/lib/money): the line names it, and is still
+   *  charged `amount`, in the shop's currency. */
+  room?: { label: string; amount: number; listed?: string | null } | null
+  addons?: Array<{ label: string; amount: number; listed?: string | null }>
   transport?: number
   nitroxCourse?: number
   surcharge?: { label: string; amount: number } | null
@@ -80,10 +83,10 @@ export function buildChargeLines(input: BuildChargesInput, labels: ChargeLabels)
     if (g.amount > 0) lines.push({ kind: 'gear', label: `Gear: ${g.item}${daySuffix}`, amount: g.amount })
   }
   if (input.room && input.room.amount > 0) {
-    lines.push({ kind: 'room', label: `Room: ${input.room.label}`, amount: input.room.amount })
+    lines.push({ kind: 'room', label: `Room: ${input.room.label}${listedSuffix(input.room.listed)}`, amount: input.room.amount })
   }
   for (const a of input.addons ?? []) {
-    if (a.amount > 0) lines.push({ kind: 'addon', label: `Add-on: ${a.label}`, amount: a.amount })
+    if (a.amount > 0) lines.push({ kind: 'addon', label: `Add-on: ${a.label}${listedSuffix(a.listed)}`, amount: a.amount })
   }
   if (input.transport && input.transport > 0) {
     lines.push({ kind: 'transport', label: labels.transport, amount: input.transport })
@@ -95,6 +98,12 @@ export function buildChargeLines(input: BuildChargesInput, labels: ChargeLabels)
     lines.push({ kind: 'surcharge', label: input.surcharge.label, amount: input.surcharge.amount })
   }
   return lines
+}
+
+/** " (USD 30)" after a line's label, beside the amount it is charged in the
+ *  shop's currency; nothing for an item listed in the shop's own. */
+function listedSuffix(listed: string | null | undefined): string {
+  return listed ? ` (${listed})` : ''
 }
 
 export function chargesTotal(lines: ChargeLine[]): number {

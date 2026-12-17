@@ -24,6 +24,7 @@ import type { CertLadderRow } from "../../../src/lib/cert-level.ts"
 import { computeBookingMoney } from "../_shared/booking-charges.ts"
 import { addonDeposit } from "../../../src/lib/course-deposit.ts"
 import { buildChargeLines } from "../../../src/lib/charge-lines.ts"
+import { listedPrice, priceWithListed } from "../../../src/lib/money.ts"
 import { resolveShopPricing, type ShopPricingRow } from "../../../src/lib/pricing.ts"
 import { corsHeaders, safeError } from "../_shared/responses.ts"
 import { clientIp, sha256Hex } from "../_shared/request-identity.ts"
@@ -473,10 +474,12 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
     const roomOpt = (d.room as { option_id?: string } | undefined)?.option_id ?? null
     let roomAddedPrice = 0
     let roomLabel = "Room"
+    let roomListed: string | null = null
     if (roomOpt) {
-      const { data: r } = await admin.from("rooms").select("added_price, display_title, admin_title").eq("id", roomOpt).maybeSingle()
+      const { data: r } = await admin.from("rooms").select("added_price, currency, listed_price, display_title, admin_title").eq("id", roomOpt).maybeSingle()
       roomAddedPrice = (r?.added_price as number | null) ?? 0
       roomLabel = (r?.display_title as string | null) ?? (r?.admin_title as string | null) ?? roomLabel
+      roomListed = r ? listedPrice(r as { currency: string | null; listed_price: number | null }, siteConfig.locale.currency) : null
     }
 
     // A course add-on also raises the deposit (its eLearning is bought up
@@ -497,11 +500,11 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
     if (Array.isArray(d.add_ons)) d.add_ons = addOnIds
     let addonsTotal = 0
     let courseDeposit = 0
-    const addonLines: Array<{ label: string; amount: number }> = []
+    const addonLines: Array<{ label: string; amount: number; listed: string | null }> = []
     if (addOnIds.length) {
       const { data: rows } = await admin.from("addons")
-        .select("id, price, kind, deposit_amount, display_title, admin_title").in("id", addOnIds)
-      type AddonRow = { id: string; price: number | null; kind: string | null; deposit_amount: number | null; display_title: string | null; admin_title: string | null }
+        .select("id, price, currency, listed_price, kind, deposit_amount, display_title, admin_title").in("id", addOnIds)
+      type AddonRow = { id: string; price: number | null; currency: string | null; listed_price: number | null; kind: string | null; deposit_amount: number | null; display_title: string | null; admin_title: string | null }
       const byId = new Map(((rows ?? []) as AddonRow[]).map(a => [a.id, a]))
       // In the order the diver ticked them, as the form lists them.
       for (const id of addOnIds) {
@@ -509,7 +512,7 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
         if (!a) continue
         addonsTotal += a.price ?? 0
         courseDeposit += addonDeposit(a)
-        addonLines.push({ label: a.display_title ?? a.admin_title ?? id, amount: a.price ?? 0 })
+        addonLines.push({ label: a.display_title ?? a.admin_title ?? id, amount: a.price ?? 0, listed: listedPrice(a, siteConfig.locale.currency) })
       }
     }
     // Gear and nitrox course prices: the shop's own from Manage → Nitrox & gear prices,
@@ -568,7 +571,7 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
       nondiverLabel: (d.nondiver_option as { label?: string } | undefined)?.label ?? null,
       gear: (gear?.rent ? (gear.items ?? []) : []).map(item => ({ item, amount: (pricing.gearPrices[item] ?? 0) * days })),
       gearDays: days,
-      room: roomOpt ? { label: roomLabel, amount: roomAddedPrice } : null,
+      room: roomOpt ? { label: roomLabel, amount: roomAddedPrice, listed: roomListed } : null,
       addons: addonLines,
       transport: transportPrice > 0 && d.transportation === true ? transportPrice : 0,
       nitroxCourse: d.nitrox_course_addon ? pricing.nitroxCourseFee : 0,
@@ -708,12 +711,14 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
   if (roomDetail?.option_id) {
     const { data: r } = await admin
       .from("rooms")
-      .select("admin_title, display_title, added_price")
+      .select("admin_title, display_title, added_price, currency, listed_price")
       .eq("id", roomDetail.option_id)
       .maybeSingle()
     if (r) {
       const label = (r.display_title ?? r.admin_title ?? "Room") as string
-      roomBoard = r.added_price != null ? `${label} (+${r.added_price})` : label
+      roomBoard = r.added_price != null
+        ? `${label}, +${priceWithListed(r.added_price as number, r as { currency: string | null; listed_price: number | null }, siteConfig.locale.currency)}`
+        : label
     }
   }
 

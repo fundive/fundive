@@ -26,3 +26,30 @@ export function formatMoney(amount: number, currency: string): string {
   const digits = Math.abs(amount).toLocaleString('en-US', { maximumFractionDigits: 2 })
   return `${sign}${currency} ${digits}`
 }
+
+/** A catalog item's price as the shop lists it in another currency, "USD 30",
+ *  or null when it is listed in the shop's own: no currency, the shop's, or no
+ *  listed amount. Add-ons and rooms are charged their `price` / `added_price`,
+ *  in the shop's currency; the listed price beside it is what the shop
+ *  advertises them at. The shop sets both, and nothing converts one into the
+ *  other. */
+export function listedPrice(
+  item: { currency?: string | null; listed_price?: number | null },
+  shopCurrency: string,
+): string | null {
+  if (!item.currency || item.currency === shopCurrency || item.listed_price == null) return null
+  return formatMoney(item.listed_price, item.currency)
+}
+
+/** An add-on's or room's price as the app shows it: "USD 30 (TWD 950)" when
+ *  it is listed in another currency, else "TWD 950". The amount in the shop's
+ *  currency is always there, since it is what a booking is charged. */
+export function priceWithListed(
+  amount: number,
+  item: { currency?: string | null; listed_price?: number | null },
+  shopCurrency: string,
+): string {
+  const charged = formatMoney(amount, shopCurrency)
+  const listed = listedPrice(item, shopCurrency)
+  return listed ? `${listed} (${charged})` : charged
+}

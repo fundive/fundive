@@ -41,6 +41,10 @@ export interface CatalogField<Row> {
   options?: Array<{ value: string; label: string }>
   /** A line of guidance under the input. */
   hint?: string
+  /** Show the field only while this holds for the form's values, e.g. a listed
+   *  price only once a currency is picked. A hidden field is not required and
+   *  saves as null, so a value typed before it was hidden is not kept. */
+  shownWhen?: (form: Record<string, string>) => boolean
 }
 
 export interface CatalogManagerProps<Row extends { id: string }> {
@@ -77,9 +81,14 @@ function rowToForm<Row>(row: Row, fields: CatalogField<Row>[]): FormValues {
   return out
 }
 
+function isShown<Row>(field: CatalogField<Row>, form: FormValues): boolean {
+  return field.shownWhen ? field.shownWhen(form) : true
+}
+
 function formToPayload<Row>(form: FormValues, fields: CatalogField<Row>[]): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const f of fields) {
+    if (!isShown(f, form)) { out[f.key] = null; continue }
     const raw = form[f.key]?.trim() ?? ''
     if (f.type === 'number') {
       out[f.key] = raw === '' ? null : Number(raw)
@@ -157,7 +166,7 @@ export function CatalogManager<Row extends { id: string }>({
     e.preventDefault()
     setSubmitError(null)
     for (const f of fields) {
-      if (f.required && !form[f.key]?.trim()) {
+      if (f.required && isShown(f, form) && !form[f.key]?.trim()) {
         setSubmitError(c.fieldRequired(f.label))
         return
       }
@@ -315,7 +324,7 @@ function CatalogFormModal<Row>({
     <Modal labelledBy="catalog-form-title" onClose={onClose}>
       <form onSubmit={onSubmit} className="space-y-3">
         <h2 id="catalog-form-title" className="text-lg font-bold text-brand-900">{title}</h2>
-        {fields.map(f => (
+        {fields.filter(f => isShown(f, form)).map(f => (
           <FieldRow key={f.key} field={f} value={form[f.key] ?? ''} onChange={v => onChange(f.key, v)} />
         ))}
         {submitError && (

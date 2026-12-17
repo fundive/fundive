@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CatalogManager, type CatalogField } from './CatalogManager'
+import { listedPriceFields } from './listed-price-fields'
 import { mockQueryBuilder } from '../../../tests/test-utils'
 
 const { from } = vi.hoisted(() => ({ from: vi.fn() }))
@@ -233,5 +234,81 @@ describe('CatalogManager — select fields', () => {
 
     await waitFor(() => expect(inserts).toHaveLength(1))
     expect((inserts[0] as Record<string, unknown>).kind).toBe('course')
+  })
+})
+
+// An add-on or room listed in another currency: the listed price field shows
+// once a currency other than the shop's is picked, and is required then.
+describe('CatalogManager — listed price', () => {
+  interface PricedRow { id: string; name: string | null; price: number | null; currency: string | null; listed_price: number | null }
+  const PRICED_FIELDS: CatalogField<PricedRow>[] = [
+    { key: 'name', label: 'Name', type: 'text', required: true },
+    { key: 'price', label: 'Price (TWD)', type: 'number' },
+    ...listedPriceFields<PricedRow>('TWD'),
+  ]
+
+  function renderPriced(seed: PricedRow[]) {
+    const inserts: unknown[] = []
+    const updates: unknown[] = []
+    from.mockImplementation(() => {
+      const builder = mockQueryBuilder({ data: seed }) as Record<string, unknown>
+      builder.insert = (payload: unknown) => { inserts.push(payload); return Promise.resolve({ error: null }) }
+      builder.update = (payload: unknown) => ({
+        eq: () => { updates.push(payload); return Promise.resolve({ error: null }) },
+      })
+      return builder
+    })
+    render(
+      <CatalogManager<PricedRow>
+        title="Add-ons" table="addons" noun="add-on"
+        fields={PRICED_FIELDS} rowLabel={r => r.name ?? r.id}
+      />
+    )
+    return { inserts, updates }
+  }
+
+  it('starts on the shop currency, with no listed price to fill in', async () => {
+    const { inserts } = renderPriced([])
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /new add-on/i }))
+    expect(screen.getByLabelText(/^listed in/i)).toHaveValue('')
+    expect(screen.getByRole('option', { name: 'TWD (shop currency)' })).toBeInTheDocument()
+    expect(screen.queryByLabelText(/listed price/i)).not.toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/^name/i), 'SMB')
+    await user.type(screen.getByLabelText(/^price/i), '200')
+    await user.click(screen.getByRole('button', { name: /create add-on/i }))
+    await waitFor(() => expect(inserts).toHaveLength(1))
+    expect(inserts[0]).toMatchObject({ price: 200, currency: null, listed_price: null })
+  })
+
+  it('asks for the listed price once another currency is picked, and saves both prices', async () => {
+    const { inserts } = renderPriced([])
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /new add-on/i }))
+    await user.type(screen.getByLabelText(/^name/i), 'Park fee')
+    await user.type(screen.getByLabelText(/^price/i), '950')
+    await user.selectOptions(screen.getByLabelText(/^listed in/i), 'USD')
+
+    // Required while shown: no save without it.
+    await user.click(screen.getByRole('button', { name: /create add-on/i }))
+    expect(screen.getByText(/listed price, in that currency is required/i)).toBeInTheDocument()
+    expect(inserts).toHaveLength(0)
+
+    await user.type(screen.getByLabelText(/listed price/i), '30')
+    await user.click(screen.getByRole('button', { name: /create add-on/i }))
+    await waitFor(() => expect(inserts).toHaveLength(1))
+    expect(inserts[0]).toMatchObject({ price: 950, currency: 'USD', listed_price: 30 })
+  })
+
+  it('clears the listed price when an item goes back to the shop currency', async () => {
+    const { updates } = renderPriced([{ id: 'a1', name: 'Park fee', price: 950, currency: 'USD', listed_price: 30 }])
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /^edit$/i }))
+    expect(screen.getByLabelText(/listed price/i)).toHaveValue(30)
+    await user.selectOptions(screen.getByLabelText(/^listed in/i), '')
+    await user.click(screen.getByRole('button', { name: /save changes/i }))
+    await waitFor(() => expect(updates).toHaveLength(1))
+    expect(updates[0]).toMatchObject({ currency: null, listed_price: null })
   })
 })

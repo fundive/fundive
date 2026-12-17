@@ -1681,6 +1681,12 @@ export const en = {
       adminTitle: 'Admin title',
       displayTitle: 'Display title',
       currency: 'Currency',
+      // An add-on or room is charged its price in the shop's currency; one the
+      // shop advertises in another currency carries that price as well.
+      listedCurrency: 'Listed in',
+      shopCurrencyOption: (cur: string) => `${cur} (shop currency)`,
+      listedCurrencyHint: (cur: string) => `To advertise it in another currency, pick it and enter the price in it. Bookings are still charged the ${cur} price above, so set both: the app converts nothing.`,
+      listedPrice: 'Listed price, in that currency',
       rooms: {
         title: 'Room options', noun: 'room option',
         displayTitlePh: 'e.g. Twin Sea-View',

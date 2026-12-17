@@ -80,7 +80,9 @@ interface MockOpts {
   /** The nondiver_options row the posted id resolves to. */
   nondiverOption?: { id: string; label: string; price: number; deposit_amount: number | null; active: boolean } | null
   /** The addons rows the posted add_ons resolve to. */
-  addons?: Array<{ id: string; price: number | null; kind: string; deposit_amount: number | null; display_title?: string | null; admin_title?: string | null }>
+  addons?: Array<{ id: string; price: number | null; kind: string; deposit_amount: number | null; display_title?: string | null; admin_title?: string | null; currency?: string | null; listed_price?: number | null }>
+  /** The rooms row the posted room option resolves to. */
+  room?: { added_price: number | null; display_title?: string | null; admin_title?: string | null; currency?: string | null; listed_price?: number | null }
   /** The add-on ids the event offers (event_addons). Defaults to every row in `addons`. */
   eventAddonIds?: string[]
   /** The shop_pricing row: the shop's own nitrox and gear prices. */
@@ -155,6 +157,8 @@ function makeDeps(opts: MockOpts = {}): { deps: Deps; captured: CapturedWrites }
           return (opts.eventAddonIds ?? (opts.addons ?? []).map(a => a.id)).map(addon_id => ({ addon_id }))
         case 'shop_pricing':
           return opts.shopPricing ?? null
+        case 'rooms':
+          return opts.room ?? null
         case 'prices':
           return {
             starting_at: opts.priceStartingAt ?? 0,
@@ -940,6 +944,35 @@ describe('handleRegistration — email behavior', () => {
     expect(details.total).toBe(2800 + 80 + 300)
     const buildPdf = deps.buildPdfBase64 as unknown as { mock: { calls: Array<[{ charges: unknown }]> } }
     expect(buildPdf.mock.calls[0][0].charges).toEqual(expected)
+  })
+
+  // An add-on or room the shop lists in another currency is charged its price
+  // in the shop's; the line names the listed price, and nothing is converted.
+  it('names the price an add-on or room is listed at in another currency, and bills the shop price', async () => {
+    const shop = siteConfig.locale.currency
+    const other = shop === 'JPY' ? 'EUR' : 'JPY'
+    const { deps, captured } = makeDeps({
+      eventPriceId: 'p1', priceStartingAt: 2800,
+      addons: [
+        { id: 'park', price: 30, kind: 'other', deposit_amount: null, display_title: 'Park fee', currency: other, listed_price: 4500 },
+        { id: 'smb',  price: 5,  kind: 'gear',  deposit_amount: null, display_title: 'SMB', currency: null, listed_price: null },
+      ],
+      room: { added_price: 120, display_title: 'Sea view', currency: other, listed_price: 18000 },
+    })
+    await handleRegistration(postJson({
+      ...goodBody, email: 'g@example.com', password: 'hunter2hunter2', turnstile_token: 'tk',
+      details: { total: 1, add_ons: ['park', 'smb'], room: { option_id: 'r1' } },
+    }), deps)
+    const details = captured.bookingInsert[0].details as { charges: unknown; total: number }
+    expect(details.charges).toEqual([
+      { kind: 'base',  label: 'Base',                          amount: 2800 },
+      { kind: 'room',  label: `Room: Sea view (${other} 18,000)`, amount: 120 },
+      { kind: 'addon', label: `Add-on: Park fee (${other} 4,500)`, amount: 30 },
+      { kind: 'addon', label: 'Add-on: SMB',                   amount: 5 },
+    ])
+    expect(details.total).toBe(2800 + 120 + 30 + 5)
+    const buildPdf = deps.buildPdfBase64 as unknown as { mock: { calls: Array<[{ roomBoard: string | null }]> } }
+    expect(buildPdf.mock.calls[0][0].roomBoard).toBe(`Sea view, +${other} 18,000 (${shop} 120)`)
   })
 
   it('forwards the applied account credit into the PDF payload', async () => {
