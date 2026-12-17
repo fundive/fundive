@@ -657,7 +657,10 @@ the same columns the booking's charges were built from: price tier
 (`price`), `dive_days`, `gear_included` and `has_transport`. The dialog
 lists only the events `booking_transfer_targets()` returns: like-for-like,
 not cancelled, not yet started in the shop's timezone, and not one the
-diver already has a live booking on, soonest first. A shop that wants to
+diver already has a live booking on, soonest first. A booking riding one
+way lists only events that offer one-way rides too (`20261219100000`), and
+the database refuses the move to any other: there the ride would become a
+round trip while the charges still bill one way. A shop that wants to
 move someone to a differently priced event cancels and registers them
 again, so the diver agrees to the new price.
 

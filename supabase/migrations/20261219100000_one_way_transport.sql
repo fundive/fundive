@@ -200,6 +200,18 @@ begin
   end if;
 
   v_leg := new.details->>'transport_leg';
+  -- A booking riding one way cannot move to an event that offers only the
+  -- round trip: dropping the leg would seat it both ways while its frozen
+  -- charges still bill one. booking_transfer_targets leaves such events out;
+  -- this catches a move made any other way.
+  if tg_op = 'UPDATE' and old.event_id is distinct from new.event_id
+     and new.event_id is not null
+     and new.details->>'transportation' = 'true'
+     and v_leg in ('out', 'back')
+     and not exists (select 1 from public.events e
+                     where e.id = new.event_id and e.one_way_transport) then
+    raise exception 'this booking rides one way, and that event offers only the round trip';
+  end if;
   if v_leg is not null and (
        v_leg not in ('out', 'back')
        or new.event_id is null
@@ -258,3 +270,64 @@ end;
 $$;
 
 alter function public.bookings_set_ride_waitlist() owner to postgres;
+
+-- The events a booking can move to (20261203100000), now also leaving out,
+-- for a booking that rides one way, an event that offers only the round trip.
+-- bookings_set_ride_waitlist refuses that move too.
+create or replace function public.booking_transfer_targets(p_booking uuid)
+  returns table (
+    id         uuid,
+    kind       text,
+    title      text,
+    first_day  date,
+    last_day   date,
+    start_time time,
+    full       boolean
+  )
+  language plpgsql
+  stable
+  security definer
+  set search_path to 'public'
+as $$
+declare
+  v_booking public.bookings;
+  v_source  public.events;
+  v_one_way boolean;
+begin
+  if not public.is_admin() then
+    raise exception 'only an admin can move a booking';
+  end if;
+  select * into v_booking from public.bookings where bookings.id = p_booking;
+  if not found then
+    return;
+  end if;
+  select * into v_source from public.events where events.id = v_booking.event_id;
+  v_one_way := v_booking.details->>'transportation' = 'true'
+               and coalesce(v_booking.details->>'transport_leg', '') in ('out', 'back');
+
+  return query
+    select e.id, e.kind::text, coalesce(e.display_title, e.admin_title),
+           public.event_first_day(e),
+           case when e.kind = 'course'
+                then (select max(d) from unnest(e.course_days) d)
+                else coalesce(e.end_date, e.start_date) end,
+           e.start_time,
+           coalesce(public.event_is_full(e.id), false)
+      from public.events e
+     where e.id <> v_source.id
+       and e.cancelled_at is null
+       and public.events_like_for_like(v_source, e)
+       and (e.one_way_transport or not coalesce(v_one_way, false))
+       and public.event_first_day(e) >= (now() at time zone public.shop_timezone())::date
+       and not exists (
+         select 1 from public.bookings o
+          where o.user_id = v_booking.user_id
+            and o.event_id = e.id
+            and o.status <> 'cancelled'
+       )
+     order by public.event_first_day(e), e.start_time nulls first, e.id;
+end;
+$$;
+alter function public.booking_transfer_targets(uuid) owner to postgres;
+revoke all on function public.booking_transfer_targets(uuid) from public, anon;
+grant execute on function public.booking_transfer_targets(uuid) to authenticated;

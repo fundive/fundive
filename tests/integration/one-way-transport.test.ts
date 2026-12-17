@@ -12,10 +12,11 @@
 //   - a leg the booking already had survives the event turning one-way rides
 //     off; a new or changed one does not
 //   - each leg is judged on its own worst day of a multi-day run
+//   - a booking riding one way moves only to an event offering one-way rides
 //   - events.one_way_transport is off by default
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
 import {
-  adminClient, createTestUser, deleteTestUser, createTestDive, deleteTestDive,
+  adminClient, userClient, createTestUser, deleteTestUser, createTestDive, deleteTestDive,
   type TestUser,
 } from './helpers'
 
@@ -181,6 +182,47 @@ describe('one-way rides', () => {
     await admin.from('event_vehicles').delete().eq('event_id', trip)
     await admin.from('bookings').delete().in('event_id', [trip, first, second])
     for (const id of [trip, first, second]) await deleteTestDive(admin, id)
+  })
+
+  it('moves a booking riding one way only to an event that offers one-way rides', async () => {
+    const boss = await createTestUser(admin, { role: 'admin' })
+    divers.push(boss)
+    const api = await userClient(boss.email, boss.password)
+    const from = await createTestDive(admin)
+    const oneWay = await createTestDive(admin)
+    const roundOnly = await createTestDive(admin)
+    await admin.from('events').update({ one_way_transport: true } as never).in('id', [from, oneWay])
+
+    const rider = (await diver()).id
+    const { data } = await admin.from('bookings')
+      .insert({ user_id: rider, event_id: from, status: 'pending', details: { transportation: true, transport_leg: 'out' } } as never)
+      .select('id').single()
+    const id = (data as { id: string }).id
+    cleanupBookings.push(id)
+
+    const targets = await api.rpc('booking_transfer_targets' as never, { p_booking: id } as never)
+    const ids = ((targets.data ?? []) as Array<{ id: string }>).map(t => t.id)
+    expect(ids).toContain(oneWay)
+    expect(ids).not.toContain(roundOnly)
+
+    const refused = await api.rpc('transfer_booking' as never, { p_booking: id, p_event_id: roundOnly } as never)
+    expect(refused.error?.message).toMatch(/rides one way/)
+
+    const moved = await api.rpc('transfer_booking' as never, { p_booking: id, p_event_id: oneWay } as never)
+    expect(moved.error).toBeNull()
+    const { data: row } = await admin.from('bookings').select('event_id, details').eq('id', id).single()
+    expect(row).toMatchObject({ event_id: oneWay, details: { transport_leg: 'out' } })
+
+    // A round trip still moves either way.
+    const { data: round } = await admin.from('bookings')
+      .insert({ user_id: (await diver()).id, event_id: from, status: 'pending', details: { transportation: true } } as never)
+      .select('id').single()
+    cleanupBookings.push((round as { id: string }).id)
+    const ok = await api.rpc('transfer_booking' as never, { p_booking: (round as { id: string }).id, p_event_id: roundOnly } as never)
+    expect(ok.error).toBeNull()
+
+    await admin.from('bookings').delete().in('event_id', [from, oneWay, roundOnly])
+    for (const e of [from, oneWay, roundOnly]) await deleteTestDive(admin, e)
   })
 
   it('takes a one-way price on a price tier, and refuses a negative one', async () => {

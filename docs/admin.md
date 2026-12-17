@@ -307,7 +307,9 @@ rider lists tag a one-way rider "there only" or "back only".
 Turning the switch off leaves existing one-way bookings as they were booked
 and billed: the database keeps a leg a booking already had, and editing that
 booking offers the round trip and the one-way ride it was booked on. Turning
-an admin's **Needs ride** toggle off and on again books the round trip.
+an admin's **Needs ride** toggle off and on again books the round trip. A
+booking riding one way can be moved only to an event that also offers
+one-way rides.
 
 A ride requested when the run is full is not refused: the booking goes
 through flagged `details.ride_waitlisted`, and every admin gets an "add a
