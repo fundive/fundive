@@ -118,8 +118,10 @@ events and manage divers — but a booking that would email a PDF needs one
 running:
 
 ```sh
-supabase functions serve create-registration --env-file .env.local
+supabase functions serve --env-file .env.local
 ```
+
+This serves every function; the CLI no longer takes a function's name here.
 
 `.env.local` already carries what the functions read: Cloudflare's always-pass
 `TURNSTILE_SECRET` and placeholder Gmail values. The Gmail values are only read
