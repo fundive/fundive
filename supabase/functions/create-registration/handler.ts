@@ -416,7 +416,7 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
   {
     const d = body.details as Record<string, unknown>
     const { data: evMoney } = await admin
-      .from("events").select("price, dive_days, has_transport, gear_included, nitrox_required").eq("id", body.event_id).maybeSingle()
+      .from("events").select("price, dive_days, has_transport, one_way_transport, gear_included, nitrox_required").eq("id", body.event_id).maybeSingle()
 
     // The nitrox course only where the forms offer it: on an event that asks for
     // nitrox, to a diver who hasn't got it. Anything else is dropped, not billed:
@@ -433,15 +433,28 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
     if ((evMoney as { has_transport?: boolean } | null)?.has_transport === false) {
       d.transportation = false
     }
+    // A one-way ride only with a ride, on an event that offers them, and only
+    // 'out' or 'back'. Anything else is the round trip: priced as one here, and
+    // the bookings_set_ride_waitlist trigger drops a stray leg the same way.
+    const offersOneWay = (evMoney as { one_way_transport?: boolean } | null)?.one_way_transport === true
+    const leg = d.transport_leg
+    if (!(d.transportation === true && offersOneWay && (leg === "out" || leg === "back"))) {
+      delete d.transport_leg
+    }
+    const transportLeg = (d.transport_leg as "out" | "back" | undefined) ?? null
 
     let base = 0, depositAmount = 0, transportPrice = 0
     const priceId = (evMoney?.price as string | null | undefined) ?? null
     if (priceId) {
       const { data: pr } = await admin
-        .from("prices").select("starting_at, deposit_amount, transport").eq("id", priceId).maybeSingle()
+        .from("prices").select("starting_at, deposit_amount, transport, transport_one_way").eq("id", priceId).maybeSingle()
       base = (pr?.starting_at as number | null) ?? 0
       depositAmount = (pr?.deposit_amount as number | null) ?? 0
-      transportPrice = (pr?.transport as number | null) ?? 0
+      // A one-way ride costs the tier's one-way price, or the round trip's when
+      // it sets none: transportPriceFor in src/lib/transport-choice.ts.
+      const roundTrip = (pr?.transport as number | null) ?? null
+      const oneWay = (pr?.transport_one_way as number | null) ?? null
+      transportPrice = Math.max(0, (transportLeg ? oneWay ?? roundTrip : roundTrip) ?? 0)
     }
 
     // A non-diver option replaces the diver price and deposit with its own.
@@ -578,6 +591,7 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
       room: roomOpt ? { label: roomLabel, amount: roomAddedPrice, listed: roomListed } : null,
       addons: addonLines,
       transport: transportPrice > 0 && d.transportation === true ? transportPrice : 0,
+      transportLeg,
       nitroxCourse: d.nitrox_course_addon ? pricing.nitroxCourseFee : 0,
       surcharge: chosenMethod && money.total > money.subTotal
         ? {
@@ -776,10 +790,13 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
   if (priceId) {
     const { data: pr } = await admin
       .from("prices")
-      .select("transport")
+      .select("transport, transport_one_way")
       .eq("id", priceId)
       .maybeSingle()
-    const transport = pr?.transport as number | null | undefined
+    const leg = details.transport_leg
+    const transport = (leg === "out" || leg === "back"
+      ? (pr?.transport_one_way ?? pr?.transport)
+      : pr?.transport) as number | null | undefined
     transportIncluded = transport == null || transport <= 0
   } else {
     transportIncluded = true
@@ -821,6 +838,9 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
     weight:          profile?.weight_kg ?? null,
     shoeSize:        profile?.shoe_size ?? null,
     needsRide:       !!details.transportation,
+    rideLeg:         details.transportation && (details.transport_leg === "out" || details.transport_leg === "back")
+      ? details.transport_leg
+      : null,
     transportIncluded,
     notes:           booking.notes ?? null,
     shop:            await fetchShopContact(admin),

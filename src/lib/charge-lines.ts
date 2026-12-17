@@ -27,6 +27,9 @@ export interface ChargeLabels {
   base: string
   nondiverBase: (label: string) => string
   transport: string
+  /** A one-way ride: there only, or back only (issue #22). */
+  transportOut: string
+  transportBack: string
   nitroxCourse: string
 }
 
@@ -65,6 +68,9 @@ export interface BuildChargesInput {
   room?: { label: string; amount: number; listed?: string | null } | null
   addons?: Array<{ label: string; amount: number; listed?: string | null }>
   transport?: number
+  /** The ride's leg when it is one way, for its label: 'out' (there only) or
+   *  'back' (back only). Null or absent is the round trip. */
+  transportLeg?: 'out' | 'back' | null
   nitroxCourse?: number
   surcharge?: { label: string; amount: number } | null
 }
@@ -89,7 +95,10 @@ export function buildChargeLines(input: BuildChargesInput, labels: ChargeLabels)
     if (a.amount > 0) lines.push({ kind: 'addon', label: `Add-on: ${a.label}${listedSuffix(a.listed)}`, amount: a.amount })
   }
   if (input.transport && input.transport > 0) {
-    lines.push({ kind: 'transport', label: labels.transport, amount: input.transport })
+    const label = input.transportLeg === 'out' ? labels.transportOut
+      : input.transportLeg === 'back' ? labels.transportBack
+      : labels.transport
+    lines.push({ kind: 'transport', label, amount: input.transport })
   }
   if (input.nitroxCourse && input.nitroxCourse > 0) {
     lines.push({ kind: 'nitrox_course', label: labels.nitroxCourse, amount: input.nitroxCourse })

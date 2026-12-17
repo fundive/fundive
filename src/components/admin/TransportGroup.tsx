@@ -1,10 +1,19 @@
-import type { Profile } from '../../types/database'
+import type { BookingDetails, Profile } from '../../types/database'
 import { t } from '../../i18n'
 import { ProfileButton } from './ProfileButton'
 
 export interface TransportRow {
-  booking: { id: string }
+  booking: { id: string; details?: unknown }
   profile: Profile | null
+}
+
+/** "there only" / "back only" beside a one-way rider's name, or null. */
+function legTag(details: unknown): string | null {
+  const d = details as BookingDetails | null | undefined
+  if (d?.transportation !== true) return null
+  return d.transport_leg === 'out' ? t.admin.transport.legOut
+    : d.transport_leg === 'back' ? t.admin.transport.legBack
+    : null
 }
 
 /**
@@ -34,6 +43,9 @@ export function TransportGroup({ title, rows, emptyHint, note }: {
               <span className="text-sm text-brand-900 font-medium">
                 {r.profile?.name ?? t.admin.transport.noProfile}
                 <ProfileButton profileId={r.profile?.id} name={r.profile?.name ?? ''} className="ml-2" />
+                {legTag(r.booking.details) && (
+                  <span className="ml-2 text-xs text-brand-950/80 font-semibold whitespace-nowrap">{legTag(r.booking.details)}</span>
+                )}
               </span>
               {r.profile?.contact_id && (
                 <span className="text-xs text-brand-950 font-medium shrink-0">{r.profile.contact_id}</span>

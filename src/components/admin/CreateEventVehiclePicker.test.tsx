@@ -74,6 +74,18 @@ describe('CreateEventVehiclePicker', () => {
     expect(screen.getByLabelText(/Delica/)).toBeInTheDocument()
   })
 
+  it('reports one-way rides when ticked, and never on an event with no transport', async () => {
+    const onOneWayChange = vi.fn()
+    const user = userEvent.setup()
+    render(<CreateEventVehiclePicker onChange={() => {}} onTransportChange={() => {}} onOneWayChange={onOneWayChange} />)
+    expect(onOneWayChange).toHaveBeenLastCalledWith(false)
+    await user.click(await screen.findByLabelText(/offer one-way rides/i))
+    expect(onOneWayChange).toHaveBeenLastCalledWith(true)
+    await user.click(screen.getByLabelText(/transport not needed/i))
+    expect(onOneWayChange).toHaveBeenLastCalledWith(false)
+    expect(screen.queryByLabelText(/offer one-way rides/i)).not.toBeInTheDocument()
+  })
+
   it('shows an empty-fleet note when there are no active cars', async () => {
     fetchVehicles.mockResolvedValue([vehicle('v3', 'Retired', 4, false)])
     render(<CreateEventVehiclePicker onChange={() => {}} onTransportChange={() => {}} />)

@@ -66,6 +66,9 @@ export interface CreateEventsArgs {
    *  the column's own default — and is passed explicitly because the RPC builds
    *  rows with jsonb_populate_record, where an absent key lands as NULL. */
   hasTransport?: boolean
+  /** events.one_way_transport for every row, sent for the same reason. Off by
+   *  default, and always off on an event with no transport. */
+  oneWayTransport?: boolean
   createdBy: string | null
 }
 
@@ -86,7 +89,7 @@ export interface CreateEventsResult {
  * undo.
  */
 export async function createEvents(args: CreateEventsArgs): Promise<CreateEventsResult> {
-  const { form, rule, label, vehicleIds = [], hasTransport = true, createdBy } = args
+  const { form, rule, label, vehicleIds = [], hasTransport = true, oneWayTransport = false, createdBy } = args
   const anchor = seriesAnchor(form)
   if (rule && !anchor) throw new Error('the event needs a date before it can repeat')
 
@@ -94,7 +97,11 @@ export async function createEvents(args: CreateEventsArgs): Promise<CreateEvents
   // has_transport is not a form field: on the edit side it is owned by the
   // vehicle section, which writes it straight to the row, so leaving it out of
   // eventPayloadFromForm keeps an ordinary event save from clobbering it.
-  const rowFor = (f: FormState) => ({ ...eventPayloadFromForm(f), has_transport: hasTransport })
+  const rowFor = (f: FormState) => ({
+    ...eventPayloadFromForm(f),
+    has_transport: hasTransport,
+    one_way_transport: hasTransport && oneWayTransport,
+  })
   const payloads = dates.length > 0
     ? dates.map(date => rowFor(shiftFormToDate(form, date)))
     : [rowFor(form)]
@@ -201,10 +208,12 @@ export async function extendSeries(
   // refuses the whole batch. Taken from the occurrence being continued, so a
   // series an admin marked as carrying nobody stays that way.
   const hasTransport = last.has_transport ?? true
+  const oneWayTransport = last.one_way_transport ?? false
   const { data, error } = await supabase.rpc('create_events_with_relations', {
     p_events: dates.map(date => ({
       ...eventPayloadFromForm(shiftFormToDate(template, date)),
       has_transport: hasTransport,
+      one_way_transport: oneWayTransport,
     })),
     p_room_ids: template.roomIds,
     p_addon_ids: template.addonIds,

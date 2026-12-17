@@ -105,10 +105,10 @@ export function eventFixture(over: Partial<AppEvent> = {}): AppEvent {
     id: 'event-1', type: 'dive', title: 'Fun dive', calendar_title: null,
     start_time: '2030-06-12T00:00:00.000Z', end_time: null, start_time_hhmm: null,
     featured: false, fully_booked: false, capacity: null, confirmed_count: null,
-    price: null, deposit_amount: null, transport_price: null, currency: 'TWD',
+    price: null, deposit_amount: null, transport_price: null, transport_one_way_price: null, currency: 'TWD',
     has_rooms: false, room_type_ids: [], has_addons: false, addon_ids: [],
     gear_rental_info: null, gear_included: false, nitrox_required: false, dive_days: null,
-    cancelled_at: null, is_private: false, has_transport: true, involves_scuba: true,
+    cancelled_at: null, is_private: false, has_transport: true, one_way_transport: false, involves_scuba: true,
     full_payment_deadline: null, cancel_policy: null, cancel_date: null,
     ...over,
   }

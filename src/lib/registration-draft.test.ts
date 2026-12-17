@@ -42,6 +42,7 @@ function makeDraft(over: Partial<RegistrationDraft> = {}): RegistrationDraft {
     roomNotes: 'sea view',
     addonIds: ['a1', 'a2'],
     needsTransport: true,
+    transportLeg: 'back',
     addNitroxCourse: false,
     payment: 'bank_transfer',
     creditCardInvoiceEmail: '',

@@ -157,6 +157,19 @@ describe('EventTransportPanel (staff, read-only)', () => {
     expect(screen.queryByRole('button', { name: 'Needs ride' })).not.toBeInTheDocument()
   })
 
+  it('marks a one-way rider with the leg they ride', () => {
+    renderPanel({
+      isAdmin: false,
+      registrants: [
+        ...registrants,
+        { booking: { ...booking('u4', true), details: { transportation: true, transport_leg: 'back' } } as Booking, profile: profile('u4', 'Dee') },
+      ],
+    })
+    const riders = screen.getByRole('group', { name: /needs ride/i })
+    expect(within(riders).getByText('Dee').closest('li')).toHaveTextContent('back only')
+    expect(within(riders).getByText('Ada').closest('li')).not.toHaveTextContent(/only/)
+  })
+
   it('shows the transport blurb as read-only text', () => {
     renderPanel({ isAdmin: false })
     expect(screen.getByText('Meet at the shop at 7am.')).toBeInTheDocument()

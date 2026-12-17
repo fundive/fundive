@@ -36,6 +36,7 @@ answers `usesDateEnvelope`. Every UI surface reads `AppEvent`, not raw
   price:      number | null
   deposit_amount: number | null
   transport_price: number | null
+  transport_one_way_price: number | null  // prices.transport_one_way, else transport_price
   currency:   string         // locale.currency
   capacity / confirmed_count / fully_booked / cancelled_at / is_private
   is_boat_dive?: boolean     // dive-only flag (independent of is_trip)
@@ -261,7 +262,8 @@ total = base_price      (the event's diver price, or the person's
       + addons_cost     (∑ addons.price for selected ids)
       + transport_cost  (event.transport_price if surcharge>0 and ticked;
                          else 0 — surcharge=0 means transport is bundled
-                         and we render "Included with base price")
+                         and we render "Included with base price"; a
+                         one-way ride takes transport_one_way_price)
       + nitrox_course   (business.nitroxCourseFee if required-and-not-certified and ticked)
       + surcharge       (subtotal × the chosen payment method's surcharge_percent;
                          0 for a method that carries none)
@@ -281,7 +283,10 @@ row instead, since it varies per method — see
 à-la-carte only — there is no full-set package. **Transport** is a per-event
 integer on the linked `prices.transport` row, surfaced on `AppEvent` as
 `transport_price` (a `surcharge` of 0 means transport is bundled into the base
-price rather than added).
+price rather than added). On an event that offers one-way rides, a ride there
+only or back only costs `prices.transport_one_way` instead, or the round-trip
+price when the tier leaves it blank: see
+[admin.md § One-way rides](./admin.md#one-way-rides).
 
 ### Deposit
 

@@ -15,7 +15,9 @@ import { invokeWithRetry } from '../../lib/edge-invoke'
 import { formatEventSpan, isPastEvent } from '../../lib/events'
 import { paymentInstructionsFor, paymentConfirmationReminder } from '../../lib/payment-instructions'
 import { useShopContact } from '../../hooks/useShopContact'
-import { fetchRideSeats, canRequestRide, type RideSeats } from '../../lib/event-vehicles'
+import { fetchRideSeats, type RideSeats } from '../../lib/event-vehicles'
+import { rideOpenFor, transportDetails, transportPriceFor } from '../../lib/transport-choice'
+import { TransportQuestion } from './TransportQuestion'
 import { missingWaivers, fetchEventWaiverOverrides, fetchDiverSignatures, fetchWaivers, type WaiverEventRef } from '../../lib/waivers'
 import { WaiverSignDialog } from '../waivers/WaiverSignDialog'
 import { TextField } from './TextField'
@@ -27,7 +29,7 @@ import { ShoeSizeField } from '../ShoeSizeField'
 import { prereqShortfall, hasShortfall, parseReqDives, NO_SHORTFALL, type PrereqShortfall } from '../../lib/prerequisites'
 import { fetchPrereqContext, type PrereqContext } from '../../lib/event-prereqs'
 import type { WaiverDef } from '../../config/waivers'
-import type { AppEvent, Booking, BookingDetails, Database, NondiverOption, PaymentMethod, Profile } from '../../types/database'
+import type { AppEvent, Booking, BookingDetails, Database, NondiverOption, PaymentMethod, Profile, TransportLeg } from '../../types/database'
 import { formatMoney } from '../../lib/money'
 
 type ProfileUpdate = Database['public']['Tables']['profiles']['Update']
@@ -45,6 +47,8 @@ interface EventChoices {
   // meaningful when rentGear is true.
   gearItems:       string[]
   needsTransport:  boolean | null
+  // A one-way ride's leg on an event that offers them; null is the round trip.
+  transportLeg:    TransportLeg | null
   addNitroxCourse: boolean
   // DIVER, or the id of one of the event's non-diver options.
   participant:     string
@@ -182,6 +186,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
         rentGear:        false,
         gearItems:       [],
         needsTransport:  null,
+        transportLeg:    null,
         addNitroxCourse: false,
         participant:     DIVER,
       }
@@ -266,7 +271,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
   const eventBreakdowns = useMemo(() => {
     const surcharge = surchargeRateFor(selectedMethod)
     return cart.map(ev => {
-      const c = choicesById[ev.id] ?? { rentGear: false, gearItems: [], needsTransport: null, addNitroxCourse: false, participant: DIVER }
+      const c = choicesById[ev.id] ?? { rentGear: false, gearItems: [], needsTransport: null, transportLeg: null, addNitroxCourse: false, participant: DIVER }
       const pricing    = participantPricing(c.participant, nondiverByEvent[ev.id] ?? [], ev)
       const nondiver   = pricing.option ? (nondiverByEvent[ev.id] ?? []).find(o => o.id === pricing.option) ?? null : null
       const base       = pricing.base
@@ -275,8 +280,8 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
       const gearCost   = (!gearIncluded && c.rentGear)
         ? c.gearItems.reduce((s, item) => s + (shopPricing.gearPrices[item] ?? 0) * days, 0)
         : 0
-      const transportSurcharge = ev.transport_price ?? 0
-      const transportCost = transportSurcharge > 0 && c.needsTransport === true ? transportSurcharge : 0
+      const rideLeg = ev.one_way_transport ? c.transportLeg : null
+      const transportCost = c.needsTransport === true ? transportPriceFor(ev, rideLeg) : 0
       const targetForDiverId = forDiverByEvent[ev.id] ?? null
       const targetProfile = targetForDiverId
         ? (childById.get(targetForDiverId) ?? profile)
@@ -295,6 +300,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
           : [],
         gearDays: days,
         transport: transportCost,
+        transportLeg: rideLeg,
         nitroxCourse: nitroxFee,
         surcharge: surchargeCost > 0 && selectedMethod
           ? { label: t.chargeLines.surcharge(selectedMethod.label, Number(selectedMethod.surcharge_percent), false), amount: surchargeCost }
@@ -444,10 +450,8 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
         : profile
       const showNitroxAddon = ev.nitrox_required && !(targetProfile?.nitrox_certified ?? false)
 
-      const evSeats = rideSeatsByEvent[ev.id]
-      const rideAllowed = !evSeats
-        ? true
-        : canRequestRide({ capacity: evSeats.capacity, claimed: evSeats.claimed, alreadyHasRide: false })
+      const rideLeg = ev.one_way_transport ? c.transportLeg : null
+      const rideAllowed = rideOpenFor(rideSeatsByEvent[ev.id], rideLeg)
       // Display only — the DB recomputes the flag on insert (20260724010000).
       const rideWaitlisted = c.needsTransport === true && !rideAllowed
 
@@ -459,7 +463,7 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
         nondiver_option: breakdown?.nondiver
           ? { id: breakdown.nondiver.id, label: breakdown.nondiver.label }
           : undefined,
-        transportation: c.needsTransport === true,
+        ...transportDetails(c.needsTransport, rideLeg, ev.one_way_transport),
         ride_waitlisted: rideWaitlisted,
         payment_method: payment,
         credit_card_invoice_email: selectedMethod?.collects_invoice_email && creditCardInvoiceEmail.trim()
@@ -780,15 +784,6 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
                 const c = choicesById[ev.id]
                 const gearPacksASet = packsSetFor(ev)
                 const showGearRentChoice = !ev.gear_included
-                const transportSurcharge = ev.transport_price ?? 0
-                const transportIncluded = transportSurcharge <= 0
-                const evSeats = rideSeatsByEvent[ev.id]
-                const rideAllowed = !evSeats
-                  ? true
-                  : canRequestRide({ capacity: evSeats.capacity, claimed: evSeats.claimed, alreadyHasRide: false })
-                // Opting into a full ride → a ride-waitlist request (booking
-                // still stands; the shop is notified to add a car).
-                const rideWaitlisted = c.needsTransport === true && !rideAllowed
                 const targetForDiverId = forDiverByEvent[ev.id] ?? null
                 const targetProfile = targetForDiverId
                   ? (childById.get(targetForDiverId) ?? profile)
@@ -850,38 +845,15 @@ export function MultiRegisterForm({ events, profile, userId, onClose, onAllBooke
                       </div>
                     )}
                     {ev.has_transport && (
-                    <fieldset className="space-y-1">
-                      <legend className="text-xs font-semibold text-brand-900">{t.register.transport.legend}</legend>
-                      <label className="flex items-start gap-2 text-sm font-medium text-brand-950">
-                        <input type="radio" name={`t-${ev.id}`} checked={c.needsTransport === true} onChange={() => updateChoice(ev.id, { needsTransport: true })} className="accent-brand-900 mt-1" />
-                        <span className="flex-1">
-                          {t.register.multi.transportYes}
-                          {!transportIncluded && transportSurcharge > 0 && (
-                            <span className="block text-xs text-brand-950 font-medium">{t.register.transport.surcharge(formatMoney(transportSurcharge, ev.currency))}</span>
-                          )}
-                          {transportIncluded && rideAllowed && (
-                            <span className="block text-xs text-brand-950 font-medium">{t.register.transport.included}</span>
-                          )}
-                          {rideAllowed && evSeats && evSeats.capacity > 0 && (
-                            <span className="block text-xs text-brand-950/70 font-medium">{t.register.transport.seatsLeft(evSeats.available)}</span>
-                          )}
-                          {!rideAllowed && (
-                            <span className={`block text-xs font-semibold ${rideWaitlisted ? 'text-amber-700' : 'text-brand-950/70'}`}>
-                              {evSeats && evSeats.capacity > 0
-                                ? t.register.multi.rideFull
-                                : t.register.transport.rideNotSetup}{' '}
-                              {rideWaitlisted
-                                ? t.register.multi.rideWaitlisted
-                                : t.register.transport.selectToWaitlist}
-                            </span>
-                          )}
-                        </span>
-                      </label>
-                      <label className="flex items-start gap-2 text-sm text-brand-950 font-medium">
-                        <input type="radio" name={`t-${ev.id}`} checked={c.needsTransport === false} onChange={() => updateChoice(ev.id, { needsTransport: false })} className="accent-brand-900 mt-1" />
-                        <span className="flex-1">{t.register.multi.transportNo}</span>
-                      </label>
-                    </fieldset>
+                      <TransportQuestion
+                        name={`t-${ev.id}`}
+                        event={ev}
+                        needsTransport={c.needsTransport}
+                        leg={ev.one_way_transport ? c.transportLeg : null}
+                        onChange={(needs, leg) => updateChoice(ev.id, { needsTransport: needs, transportLeg: leg })}
+                        seats={rideSeatsByEvent[ev.id]}
+                        variant="multi"
+                      />
                     )}
                     {showNitroxAddon && (
                       <label className="flex items-start gap-2 text-sm text-brand-950 font-medium">

@@ -193,6 +193,7 @@ function envelopeToEvent(e: EventRow, priceIndex: Map<string, EOPrice>, addonIds
     price: p?.starting_at ?? null,
     deposit_amount: p?.deposit_amount ?? null,
     transport_price: p?.transport ?? null,
+    transport_one_way_price: p?.transport_one_way ?? p?.transport ?? null,
     currency: siteConfig.locale.currency,
     has_rooms: roomIds.length > 0,
     room_type_ids: roomIds,
@@ -205,6 +206,7 @@ function envelopeToEvent(e: EventRow, priceIndex: Map<string, EOPrice>, addonIds
     cancelled_at: e.cancelled_at ?? null,
     is_private: e.is_private ?? false,
     has_transport: e.has_transport ?? true,
+    one_way_transport: e.one_way_transport ?? false,
     involves_scuba: e.involves_scuba ?? true,
     is_boat_dive: e.is_boat_dive ?? false,
     is_trip: e.is_trip ?? false,
@@ -274,6 +276,7 @@ function courseToEvents(c: EventRow, priceIndex: Map<string, EOPrice>, addonIds:
     price: p?.starting_at ?? null,
     deposit_amount: p?.deposit_amount ?? null,
     transport_price: p?.transport ?? null,
+    transport_one_way_price: p?.transport_one_way ?? p?.transport ?? null,
     currency: siteConfig.locale.currency,
     has_rooms: false,
     room_type_ids: [] as string[],
@@ -286,6 +289,7 @@ function courseToEvents(c: EventRow, priceIndex: Map<string, EOPrice>, addonIds:
     cancelled_at: c.cancelled_at ?? null,
     is_private: false,
     has_transport: c.has_transport ?? true,
+    one_way_transport: c.one_way_transport ?? false,
     involves_scuba: c.involves_scuba ?? true,
     full_payment_deadline: c.full_payment_deadline ?? null,
     cancel_policy: c.cancel_policy ?? null,
@@ -465,14 +469,14 @@ async function attachPrices(events: EventRow[]): Promise<Map<string, EOPrice>> {
   if (!priceIds.length) return new Map()
   const { data } = await supabase
     .from('prices')
-    .select('id, admin_title, starting_at, deposit_amount, transport')
+    .select('id, admin_title, starting_at, deposit_amount, transport, transport_one_way')
     .in('id', [...new Set(priceIds)])
   return new Map((data ?? []).map(p => [p.id, p as EOPrice]))
 }
 
 // Core columns only — the descriptive detail columns are fetched best-effort by
 // attachEventDetails so schema drift can't break the calendar.
-const EVENT_COLS = 'id, kind, admin_title, display_title, calendar_title, start_date, start_time, end_date, course_days, featured, featured_image, fully_booked, capacity, price, gear_rental, gear_included, nitrox_required, dive_days, cancelled_at, full_payment_deadline, cancel_policy, cancel_date, is_private, has_transport, involves_scuba, is_boat_dive, is_trip'
+const EVENT_COLS = 'id, kind, admin_title, display_title, calendar_title, start_date, start_time, end_date, course_days, featured, featured_image, fully_booked, capacity, price, gear_rental, gear_included, nitrox_required, dive_days, cancelled_at, full_payment_deadline, cancel_policy, cancel_date, is_private, has_transport, one_way_transport, involves_scuba, is_boat_dive, is_trip'
 
 // Every 'YYYY-MM-DD' from `fromDate` to `toDate` inclusive. Used to ask
 // PostgREST for courses whose course_days array shares at least one day

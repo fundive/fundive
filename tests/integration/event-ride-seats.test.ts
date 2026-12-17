@@ -84,7 +84,7 @@ afterAll(async () => {
 
 describe('event_ride_seats', () => {
   it('reports all zeroes with no cars and no ride claims', async () => {
-    expect(await rideSeats()).toEqual({ seats: 0, staff: 0, capacity: 0, claimed: 0 })
+    expect(await rideSeats()).toEqual({ seats: 0, staff: 0, capacity: 0, claimed: 0, claimed_out: 0, claimed_back: 0 })
   })
 
   it('sums passenger seats over assigned vehicles with no driver seat reserved', async () => {

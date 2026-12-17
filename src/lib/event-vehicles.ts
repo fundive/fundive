@@ -56,6 +56,23 @@ export async function setEventHasTransport(eventId: string, value: boolean): Pro
   if (error) throw error
 }
 
+/** events.one_way_transport: whether divers may book a ride there only or
+ *  back only (issue #22). Off by default; read on the event's admin page. */
+export async function fetchEventOneWayTransport(eventId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('events').select('one_way_transport').eq('id', eventId).maybeSingle()
+  if (error) throw error
+  return (data as { one_way_transport?: boolean } | null)?.one_way_transport ?? false
+}
+
+/** Admin-only (events RLS). Turning it off leaves existing one-way bookings as
+ *  they are: what a diver booked and was billed stands. */
+export async function setEventOneWayTransport(eventId: string, value: boolean): Promise<void> {
+  const { error } = await supabase
+    .from('events').update({ one_way_transport: value }).eq('id', eventId)
+  if (error) throw error
+}
+
 export async function assignVehicleToEvent(args: {
   vehicleId: string
   event: Pick<AppEvent, 'id' | 'type'>
@@ -106,8 +123,13 @@ export interface RideSeats {
   /** Rideable seats a diver can claim = seats − staff. */
   capacity: number
   /** Divers already holding a ride anywhere on the run (non-cancelled,
-   *  transportation = true), each counted once. */
+   *  transportation = true), each counted once, on the busier leg: someone
+   *  riding there only and someone riding back only share one seat. */
   claimed: number
+  /** Riders going out: the round trip and there only. */
+  claimedOut: number
+  /** Riders coming back: the round trip and back only. */
+  claimedBack: number
   /** Free seats = max(0, capacity - claimed). */
   available: number
 }
@@ -122,7 +144,10 @@ export async function fetchRideSeats(eventId: string): Promise<RideSeats> {
     p_event_id: eventId,
   })
   if (error) throw error
-  const row = (data as RideSeats[] | null)?.[0]
+  const row = (data as Array<{
+    seats: number; staff: number; capacity: number; claimed: number
+    claimed_out: number; claimed_back: number
+  }> | null)?.[0]
   const capacity = row?.capacity ?? 0
   const claimed = row?.claimed ?? 0
   return {
@@ -130,6 +155,8 @@ export async function fetchRideSeats(eventId: string): Promise<RideSeats> {
     staff: row?.staff ?? 0,
     capacity,
     claimed,
+    claimedOut: row?.claimed_out ?? claimed,
+    claimedBack: row?.claimed_back ?? claimed,
     available: Math.max(0, capacity - claimed),
   }
 }
