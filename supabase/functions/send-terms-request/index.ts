@@ -13,7 +13,7 @@
 // Returns: { ok: true, email_sent, expires_at }
 
 import { createClient } from "jsr:@supabase/supabase-js@2.103.2"
-import nodemailer from "npm:nodemailer@6.9.14"
+import { mailTransport } from "../_shared/mail-transport.ts"
 import { corsOk, jsonResponse, safeError, bearerToken } from "../_shared/responses.ts"
 import {
   buildTermsRequestEmail, termsConsentUrl, TERMS_CONSENT_TOKEN_DAYS,
@@ -75,10 +75,7 @@ Deno.serve(async (req) => {
     acceptUrl: termsConsentUrl((tokenRow as { token: string }).token),
   })
   try {
-    const transporter = nodemailer.createTransport({
-      host: "smtp.gmail.com", port: 465, secure: true,
-      auth: { user: GMAIL_USER, pass: GMAIL_PASS },
-    })
+    const transporter = mailTransport(GMAIL_USER, GMAIL_PASS)
     const shopMail = await shopEmail(admin)
     await transporter.sendMail({
       from: { name: siteConfig.identity.shopName, address: GMAIL_USER },

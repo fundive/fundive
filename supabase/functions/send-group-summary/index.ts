@@ -4,7 +4,7 @@
 // group PDF builder) and forwards the Request to the handler.
 
 import { createClient } from "jsr:@supabase/supabase-js@2.103.2"
-import nodemailer from "npm:nodemailer@6.9.14"
+import { mailTransport } from "../_shared/mail-transport.ts"
 import { buildGroupPdfBase64 } from "../_shared/pdf.ts"
 import { handleGroupSummary, type Deps } from "./handler.ts"
 import { siteConfig } from "../_shared/config.ts"
@@ -33,10 +33,7 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: `Bearer ${token}` } },
       auth:   { persistSession: false },
     }),
-    transporter: (GMAIL_USER && GMAIL_PASS) ? nodemailer.createTransport({
-      host: "smtp.gmail.com", port: 465, secure: true,
-      auth: { user: GMAIL_USER, pass: GMAIL_PASS },
-    }) : null,
+    transporter: (GMAIL_USER && GMAIL_PASS) ? mailTransport(GMAIL_USER, GMAIL_PASS) : null,
     buildGroupPdfBase64,
     env: {
       // See create-registration: the shop's address is a row now.

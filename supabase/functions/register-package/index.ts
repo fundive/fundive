@@ -18,7 +18,7 @@
 //          400 bad input · 401 bad/absent bearer · 404 package/tier not found
 
 import { createClient } from "jsr:@supabase/supabase-js@2.103.2"
-import nodemailer from "npm:nodemailer@6.9.14"
+import { mailTransport } from "../_shared/mail-transport.ts"
 import { corsOk, jsonResponse, safeError, bearerToken } from "../_shared/responses.ts"
 import { takeActionSlot, rateLimitedBody } from "../_shared/rate-limit.ts"
 import { shopEmail } from "../_shared/shop-contact.ts"
@@ -211,10 +211,7 @@ Deno.serve(async (req) => {
       currency,
     })
     try {
-      const transporter = nodemailer.createTransport({
-        host: "smtp.gmail.com", port: 465, secure: true,
-        auth: { user: GMAIL_USER, pass: GMAIL_PASS },
-      })
+      const transporter = mailTransport(GMAIL_USER, GMAIL_PASS)
       const shopMail = await shopEmail(admin, GMAIL_USER!)
       await transporter.sendMail({
         from: { name: siteConfig.identity.shopName, address: GMAIL_USER },

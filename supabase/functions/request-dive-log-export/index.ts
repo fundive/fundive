@@ -19,7 +19,7 @@
 //          429 { error: "rate-limited", retry_after_seconds, last_requested_at }
 
 import { createClient } from "jsr:@supabase/supabase-js@2.103.2"
-import nodemailer from "npm:nodemailer@6.9.14"
+import { mailTransport } from "../_shared/mail-transport.ts"
 import { buildDiveLogCsv, DIVE_LOG_CSV_COLUMNS, type DiveLogCsvRow } from "../_shared/dive-log-csv.ts"
 import { corsHeaders, corsOk, jsonResponse, safeError, bearerToken } from "../_shared/responses.ts"
 import { siteConfig } from "../_shared/config.ts"
@@ -101,10 +101,7 @@ Deno.serve(async (req) => {
   }
 
   try {
-    const transporter = nodemailer.createTransport({
-      host: "smtp.gmail.com", port: 465, secure: true,
-      auth: { user: GMAIL_USER, pass: GMAIL_PASS },
-    })
+    const transporter = mailTransport(GMAIL_USER, GMAIL_PASS)
     const stamp = new Date().toISOString().slice(0, 10)
     const filename = `${siteConfig.identity.shortName.toLowerCase()}-dive-log-${stamp}.csv`
     const m = t.emails.diveLogExport

@@ -193,6 +193,11 @@ The secrets set with `supabase secrets set` are set once and survive deploys:
 `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` and `SUPABASE_ANON_KEY` are injected
 by the edge runtime.
 
+Leave `SMTP_HOST` and the other `SMTP_*` values unset. Unset, the functions send
+through Gmail as `GMAIL_USER`; the values exist so local development can send
+to Mailpit instead (`supabase/functions/_shared/smtp.ts`,
+[development.md § 6](./development.md#_6-the-edge-functions)).
+
 ## The schema
 
 The platform's migrations live in the platform, and `db push` applies the ones

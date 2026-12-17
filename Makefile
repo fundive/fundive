@@ -59,7 +59,12 @@ REQUIRE_LOCAL = \
 	  exit 1; \
 	fi
 
-start:      ; @npm run db:start
+# The edge functions the stack serves read supabase/functions/.env, which is
+# gitignored: a first start copies it from the template (local mail to Mailpit).
+FUNCTIONS_ENV := supabase/functions/.env
+start:
+	@[ -f $(FUNCTIONS_ENV) ] || { cp $(FUNCTIONS_ENV).example $(FUNCTIONS_ENV) && echo "Created $(FUNCTIONS_ENV) from $(FUNCTIONS_ENV).example"; }
+	@npm run db:start
 stop:       ; @npm run db:stop
 status:     ; @npm run db:status
 reset:
