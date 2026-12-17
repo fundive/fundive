@@ -16,6 +16,7 @@ export interface ChargeLine {
 export interface EstimateItem {
   label: string
   price: number
+  listed?: string | null
 }
 
 export interface RegistrationEstimateInput {
@@ -46,14 +47,20 @@ export function buildRegistrationCharges(input: RegistrationEstimateInput): Char
   const daySuffix = dayMult > 1 ? ` (x${dayMult} days)` : ''
   for (const a of addons) {
     const amount = (a.price || 0) * dayMult
-    if (amount > 0) lines.push({ kind: 'addon', label: `Add-on: ${a.label}${daySuffix}`, amount })
+    if (amount > 0) lines.push({ kind: 'addon', label: `Add-on: ${a.label}${listedSuffix(a.listed)}${daySuffix}`, amount })
   }
   if (room) {
     const nightSuffix = nightMult > 1 ? ` (x${nightMult} nights)` : ''
     const amount = (room.price || 0) * nightMult
-    if (amount > 0) lines.push({ kind: 'room', label: `Room: ${room.label}${nightSuffix}`, amount })
+    if (amount > 0) lines.push({ kind: 'room', label: `Room: ${room.label}${listedSuffix(room.listed)}${nightSuffix}`, amount })
   }
   return lines
+}
+
+/** " (USD 30)" after a line's label for an item listed in another currency
+ *  (listedPrice in src/lib/money), beside the amount it is estimated at. */
+function listedSuffix(listed: string | null | undefined): string {
+  return listed ? ` (${listed})` : ''
 }
 
 export function estimateTotal(lines: ChargeLine[]): number {

@@ -476,7 +476,10 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
     let roomLabel = "Room"
     let roomListed: string | null = null
     if (roomOpt) {
-      const { data: r } = await admin.from("rooms").select("added_price, currency, listed_price, display_title, admin_title").eq("id", roomOpt).maybeSingle()
+      // A failed lookup is refused, never priced as no room: the booking would
+      // otherwise go out without the room it was made with.
+      const { data: r, error: roomErr } = await admin.from("rooms").select("added_price, currency, listed_price, display_title, admin_title").eq("id", roomOpt).maybeSingle()
+      if (roomErr) return rollback(safeError(roomErr, "room lookup failed"))
       roomAddedPrice = (r?.added_price as number | null) ?? 0
       roomLabel = (r?.display_title as string | null) ?? (r?.admin_title as string | null) ?? roomLabel
       roomListed = r ? listedPrice(r as { currency: string | null; listed_price: number | null }, siteConfig.locale.currency) : null
@@ -502,8 +505,9 @@ export async function handleRegistration(req: Request, deps: Deps): Promise<Resp
     let courseDeposit = 0
     const addonLines: Array<{ label: string; amount: number; listed: string | null }> = []
     if (addOnIds.length) {
-      const { data: rows } = await admin.from("addons")
+      const { data: rows, error: addonErr } = await admin.from("addons")
         .select("id, price, currency, listed_price, kind, deposit_amount, display_title, admin_title").in("id", addOnIds)
+      if (addonErr) return rollback(safeError(addonErr, "add-on lookup failed"))
       type AddonRow = { id: string; price: number | null; currency: string | null; listed_price: number | null; kind: string | null; deposit_amount: number | null; display_title: string | null; admin_title: string | null }
       const byId = new Map(((rows ?? []) as AddonRow[]).map(a => [a.id, a]))
       // In the order the diver ticked them, as the form lists them.

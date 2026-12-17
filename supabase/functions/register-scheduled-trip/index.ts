@@ -32,6 +32,7 @@ import {
   type EstimateItem,
 } from "../_shared/registration-estimate.ts"
 import { siteConfig } from "../_shared/config.ts"
+import { listedPrice } from "../../../src/lib/money.ts"
 
 
 const labelOf = (r: { display_title?: string | null; admin_title?: string | null } | null, fallback: string) =>
@@ -94,25 +95,25 @@ Deno.serve(async (req) => {
   }
 
   // Resolve prices from the catalog (never trust client amounts).
-  let addonRows: Array<{ id: string; display_title: string | null; admin_title: string | null; price: number | null }> = []
+  let addonRows: Array<{ id: string; display_title: string | null; admin_title: string | null; price: number | null; currency: string | null; listed_price: number | null }> = []
   if (reqData.addonIds.length) {
     const { data, error } = await admin
-      .from("addons").select("id, display_title, admin_title, price").in("id", reqData.addonIds)
+      .from("addons").select("id, display_title, admin_title, price, currency, listed_price").in("id", reqData.addonIds)
     if (error) return json({ error: safeError(error, "add-on lookup failed") }, 500)
     addonRows = data ?? []
   }
-  let roomRow: { id: string; display_title: string | null; admin_title: string | null; added_price: number | null } | null = null
+  let roomRow: { id: string; display_title: string | null; admin_title: string | null; added_price: number | null; currency: string | null; listed_price: number | null } | null = null
   if (reqData.roomId) {
     const { data, error } = await admin
-      .from("rooms").select("id, display_title, admin_title, added_price").eq("id", reqData.roomId).maybeSingle()
+      .from("rooms").select("id, display_title, admin_title, added_price, currency, listed_price").eq("id", reqData.roomId).maybeSingle()
     if (error) return json({ error: safeError(error, "room lookup failed") }, 500)
     roomRow = data ?? null
   }
 
   const { days, nights } = rangeDaysNights(trip.start_date, trip.end_date)
-  const addonItems: EstimateItem[] = addonRows.map((a) => ({ label: labelOf(a, "Add-on"), price: a.price ?? 0 }))
+  const addonItems: EstimateItem[] = addonRows.map((a) => ({ label: labelOf(a, "Add-on"), price: a.price ?? 0, listed: listedPrice(a, siteConfig.locale.currency) }))
   const roomItem: EstimateItem | null = roomRow
-    ? { label: labelOf(roomRow, "Room"), price: roomRow.added_price ?? 0 }
+    ? { label: labelOf(roomRow, "Room"), price: roomRow.added_price ?? 0, listed: listedPrice(roomRow, siteConfig.locale.currency) }
     : null
   const charges = buildRegistrationCharges({
     baseLabel: "Trip", basePrice: trip.price ?? 0, addons: addonItems, room: roomItem, days, nights,

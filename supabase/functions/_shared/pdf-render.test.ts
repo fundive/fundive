@@ -299,6 +299,20 @@ describe('the registration PDF charge lines', () => {
     expect(texts).toContain(`${cur} 2,800`)
     expect(texts).not.toContain('30')
   })
+
+  it('wraps a label too long for its column, rather than running it under the amount', async () => {
+    const { buildPdfBase64, draws } = await loadRenderer(en)
+    const long = 'Add-on: Marine park entrance fee and conservation levy (JPY 4,500)'
+    await buildPdfBase64(registration({
+      shop: LATIN_SHOP, paymentMethod: LATIN_BANK,
+      charges: [{ label: 'Base', amount: 2800 }, { label: long, amount: 30 }],
+    }))
+    const texts = draws.map(d => d.text)
+    expect(texts).not.toContain(long)
+    const first = texts.findIndex(x => x.startsWith('Add-on: Marine park'))
+    expect(first).toBeGreaterThan(-1)
+    expect(texts[first + 1]).toMatch(/\(JPY 4,500\)$/)
+  })
 })
 
 describe('the group PDF never draws CJK under helvetica', () => {

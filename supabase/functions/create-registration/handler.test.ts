@@ -81,6 +81,8 @@ interface MockOpts {
   nondiverOption?: { id: string; label: string; price: number; deposit_amount: number | null; active: boolean } | null
   /** The addons rows the posted add_ons resolve to. */
   addons?: Array<{ id: string; price: number | null; kind: string; deposit_amount: number | null; display_title?: string | null; admin_title?: string | null; currency?: string | null; listed_price?: number | null }>
+  /** A catalog lookup that fails, as on a database without the column asked for. */
+  catalogLookupError?: 'rooms' | 'addons'
   /** The rooms row the posted room option resolves to. */
   room?: { added_price: number | null; display_title?: string | null; admin_title?: string | null; currency?: string | null; listed_price?: number | null }
   /** The add-on ids the event offers (event_addons). Defaults to every row in `addons`. */
@@ -197,6 +199,11 @@ function makeDeps(opts: MockOpts = {}): { deps: Deps; captured: CapturedWrites }
     builder.maybeSingle = () => Promise.resolve({ data: project(canned), error: null })
     builder.then = (onFulfilled?: (r: unknown) => unknown) =>
       Promise.resolve({ data: project(canned), error: null }).then(onFulfilled)
+    if (opts.catalogLookupError === table) {
+      const failed = { data: null, error: { message: 'column listed_price does not exist' } }
+      builder.maybeSingle = () => Promise.resolve(failed)
+      builder.then = (onFulfilled?: (r: unknown) => unknown) => Promise.resolve(failed).then(onFulfilled)
+    }
     builder.update = (row: Record<string, unknown>) => {
       if (table === 'profiles') captured.profileUpdate.push(row)
       const ret: Record<string, unknown> = {}
@@ -973,6 +980,21 @@ describe('handleRegistration — email behavior', () => {
     expect(details.total).toBe(2800 + 120 + 30 + 5)
     const buildPdf = deps.buildPdfBase64 as unknown as { mock: { calls: Array<[{ roomBoard: string | null }]> } }
     expect(buildPdf.mock.calls[0][0].roomBoard).toBe(`Sea view, +${other} 18,000 (${shop} 120)`)
+  })
+
+  // Priced as though the diver chose no room or add-on, the booking would go out
+  // short of what they chose, and nobody would know.
+  it.each([
+    ['room', { catalogLookupError: 'rooms' as const, room: { added_price: 120 } }, { room: { option_id: 'r1' } }],
+    ['add-on', { catalogLookupError: 'addons' as const, addons: [{ id: 'park', price: 30, kind: 'other', deposit_amount: null }] }, { add_ons: ['park'] }],
+  ])('refuses the booking when its %s cannot be looked up, rather than billing without it', async (_, opts, picked) => {
+    const { deps, captured } = makeDeps({ eventPriceId: 'p1', priceStartingAt: 2800, ...opts })
+    const res = await handleRegistration(postJson({
+      ...goodBody, email: 'g@example.com', password: 'hunter2hunter2', turnstile_token: 'tk',
+      details: { total: 1, ...picked },
+    }), deps)
+    expect(res.status).toBe(500)
+    expect(captured.bookingInsert).toHaveLength(0)
   })
 
   it('forwards the applied account credit into the PDF payload', async () => {
