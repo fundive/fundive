@@ -2723,9 +2723,11 @@ function RegisterFormBodyInner({ event, profile, userId, onSubmitSuccess, onCanc
 
 function Row({ label, value, currency, bold = false }: { label: string; value: number; currency: string; bold?: boolean }) {
   return (
-    <div className={`flex justify-between ${bold ? 'font-bold text-brand-900' : ''}`}>
-      <span>{label}</span>
-      <span>{formatMoney(value, currency)}</span>
+    // The label wraps and the amount never does: "Add-on: Marine park fee
+    // (JPY 4,500)" on a phone used to push "USD 30" onto two lines.
+    <div className={`flex justify-between gap-3 ${bold ? 'font-bold text-brand-900' : ''}`}>
+      <span className="min-w-0 break-words">{label}</span>
+      <span className="shrink-0 tabular-nums">{formatMoney(value, currency)}</span>
     </div>
   )
 }

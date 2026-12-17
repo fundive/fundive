@@ -28,27 +28,19 @@
 -- Both or neither: a currency with no listed price says nothing, and a listed
 -- price with no currency cannot be read. No currency means the shop's own.
 --
--- Existing rows: currency is tidied to an ISO 4217 code. A row that named a
--- currency gets its price as its listed price, since that is the amount the
--- admin typed in it. Its charge does not change, so the item now reads, say,
--- "USD 50 (TWD 50)", which shows the shop what to correct. A row whose currency
--- is not a code, or is the shop's own, or that has no price, loses its currency.
+-- Existing currency values are cleared. Nothing ever applied them: the admin
+-- list showed them, and every price a diver saw or paid was the bare number in
+-- the shop's currency. Carrying one over would need a listed price nobody set,
+-- and copying the charged price in would show divers a wrong one ("USD 50" for
+-- an item billed TWD 50) and freeze it into every booking made before an admin
+-- noticed. A shop that does list an item in another currency sets both prices
+-- again in Manage → Add-ons or Rooms.
 
 alter table public.addons add column if not exists listed_price numeric;
 alter table public.rooms  add column if not exists listed_price numeric;
 
-update public.addons set currency = nullif(upper(btrim(currency)), '');
-update public.rooms  set currency = nullif(upper(btrim(currency)), '');
-
-update public.addons set currency = null
- where currency !~ '^[A-Z]{3}$' or currency = public.shop_currency() or price is null;
-update public.rooms set currency = null
- where currency !~ '^[A-Z]{3}$' or currency = public.shop_currency() or added_price is null;
-
-update public.addons set listed_price = price       where currency is not null and listed_price is null;
-update public.rooms  set listed_price = added_price where currency is not null and listed_price is null;
-update public.addons set listed_price = null where currency is null;
-update public.rooms  set listed_price = null where currency is null;
+update public.addons set currency = null where currency is not null;
+update public.rooms  set currency = null where currency is not null;
 
 alter table public.addons
   add constraint addons_currency_code check (currency ~ '^[A-Z]{3}$'),

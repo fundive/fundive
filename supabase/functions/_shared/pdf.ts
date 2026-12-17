@@ -368,9 +368,12 @@ export async function buildPdfBase64(p: RegistrationPdfPayload): Promise<string>
   const methodLabel = p.paymentMethod ? paymentMethodLabel(p.paymentMethod) : ""
   y = row(doc, y, d.method, methodLabel, altState)
   // Itemized charge breakdown — each line sums into the highlighted Total
-  // below, so staff and divers can trace exactly what was charged.
+  // below, so staff and divers can trace exactly what was charged. Each amount
+  // names its currency: an add-on listed in another currency carries that price
+  // in its label ("Add-on: Park fee (JPY 4,500)"), and a bare "30" beside it
+  // would read as yen.
   if (p.charges && p.charges.length) {
-    for (const c of p.charges) y = row(doc, y, c.label, c.amount, altState)
+    for (const c of p.charges) y = row(doc, y, c.label, formatMoney(c.amount, CUR), altState)
   }
   y = row(doc, y, `Deposit due (${CUR})`, p.deposit, altState)
   y += 2

@@ -181,7 +181,8 @@ nothing converts one into the other: the shop sets both. The register form's
 pickers show both ("+USD 30 (TWD 950)"), and the charge line frozen onto the
 booking names the listed price in its label ("Add-on: Park fee (USD 30)"), so
 the breakdown, the admin booking view and the PDF show it too. See
-`listedPrice` / `priceWithListed` in `src/lib/money.ts`.
+`listedPrice` / `priceWithListed` in `src/lib/money.ts`. The free-text
+`currency` values from before were never applied anywhere and were cleared.
 
 Normalization into the uniform `AppEvent` shape lives in `src/lib/events.ts` —
 `fetchEventsInRange`, `fetchEventsForBookings`, `fetchUpcomingEventDays`. Use

@@ -301,6 +301,16 @@ describe('CatalogManager — listed price', () => {
     expect(inserts[0]).toMatchObject({ price: 950, currency: 'USD', listed_price: 30 })
   })
 
+  it('shows a stored currency that is not among the choices as itself, rather than the first choice', async () => {
+    // Listed in TWD before the shop made TWD its own currency: TWD is no longer
+    // offered as another currency, but the row still holds it.
+    renderPriced([{ id: 'a1', name: 'Park fee', price: 950, currency: 'TWD', listed_price: 950 }])
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /^edit$/i }))
+    expect(screen.getByLabelText(/^listed in/i)).toHaveValue('TWD')
+    expect(screen.getByRole('option', { name: 'TWD' })).toBeInTheDocument()
+  })
+
   it('clears the listed price when an item goes back to the shop currency', async () => {
     const { updates } = renderPriced([{ id: 'a1', name: 'Park fee', price: 950, currency: 'USD', listed_price: 30 }])
     const user = userEvent.setup()

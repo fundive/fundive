@@ -352,6 +352,16 @@ function CatalogFormModal<Row>({
   )
 }
 
+/** A select's choices, with a stored value that is not among them listed as
+ *  itself. Otherwise the select would show its first choice while the form
+ *  still held, and saved, the stored one: a currency the shop has since made
+ *  its own, say, or one set outside the app. */
+function selectOptions(options: Array<{ value: string; label: string }>, value: string) {
+  return value === '' || options.some(o => o.value === value)
+    ? options
+    : [...options, { value, label: value }]
+}
+
 function FieldRow<Row>({
   field, value, onChange,
 }: { field: CatalogField<Row>; value: string; onChange: (v: string) => void }) {
@@ -374,7 +384,7 @@ function FieldRow<Row>({
       <span className="text-xs font-medium text-brand-900">{field.label}{field.required && ' *'}</span>
       {field.type === 'select' ? (
         <select value={value} onChange={e => onChange(e.target.value)} className={inputClass}>
-          {(field.options ?? []).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          {selectOptions(field.options ?? [], value).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       ) : field.type === 'textarea' ? (
         <textarea

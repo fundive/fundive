@@ -282,6 +282,25 @@ describe('the registration PDF never draws CJK under helvetica', () => {
   })
 })
 
+// An add-on listed in another currency names that price in its label, so the
+// amount beside it must name the shop's currency, or "30" reads as yen.
+describe('the registration PDF charge lines', () => {
+  it('names the currency of every amount, beside a label that names another', async () => {
+    const { buildPdfBase64, draws } = await loadRenderer(en)
+    const { siteConfig } = await import('./config.ts')
+    const cur = siteConfig.locale.currency
+    await buildPdfBase64(registration({
+      shop: LATIN_SHOP, paymentMethod: LATIN_BANK,
+      charges: [{ label: 'Base', amount: 2800 }, { label: 'Add-on: Park fee (JPY 4,500)', amount: 30 }],
+    }))
+    const texts = draws.map(d => d.text)
+    expect(texts).toContain('Add-on: Park fee (JPY 4,500)')
+    expect(texts).toContain(`${cur} 30`)
+    expect(texts).toContain(`${cur} 2,800`)
+    expect(texts).not.toContain('30')
+  })
+})
+
 describe('the group PDF never draws CJK under helvetica', () => {
   it('holds for Chinese divers on an English deployment', async () => {
     const { buildGroupPdfBase64, draws } = await loadRenderer(en)
