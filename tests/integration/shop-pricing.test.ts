@@ -70,7 +70,7 @@ describe('shop_pricing', () => {
 
   it('refuses a negative or non-numeric gear price', async () => {
     for (const gear_prices of [{ BCD: -1 }, { BCD: 'cheap' }]) {
-      const { error } = await admin.from('shop_pricing').update({ gear_prices }).eq('singleton', true)
+      const { error } = await admin.from('shop_pricing').update({ gear_prices } as never).eq('singleton', true)
       expect(error).not.toBeNull()
     }
   })

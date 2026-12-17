@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { mockQueryBuilder } from '../../../tests/test-utils'
-import { RegisterWizard } from './RegisterWizard'
+import { RegisterWizard, type RegisterSelection, type RegisterWizardResult } from './RegisterWizard'
 import type { PackageTierItem } from '../../types/database'
 
 // With an empty catalog the wizard never queries supabase, but the module still
@@ -17,12 +17,13 @@ const tiers: PackageTierItem[] = [
   { id: 't1', package_id: 'p1', name: 'Package A', price: 1000, listed_price: null, sort_order: 0 },
 ]
 
-let onSubmit: ReturnType<typeof vi.fn>
-let onRegistered: ReturnType<typeof vi.fn>
+let onSubmit: ReturnType<typeof vi.fn<(sel: RegisterSelection) => Promise<RegisterWizardResult>>>
+let onRegistered: ReturnType<typeof vi.fn<(result: RegisterWizardResult) => void>>
 beforeEach(() => {
   for (const k of Object.keys(catalog)) delete catalog[k]
-  onSubmit = vi.fn().mockResolvedValue({ registration_id: 'reg1', emailed: true })
-  onRegistered = vi.fn()
+  onSubmit = vi.fn<(sel: RegisterSelection) => Promise<RegisterWizardResult>>()
+    .mockResolvedValue({ emailed: true })
+  onRegistered = vi.fn<(result: RegisterWizardResult) => void>()
 })
 
 describe('RegisterWizard — package config (tiers + picked dates)', () => {
@@ -52,7 +53,7 @@ describe('RegisterWizard — package config (tiers + picked dates)', () => {
       tierId: 't1', start: '2026-09-01', end: '2026-09-08', addonIds: [], roomId: null, notes: '',
     }))
     await waitFor(() => expect(onRegistered).toHaveBeenCalledWith(
-      expect.objectContaining({ registration_id: 'reg1' }),
+      expect.objectContaining({ emailed: true }),
     ))
   })
 })

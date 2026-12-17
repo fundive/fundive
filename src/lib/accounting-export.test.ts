@@ -24,6 +24,7 @@ function payment(over: Partial<Payment>): Payment {
     status: 'paid',
     method: 'bank_transfer',
     note: null,
+    reference: null,
     recorded_by: 'admin-1',
     ...over,
   }
@@ -31,7 +32,7 @@ function payment(over: Partial<Payment>): Payment {
 
 const diver = { id: 'diver-1', name: 'Dana Diver', email: 'dana@example.com' }
 const admin = { id: 'admin-1', name: 'Avi Admin', email: 'avi@example.com' }
-const diveBooking = { id: 'bk-1', user_id: 'diver-1', event_id: 'dive-1', status: 'confirmed', details: { total: 1000 } }
+const diveBooking = { id: 'bk-1', user_id: 'diver-1', event_id: 'dive-1', status: 'confirmed' as const, details: { total: 1000 } }
 const dive = { id: 'dive-1', kind: 'dive' as const, display_title: 'Long Dong Bay', admin_title: null, start_date: '2026-03-14', course_days: null }
 
 describe('fiscalYearRange', () => {
@@ -95,7 +96,7 @@ describe('normalizeTransactions', () => {
 function txn(over: Partial<AccountingTransaction>): AccountingTransaction {
   return {
     paymentId: 'p', markedAtIso: '2026-03-01T08:00:00.000Z', status: 'paid',
-    amount: 1000, currency: 'TWD', method: 'bank_transfer', note: null,
+    amount: 1000, currency: 'TWD', method: 'bank_transfer', note: null, reference: null,
     diverName: 'Dana Diver', diverEmail: 'dana@example.com', adminName: 'Avi Admin',
     bookingId: 'bk', bookingStatus: 'confirmed', bookingTotal: 1000,
     eventType: 'dive', eventId: 'dive-1', eventTitle: 'Long Dong Bay', eventDate: '2026-03-14',

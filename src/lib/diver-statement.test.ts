@@ -7,7 +7,6 @@ const T = (n: number) => `2026-08-${String(n).padStart(2, '0')}T00:00:00Z`
 
 function booking(over: Partial<Booking> & { id: string }): Booking {
   return {
-    id: over.id,
     created_at: T(1),
     user_id: 'diver-1',
     event_id: `ev-${over.id}`,
@@ -30,7 +29,6 @@ function booking(over: Partial<Booking> & { id: string }): Booking {
 
 function payment(over: Partial<Payment> & { id: string }): Payment {
   return {
-    id: over.id,
     created_at: T(2),
     user_id: 'diver-1',
     booking_id: 'b1',
@@ -47,7 +45,6 @@ function payment(over: Partial<Payment> & { id: string }): Payment {
 
 function credit(over: Partial<Credit> & { id: string }): Credit {
   return {
-    id: over.id,
     created_at: T(3),
     user_id: 'diver-1',
     booking_id: null,

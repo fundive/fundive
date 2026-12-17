@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AdminFamilyPanel } from './AdminFamilyPanel'
-import { mockQueryBuilder } from '../../../tests/test-utils'
+import { mockQueryBuilder, profileFixture } from '../../../tests/test-utils'
 import type { Profile } from '../../types/database'
 
 // The Profile button beside a diver's name asks who is signed in. Nobody is,
@@ -22,7 +22,7 @@ vi.mock('../../hooks/useToast', () => ({
 }))
 
 function makeProfile(overrides: Partial<Profile>): Profile {
-  return {
+  return profileFixture({
     id: 'x', created_at: '', updated_at: '',
     name: 'X', 
     date_of_birth: null, nationality: null, id_number: null,
@@ -36,7 +36,7 @@ function makeProfile(overrides: Partial<Profile>): Profile {
     gear_owned: [], agreed_to_terms_at: null,
     status: 'active', parent_account: null,
     ...overrides,
-  }
+  })
 }
 
 beforeEach(() => {

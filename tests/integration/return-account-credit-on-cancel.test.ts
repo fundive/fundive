@@ -19,6 +19,7 @@
 //      carrying both the account-credit payment and the credit that refunded
 //      it, and the diver's balance double-counted the same money.
 import { describe, it, expect, afterAll, beforeAll } from 'vitest'
+import type { Booking } from '../../src/types/database'
 import {
   adminClient, userClient,
   createTestUser, deleteTestUser, createTestDive, deleteTestDive,
@@ -257,7 +258,7 @@ describe('account credit returned on booking cancellation', () => {
 // on Aug 22 read "Owed 3,100 / Paid 6,700 / Balance 7,200 credit" when the true
 // figure was 3,600.
 describe('returned credit is reclaimed when the booking is restored', () => {
-  async function restore(bookingId: string, status = 'confirmed'): Promise<void> {
+  async function restore(bookingId: string, status: Booking['status'] = 'confirmed'): Promise<void> {
     const { error } = await admin.from('bookings').update({ status }).eq('id', bookingId)
     if (error) throw new Error(`restore failed: ${error.message}`)
   }

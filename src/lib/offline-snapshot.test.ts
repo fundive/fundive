@@ -6,8 +6,9 @@ import {
 } from './offline-snapshot'
 import { EMPTY_DAY_BOARD, type DayBoardData } from './day-board'
 import type { Profile } from '../types/database'
+import { profileFixture } from '../../tests/test-utils'
 
-const profile = (over: Partial<Profile> = {}): Profile => ({
+const profile = (over: Partial<Profile> = {}): Profile => profileFixture({
   id: 'p1',
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',

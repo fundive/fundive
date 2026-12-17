@@ -63,7 +63,7 @@ describe('events.involves_scuba', () => {
   it('defaults to diving, so no event that already existed changes meaning', async () => {
     const { data } = await admin.from('events' as never)
       .select('involves_scuba').eq('id', scubaDive).single()
-    expect((data as { involves_scuba: boolean }).involves_scuba).toBe(true)
+    expect((data as unknown as { involves_scuba: boolean }).involves_scuba).toBe(true)
   })
 
   it('comes back from the app\'s own event read, per event', async () => {

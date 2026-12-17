@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BookingsPage } from './BookingsPage'
-import { renderWithRouter, mockQueryBuilder } from '../../tests/test-utils'
+import { eventFixture, mockQueryBuilder, renderWithRouter } from '../../tests/test-utils'
 import type { AppEvent } from '../types/database'
 
 const { from, useAuthMock, fetchEventsForBookings } = vi.hoisted(() => ({
@@ -37,7 +37,7 @@ const future = () => new Date(Date.now() + 7 * 86_400_000).toISOString()
 const past = () => new Date(Date.now() - 7 * 86_400_000).toISOString()
 
 function ev(overrides: Partial<AppEvent> & Pick<AppEvent, 'id' | 'type' | 'title' | 'start_time'>): AppEvent {
-  return {
+  return eventFixture({
     end_time: null,
     featured: false,
     fully_booked: false,
@@ -52,7 +52,7 @@ function ev(overrides: Partial<AppEvent> & Pick<AppEvent, 'id' | 'type' | 'title
     has_transport: true, nitrox_required: false,
     dive_days: null,
     ...overrides,
-  }
+  })
 }
 
 const { update } = vi.hoisted(() => ({ update: vi.fn() }))

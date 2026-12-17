@@ -4,5 +4,6 @@
     "types": ["vite/client", "vite-plugin-pwa/react", "vitest/globals", "@testing-library/jest-dom"],
     "noEmit": true
   },
-  "include": ["src", "tests"]
+  "include": ["src", "tests", "supabase/functions/**/*.test.ts", "cli/**/*.test.ts"],
+  "exclude": ["src/sw.ts", "src/worker.ts"]
 }

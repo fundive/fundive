@@ -45,8 +45,8 @@ const trail: DiverAuditTrail = {
     openCredit: 0,
     balance: { net: 3500, amount: 3500, state: 'due' },
     entries: [
-      { id: 'payment:p1', at: '2026-05-10T00:00:00Z', source: 'payment', kind: 'payment_paid', bookingId: 'b1', userId: 'd1', amount: 1000, currency: 'TWD', actorId: 'admin1', note: null, method: 'bank_transfer', changed: null, raw: { id: 'p1' } },
-      { id: 'amendment:a1', at: '2026-05-12T00:00:00Z', source: 'amendment', kind: 'amendment', bookingId: 'b1', userId: null, amount: 500, currency: null, actorId: 'admin1', note: 'extra tank', changed: null, raw: { id: 'a1' } },
+      { id: 'payment:p1', at: '2026-05-10T00:00:00Z', source: 'payment', kind: 'payment_paid', bookingId: 'b1', userId: 'd1', amount: 1000, currency: 'TWD', actorId: 'admin1', note: null, method: 'bank_transfer', reference: null, changed: null, raw: { id: 'p1' } },
+      { id: 'amendment:a1', at: '2026-05-12T00:00:00Z', source: 'amendment', kind: 'amendment', bookingId: 'b1', userId: null, amount: 500, currency: null, actorId: 'admin1', note: 'extra tank', method: null, reference: null, changed: null, raw: { id: 'a1' } },
     ],
   }],
   generalCredits: [],

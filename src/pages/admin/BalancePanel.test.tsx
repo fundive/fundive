@@ -3,7 +3,8 @@ import { render, screen, within } from '@testing-library/react'
 import { BalancePanel } from './AdminUsersPage'
 import { buildDiverStatement } from '../../lib/diver-statement'
 import { t } from '../../i18n'
-import type { AppEvent, Booking, ChargeLine, Credit, Payment } from '../../types/database'
+import type { AppEvent, Booking, Credit, Payment } from '../../types/database'
+import type { ChargeLine } from '../../lib/charge-lines'
 
 const us = t.admin.users
 
@@ -61,6 +62,7 @@ function renderPanel(over: { payments?: Payment[]; credits?: Credit[] } = {}) {
       readOnly
       onCreate={vi.fn()}
       onCharge={vi.fn()}
+      onRefund={vi.fn()}
       onApply={vi.fn()}
     />
   )

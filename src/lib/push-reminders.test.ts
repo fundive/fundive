@@ -10,6 +10,7 @@ function mk(overrides: Partial<ReminderInput> = {}): ReminderInput {
     eventType:      'dive',
     eventTitle:     'Green Island Fun Dive',
     eventStartDate: '2026-05-02', // 1 day away by default
+    eventStartTimeHhmm: null,
     bookingStatus:  'confirmed',
     totalAmount:    3000,
     depositAmount:  1000,

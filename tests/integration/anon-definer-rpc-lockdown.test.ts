@@ -17,9 +17,9 @@ describe('anon-granted SECURITY DEFINER RPC lockdown', () => {
   })
 
   it('refresh_event_display_title is not callable by an unauthenticated client', async () => {
-    const { error } = await anonClient().rpc('refresh_event_display_title', {
+    const { error } = await anonClient().rpc('refresh_event_display_title' as never, {
       p_event_id: RANDOM_EVENT_ID,
-    })
+    } as never)
     expect(error).not.toBeNull()
   })
 
@@ -29,9 +29,9 @@ describe('anon-granted SECURITY DEFINER RPC lockdown', () => {
     })
     expect(offer.error).toBeNull()
 
-    const refresh = await adminClient().rpc('refresh_event_display_title', {
+    const refresh = await adminClient().rpc('refresh_event_display_title' as never, {
       p_event_id: RANDOM_EVENT_ID,
-    })
+    } as never)
     expect(refresh.error).toBeNull()
   })
 
@@ -44,13 +44,13 @@ describe('anon-granted SECURITY DEFINER RPC lockdown', () => {
   // aimed at PUBLIC does not touch. Before 20260911100000 this call returned
   // 200 and rewrote the table.
   it('normalize_profile_values is not callable by an unauthenticated client', async () => {
-    const { error } = await anonClient().rpc('normalize_profile_values')
+    const { error } = await anonClient().rpc('normalize_profile_values' as never)
     expect(error).not.toBeNull()
     expect(error!.message).toMatch(/permission denied/i)
   })
 
   it('normalize_profile_values remains callable by the service role', async () => {
-    const { error } = await adminClient().rpc('normalize_profile_values')
+    const { error } = await adminClient().rpc('normalize_profile_values' as never)
     expect(error).toBeNull()
   })
 })

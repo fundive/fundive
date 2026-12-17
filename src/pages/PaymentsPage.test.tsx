@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { PaymentsPage } from './PaymentsPage'
-import { renderWithRouter, mockQueryBuilder } from '../../tests/test-utils'
+import { eventFixture, mockQueryBuilder, renderWithRouter } from '../../tests/test-utils'
 import type { AppEvent } from '../types/database'
 
 const { from, rpc, useAuthMock, fetchEventsForBookings } = vi.hoisted(() => ({
@@ -43,7 +43,7 @@ beforeEach(() => {
 })
 
 function event(overrides: Partial<AppEvent> & Pick<AppEvent, 'id' | 'type' | 'title'>): AppEvent {
-  return {
+  return eventFixture({
     start_time: new Date(Date.now() + 86_400_000).toISOString(),
     end_time: null,
     featured: false,
@@ -58,7 +58,7 @@ function event(overrides: Partial<AppEvent> & Pick<AppEvent, 'id' | 'type' | 'ti
     has_transport: true, nitrox_required: false,
     dive_days: null,
     ...overrides,
-  }
+  })
 }
 
 function setupFrom(bookings: unknown[], payments: unknown[], credits: unknown[] = [], profiles: unknown[] = []) {

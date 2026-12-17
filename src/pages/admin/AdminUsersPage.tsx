@@ -645,7 +645,9 @@ function UserCard({
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle() } }}
         className="w-full text-left p-3 flex items-start justify-between hover:bg-surface-100 rounded-xl transition-colors cursor-pointer"
       >
-        <div className="flex-1 min-w-0">
+        {/* The name side keeps room for a word like "Uncertified"; on a phone
+            the badges wrap onto a second line rather than squeezing it. */}
+        <div className="flex-1 min-w-[9rem]">
           <p className="font-medium text-brand-900 text-sm">
             {user.name ?? t.admin.family.unnamed}
             {/* Beside the name, not with the badges on the right: those
@@ -659,18 +661,18 @@ function UserCard({
             {user.deep_certified && us.deepSuffix}
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0 ml-3">
+        <div className="flex flex-wrap items-center justify-end gap-2 min-w-0 ml-3">
           {/* Visible while the card is still collapsed, so an admin scanning
               search results can see who needs chasing without opening each. */}
           {gaps.length > 0 && (
             <span
-              className="text-xs font-semibold px-2 py-0.5 rounded-full select-none bg-amber-100 text-amber-900"
+              className="text-xs font-semibold px-2 py-0.5 rounded-full select-none whitespace-nowrap bg-amber-100 text-amber-900"
               title={cm.missingList(gaps.join(', '))}
             >
               {cm.incomplete}
             </span>
           )}
-          <span className={`text-xs font-semibold px-2 py-0.5 rounded-full select-none ${
+          <span className={`text-xs font-semibold px-2 py-0.5 rounded-full select-none whitespace-nowrap ${
             user.role === 'admin' ? 'bg-accent text-white'
             : user.role === 'staff' ? 'bg-amber-500 text-white'
             : 'bg-brand-900 text-white'

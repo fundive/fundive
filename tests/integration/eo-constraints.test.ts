@@ -83,7 +83,7 @@ describe('catalog table constraints', () => {
     createdPriceIds.splice(createdPriceIds.indexOf(priceId), 1)
 
     const { data } = await admin.from('events' as never).select('price').eq('id', eventId).single()
-    expect((data as { price: string | null }).price).toBeNull()
+    expect((data as unknown as { price: string | null }).price).toBeNull()
   })
 
   // The old EO_courses.price (plain FK, no cascade → delete blocked) invariant
@@ -101,7 +101,7 @@ describe('catalog table constraints', () => {
 
     const { data } = await admin.from('events' as never)
       .select('course_days').eq('id', eventId).single()
-    expect((data as { course_days: string[] }).course_days).toEqual(days)
+    expect((data as unknown as { course_days: string[] }).course_days).toEqual(days)
   })
 
   it('events.course_days rejects more than 4 days (CHECK events_course_has_days)', async () => {
@@ -123,7 +123,7 @@ describe('catalog table constraints', () => {
     expect(ins.error).toBeNull()
 
     const { data } = await admin.from('rooms' as never).select('id').eq('id', roomId).single()
-    expect((data as { id: string }).id).toBe(roomId)
+    expect((data as unknown as { id: string }).id).toBe(roomId)
 
     await admin.from('rooms' as never).delete().eq('id', roomId)
 

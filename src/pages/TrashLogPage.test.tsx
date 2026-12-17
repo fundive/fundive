@@ -34,7 +34,7 @@ const from = vi.fn((table: string) => mockQueryBuilder({ data: tables[table] ?? 
 vi.mock('../lib/supabase', () => ({
   supabase: {
     rpc: (...args: unknown[]) => rpc(...args),
-    from: (...args: unknown[]) => from(...args),
+    from: (table: string) => from(table),
   },
 }))
 

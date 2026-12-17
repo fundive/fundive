@@ -70,7 +70,7 @@ describe('the SQL resolvers agree with the app', () => {
     const resolve = buildCertLevelResolver(await ladder())
 
     for (const raw of CERT_INPUTS) {
-      const { data: sql, error: err } = await admin.rpc('padi_equivalent_of', { p_value: raw })
+      const { data: sql, error: err } = await admin.rpc('padi_equivalent_of' as never, { p_value: raw } as never)
       expect(err, `padi_equivalent_of(${raw})`).toBeNull()
       // SQL returns null for "leave it alone"; the TS resolver returns the
       // value unchanged. Same decision, expressed to different callers.
@@ -80,7 +80,7 @@ describe('the SQL resolvers agree with the app', () => {
 
   it('reads every reported nationality the way src/lib/nationality.ts does', async () => {
     for (const raw of NATIONALITY_INPUTS) {
-      const { data: sql, error } = await admin.rpc('canonical_nationality', { p_value: raw })
+      const { data: sql, error } = await admin.rpc('canonical_nationality' as never, { p_value: raw } as never)
       expect(error, `canonical_nationality(${raw})`).toBeNull()
       expect(sql ?? raw, `canonical_nationality(${raw})`).toBe(canonicalNationality(raw))
     }
@@ -91,14 +91,14 @@ describe('normalize_profile_values', () => {
   it('rewrites a messy certification and logs what it replaced', async () => {
     const u = await diver({ cert_level: 'Advanced Scuba Diver' })
 
-    const { data: changed, error } = await admin.rpc('normalize_profile_values')
+    const { data: changed, error } = await admin.rpc('normalize_profile_values' as never)
     expect(error).toBeNull()
     expect(changed).toBeGreaterThan(0)
 
     expect((await profileOf(u.id)).cert_level).toBe('AOW')
 
     const { data: log } = await admin
-      .from('profile_value_normalizations')
+      .from('profile_value_normalizations' as never)
       .select('field, old_value, new_value')
       .eq('profile_id', u.id)
     expect(log).toEqual([{ field: 'cert_level', old_value: 'Advanced Scuba Diver', new_value: 'AOW' }])
@@ -108,7 +108,7 @@ describe('normalize_profile_values', () => {
     const divers = await Promise.all(
       ['USA', 'United States', 'American'].map(nationality => diver({ nationality })),
     )
-    await admin.rpc('normalize_profile_values')
+    await admin.rpc('normalize_profile_values' as never)
 
     for (const u of divers) {
       expect((await profileOf(u.id)).nationality).toBe('United States')
@@ -119,12 +119,12 @@ describe('normalize_profile_values', () => {
   // and the untidy label is what tells an admin to go and ask them.
   it('leaves a certification the ladder cannot place exactly as it was', async () => {
     const u = await diver({ cert_level: 'PE40', nationality: 'Latveria' })
-    await admin.rpc('normalize_profile_values')
+    await admin.rpc('normalize_profile_values' as never)
 
     expect(await profileOf(u.id)).toEqual({ cert_level: 'PE40', nationality: 'Latveria' })
 
     const { data: log } = await admin
-      .from('profile_value_normalizations')
+      .from('profile_value_normalizations' as never)
       .select('id')
       .eq('profile_id', u.id)
     expect(log).toEqual([])
@@ -155,7 +155,7 @@ describe('normalize_profile_values', () => {
     expect(sql(`select coalesce(application_submitted_at::text, 'NULL') from public.profiles where id = '${u.id}'`))
       .toBe('NULL')
 
-    const { data: changed, error } = await admin.rpc('normalize_profile_values')
+    const { data: changed, error } = await admin.rpc('normalize_profile_values' as never)
     expect(error).toBeNull()
     expect(changed).toBeGreaterThan(0)
 
@@ -169,7 +169,7 @@ describe('normalize_profile_values', () => {
   // diver who completed their profile afterwards was ever recorded as having
   // applied — a silent failure nobody would notice for weeks.
   it('leaves the completeness trigger enabled afterwards', async () => {
-    await admin.rpc('normalize_profile_values')
+    await admin.rpc('normalize_profile_values' as never)
     expect(sql(`
       select tgenabled from pg_trigger
        where tgrelid = 'public.profiles'::regclass
@@ -179,9 +179,9 @@ describe('normalize_profile_values', () => {
 
   it('writes nothing on a second run', async () => {
     await diver({ cert_level: 'Master Diver', nationality: 'Taiwanese' })
-    await admin.rpc('normalize_profile_values')
+    await admin.rpc('normalize_profile_values' as never)
 
-    const { data: second, error } = await admin.rpc('normalize_profile_values')
+    const { data: second, error } = await admin.rpc('normalize_profile_values' as never)
     expect(error).toBeNull()
     expect(second).toBe(0)
   })
@@ -191,7 +191,7 @@ describe('normalize_profile_values', () => {
   it('is not callable by a signed-in diver', async () => {
     const u = await diver({})
     const asDiver = await userClient(u.email, u.password)
-    const { error } = await asDiver.rpc('normalize_profile_values')
+    const { error } = await asDiver.rpc('normalize_profile_values' as never)
     expect(error).not.toBeNull()
   })
 })

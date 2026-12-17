@@ -4,9 +4,10 @@ import { assignTracks, segmentsForDay } from './calendar-layout'
 import { shopZoned } from './dates'
 import { siteConfig } from '../config/site'
 import type { AppEvent } from '../types/database'
+import { eventFixture } from '../../tests/test-utils'
 
 function mk(id: string, type: AppEvent['type'], start: string, end?: string): AppEvent {
-  return {
+  return eventFixture({
     id, type, title: id,
     start_time: new Date(`${start}T00:00:00`).toISOString(),
     end_time: end ? new Date(`${end}T00:00:00`).toISOString() : null,
@@ -15,7 +16,7 @@ function mk(id: string, type: AppEvent['type'], start: string, end?: string): Ap
     has_rooms: false, room_type_ids: [],
     has_addons: false, addon_ids: [],
     gear_rental_info: null, has_transport: true, nitrox_required: false, dive_days: null,
-  }
+  })
 }
 
 // Re-exported helper so events.test.ts can reuse the shape

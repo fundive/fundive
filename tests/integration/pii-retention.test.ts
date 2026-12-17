@@ -27,8 +27,8 @@ beforeAll(async () => {
   // rewriting their created_at. Only diver rows should be purged; admins
   // are excluded by the function's role filter.
   const oldDate = new Date(Date.now() - 400 * 86_400_000).toISOString()
-  await admin.from('profiles').update({ created_at: oldDate }).eq('id', staleDiver.id)
-  await admin.from('profiles').update({ created_at: oldDate }).eq('id', staleAdmin.id)
+  await admin.from('profiles').update({ created_at: oldDate } as never).eq('id', staleDiver.id)
+  await admin.from('profiles').update({ created_at: oldDate } as never).eq('id', staleAdmin.id)
 })
 
 afterAll(async () => {
@@ -48,7 +48,7 @@ describe('purge_stale_pii', () => {
     }
 
     // Run the purge.
-    const { data: affected, error } = await admin.rpc('purge_stale_pii', { older_than_months: 12 })
+    const { data: affected, error } = await admin.rpc('purge_stale_pii' as never, { older_than_months: 12 } as never)
     expect(error).toBeNull()
     expect(typeof affected).toBe('number')
 

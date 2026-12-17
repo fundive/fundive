@@ -8,7 +8,9 @@ import type { WaiverDef } from '../../config/waivers'
 
 const sig = (over: Partial<WaiverSignature>): WaiverSignature => ({
   id: 's', created_at: '', diver_id: 'u1', waiver_code: 'diver_medical', waiver_version: 1,
-  signed_name: 'Jane', signed_at: new Date().toISOString(), event_id: null, ...over,
+  signed_name: 'Jane', signed_at: new Date().toISOString(), event_id: null,
+  signed_title: null, signed_body: null, signed_pdf_path: null, content_sha256: null,
+  method: 'e_signed', recorded_by: null, ...over,
 })
 
 // The annual catalog the panel fetches (was src/config/waivers.ts).

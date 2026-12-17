@@ -246,7 +246,7 @@ function pageFill(theme: Theme, palette: Palette): Candidate {
     .exec(readFileSync('src/styles/tokens.ts', 'utf8'))
   const cls = tokens?.[theme === 'light' ? 1 : 2].split(/\s+/).find(t => t.startsWith('bg-'))
   const rgb = cls ? backgroundColorFor(cls, palette, palette.page) : null
-  return rgb ? { cls, rgb } : { cls: '<page>', rgb: palette.page }
+  return cls && rgb ? { cls, rgb } : { cls: '<page>', rgb: palette.page }
 }
 
 describe.each<Theme>(['light', 'dark'])('color-on-color contrast (%s)', theme => {

@@ -23,7 +23,7 @@ beforeEach(() => {
 
 const base: ScheduledTrip = {
   id: 's1', created_at: '2026-06-01T00:00:00Z', title: 'Palau Liveaboard', destination: 'Palau',
-  summary: null, description: null, start_date: null, end_date: null, price: 80000, currency: 'TWD',
+  summary: null, description: null, start_date: null, end_date: null, price: 80000, currency: 'TWD', listed_price: null,
   hero_image_url: null, highlights: [], addon_ids: [], room_type_ids: [],
   status: 'draft', published_at: null, created_by: null,
 }

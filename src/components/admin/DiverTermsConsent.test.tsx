@@ -68,8 +68,7 @@ describe('DiverTermsConsent', () => {
   it('reports an unused outstanding link, and re-sends rather than sends', async () => {
     const soon = new Date(Date.now() + 30 * 86_400_000).toISOString()
     vi.spyOn(terms, 'fetchLatestTermsToken').mockResolvedValue({
-      token: 'tk', created_at: '2026-07-20T00:00:00Z', expires_at: soon,
-      used_at: null, accepted_version: null,
+      created_at: '2026-07-20T00:00:00Z', expires_at: soon, used_at: null,
     })
     render(<DiverTermsConsent user={profile({})} />)
 
@@ -79,8 +78,8 @@ describe('DiverTermsConsent', () => {
 
   it('records that consent arrived through the emailed link', async () => {
     vi.spyOn(terms, 'fetchLatestTermsToken').mockResolvedValue({
-      token: 'tk', created_at: '2026-07-20T00:00:00Z', expires_at: '2026-10-18T00:00:00Z',
-      used_at: '2026-07-22T00:00:00Z', accepted_version: 3,
+      created_at: '2026-07-20T00:00:00Z', expires_at: '2026-10-18T00:00:00Z',
+      used_at: '2026-07-22T00:00:00Z',
     })
     render(<DiverTermsConsent user={profile({
       agreed_to_terms_at: '2026-07-22T00:00:00Z', agreed_to_terms_version: 3,

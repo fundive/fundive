@@ -18,11 +18,11 @@ const sites = [
     verified: false, latitude: null, longitude: null, created_by: 'diver-1' },
 ]
 
-const fetchDiveSites = vi.fn(async () => sites)
-const saveDiveSite = vi.fn(async () => {})
-const deleteDiveSite = vi.fn(async () => {})
-const verifyDiveSite = vi.fn(async () => {})
-const mergeDiveSites = vi.fn(async () => {})
+const fetchDiveSites = vi.fn<(...a: unknown[]) => Promise<typeof sites>>(async () => sites)
+const saveDiveSite = vi.fn<(...a: unknown[]) => Promise<void>>(async () => {})
+const deleteDiveSite = vi.fn<(...a: unknown[]) => Promise<void>>(async () => {})
+const verifyDiveSite = vi.fn<(...a: unknown[]) => Promise<void>>(async () => {})
+const mergeDiveSites = vi.fn<(...a: unknown[]) => Promise<void>>(async () => {})
 
 // The network calls are stubbed; siteName and otherSiteNames are pure and
 // stubbing them would hide the language fallback the list depends on.

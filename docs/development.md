@@ -206,8 +206,12 @@ not have.
 ## Continuous integration
 
 `.github/workflows/ci.yml` gates every push and pull request to `main` with
-four parallel jobs: `eslint`, `tsc -b`, the `unit` vitest project, and
-`deno check` over the edge functions.
+four parallel jobs: `eslint`, `tsc` (`tsc -b` for the app, then
+`tsconfig.test.json` for the tests, which Vitest runs without checking their
+types, then the push worker in `workers/push/` with its own tsconfig), the
+`unit` vitest project, and `deno check` over the edge functions.
+`make typecheck` runs the same three `tsc` passes locally; it needs
+`npm ci` run once in `workers/push/`, as the unit tests already do.
 
 The Deno job exists because `supabase/functions/` is in **no** tsconfig — `tsc`
 never looks at it. It type-checks every edge module whose import graph is free

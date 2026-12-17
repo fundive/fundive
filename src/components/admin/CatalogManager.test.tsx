@@ -56,7 +56,7 @@ function renderManager(seed: Row[]) {
   render(
     <CatalogManager<Row>
       title="Test catalog"
-      table="things"
+      table={'things' as never}
       noun="thing"
       fields={FIELDS}
       rowLabel={r => r.title ?? r.id}
@@ -159,7 +159,7 @@ describe('CatalogManager — boolean fields', () => {
     })
     render(
       <CatalogManager<FlagRow>
-        title="Flags" table="things" noun="flag"
+        title="Flags" table={'things' as never} noun="flag"
         fields={FLAG_FIELDS} rowLabel={r => r.name ?? r.id}
       />
     )
@@ -214,7 +214,7 @@ describe('CatalogManager — select fields', () => {
     })
     render(
       <CatalogManager<KindRow>
-        title="Kinds" table="things" noun="kind row"
+        title="Kinds" table={'things' as never} noun="kind row"
         fields={KIND_FIELDS} rowLabel={r => r.name ?? r.id}
       />
     )

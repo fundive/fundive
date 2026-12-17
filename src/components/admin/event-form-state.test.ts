@@ -45,7 +45,12 @@ function baseRow(overrides: Partial<EventRow> = {}): EventRow {
     course_name: null,
     included: null,
     schedule: null,
-    starting_at: null,
+    site_id: null,
+    series_id: null,
+    has_transport: true,
+    involves_scuba: true,
+    is_boat_dive: null,
+    is_trip: null,
     ...overrides,
   }
 }
@@ -75,7 +80,7 @@ function course(overrides: Partial<EventRow> = {}): EventRow {
 }
 
 const rels = (o: Partial<EventRelations> = {}): EventRelations => ({
-  roomIds: [], addonIds: [], destinationIds: [], ...o,
+  roomIds: [], addonIds: [], destinationIds: [], discountIds: [], nondiverOptionIds: [], ...o,
 })
 
 describe('formStateFromEvent — dive', () => {
@@ -137,6 +142,8 @@ describe('formStateFromEvent — dive', () => {
       cancel_date: '2026-06-20',
       cancel_policy: 'No refunds',
       destinationIds: ['dest1'],
+      discountIds: [],
+      nondiverOptionIds: [],
       trip_template_reference: 'dt_ref',
       full_payment_deadline: '2026-06-25',
       featured_image: 'https://cdn.example/hero.jpg',
@@ -279,6 +286,8 @@ describe('formStateFromEvent — course', () => {
       gear_included: true,
       involves_scuba: true,
       destinationIds: [],
+      discountIds: [],
+      nondiverOptionIds: [],
       trip_template_reference: '',
     })
   })

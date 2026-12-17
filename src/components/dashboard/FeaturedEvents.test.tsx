@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { FeaturedEvents } from './FeaturedEvents'
 import type { AppEvent } from '../../types/database'
+import { eventFixture } from '../../../tests/test-utils'
 
 const { fetchEventsInRange } = vi.hoisted(() => ({ fetchEventsInRange: vi.fn() }))
 vi.mock('../../lib/events', async () => {
@@ -11,7 +12,7 @@ vi.mock('../../lib/events', async () => {
 })
 
 function event(overrides: Partial<AppEvent> & Pick<AppEvent, 'id' | 'type' | 'title'>): AppEvent {
-  return {
+  return eventFixture({
     start_time: new Date(Date.now() + 7 * 86_400_000).toISOString(),
     end_time: null, start_time_hhmm: null,
     featured: true, fully_booked: false,
@@ -19,7 +20,7 @@ function event(overrides: Partial<AppEvent> & Pick<AppEvent, 'id' | 'type' | 'ti
     has_rooms: false, room_type_ids: [], has_addons: false, addon_ids: [],
     gear_rental_info: null, has_transport: true, nitrox_required: false, dive_days: 1,
     ...overrides,
-  }
+  })
 }
 
 beforeEach(() => { fetchEventsInRange.mockReset() })
